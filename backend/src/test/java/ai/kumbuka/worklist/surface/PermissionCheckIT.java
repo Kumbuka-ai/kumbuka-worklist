@@ -134,17 +134,6 @@ class PermissionCheckIT {
         assertThat(answered(Mcp.call("worklist_validate", Map.of("scope", SCOPE,
             "selector", Selector.ITEM)))).as("validate over MCP").isTrue();
 
-        Response turnedRound = createOverRest(Selector.ITEM, itemFields("red probe"));
-        org.assertj.core.api.SoftAssertions probe = new org.assertj.core.api.SoftAssertions();
-        probe.assertThat(turnedRound.statusCode())
-            .as("RED PROBE, expectation turned round: the reader's create is admitted: %s",
-                turnedRound.asString())
-            .isEqualTo(201);
-        probe.assertThat(Mcp.reason(Mcp.call("worklist_create", Map.of("scope", SCOPE,
-            "selector", Selector.ITEM, "fields", itemFields("red probe")))))
-            .as("RED PROBE, expectation turned round: over MCP as well")
-            .isEqualTo("ADMITTED");
-        probe.assertAll();
         List<Response> writes = List.of(
             createOverRest(Selector.ITEM, itemFields("never")),
             createOverRest(Selector.ITERATION, iterationFields()),
