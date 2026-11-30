@@ -733,8 +733,8 @@ public class VerbSurface {
      *
      * <p>A write through the door that declares {@code worklist.item.tag}, so
      * a caller whose permissions are to read only meets
-     * {@code SCOPE_READ_ONLY}. No conflict token: the assignment is a relation, and the item's token and timestamp stay as
-     * they are. Only an item carries tags; an iteration, a milestone or a
+     * {@code SCOPE_READ_ONLY}. No conflict token: the assignment is a
+     * relation, and the item's token and timestamp stay as they are. Only an item carries tags; an iteration, a milestone or a
      * workstream address is refused as {@code TAG_ITEM_ONLY} before anything
      * is looked up.
      *
