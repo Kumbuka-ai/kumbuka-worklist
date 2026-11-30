@@ -18,7 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The three statements the platform read contract is reached through.
+ * The statements the platform read contract is reached through.
  *
  * <p>The relation is not this service's. {@code platform.scope_access} is a
  * view published by the platform, on which this service holds {@code SELECT}
@@ -92,6 +92,25 @@ public class ScopeAccessRepository {
     }
 
     /**
+     * Every access row the bound subject sees, of every kind, in slug order.
+     *
+     * <p>Read for the facts of a call: the scopes a call may address, which
+     * the permission check holds an addressed scope against. The view answers
+     * for the bound tenant and subject only, so the rows are the subject's and
+     * nobody else's.
+     */
+    @Transactional
+    public List<ScopeAccessRow> findAll() {
+        List<Object[]> rows = em.createNativeQuery("""
+                SELECT scope_id, tenant_id, slug, archived, kind, locked, can_write
+                FROM platform.scope_access
+                ORDER BY slug
+                """)
+            .getResultList();
+        return rows.stream().map(ScopeAccessRepository::rowOf).toList();
+    }
+
+    /**
      * Binds the calling subject for this transaction.
      *
      * <p>{@code is_local = true} is the whole safety property: the value resets
@@ -122,8 +141,8 @@ public class ScopeAccessRepository {
     /**
      * One row of the view, read off its columns in their published order.
      *
-     * <p>Kept in one place because the two queries above project the same
-     * seven columns, and two hand-written projections of one row is where a
+     * <p>Kept in one place because the three queries above project the same
+     * seven columns, and hand-written projections of one row are where a
      * column added to the view reaches one caller and not the other.
      */
     private static ScopeAccessRow rowOf(Object[] row) {
@@ -144,24 +163,24 @@ public class ScopeAccessRepository {
      * Keeping them apart is what lets the published shape of the view change
      * without the type the domain reads changing with it.
      *
-     * <p>The last three arrived with V24 of the core (pinned at v0.10.0) and
-     * are the reason this service can answer three questions it previously
-     * could not: which KIND of scope it was handed, whether the scope's
-     * content is LOCKED, and whether the calling subject may WRITE through a
-     * service channel at all. Before V24 the view filtered on
-     * {@code kind = 'project'} and published none of the three, so a private
-     * scope was simply invisible here and a write into a scope nobody may
-     * write went through.
+     * <p>The last three arrived with V24 of the core (pinned at v0.10.0).
+     * Two of them answer questions this service decides on as object rules:
+     * which KIND of scope it was handed, and whether the scope's content is
+     * LOCKED. The third, whether the calling subject may WRITE through a
+     * service channel, is published and read, and decides nothing here since
+     * the permission check decides every write. Before V24 the view filtered
+     * on {@code kind = 'project'} and published none of the three, so a
+     * private scope was simply invisible here.
      *
      * @param kind     {@code project}, {@code private} or {@code global}
      * @param locked   the content lock — a frozen scope, as distinct from an
      *                 {@code archived} (retired) one
      * @param canWrite the calling subject's write right OVER A SERVICE
-     *                 CHANNEL. V24 derives it as
-     *                 {@code NOT locked AND (kind = 'private' OR NOT muted)},
-     *                 so a locked scope always arrives with it false — which
-     *                 is why the directory judges {@code locked} first and the
-     *                 more specific refusal is reachable at all.
+     *                 CHANNEL, as V24 derives it:
+     *                 {@code NOT locked AND (kind = 'private' OR NOT muted)}.
+     *                 Read with the other six and deciding nothing in this
+     *                 service: whether a call may write is the permission its
+     *                 method declares, decided by the permission check.
      */
     public record ScopeAccessRow(UUID scopeId, UUID tenantId, String slug, boolean archived,
                                  String kind, boolean locked, boolean canWrite) {

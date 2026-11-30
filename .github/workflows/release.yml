@@ -180,6 +180,12 @@ jobs:
       # different tree.
       - name: mvn verify (the suite at the tag)
         working-directory: backend
+        # The build resolves the permission check from kumbuka-server's
+        # GitHub Packages under the `github` id setup-java authenticates
+        # above; packages: write of this job covers the read.
+        env:
+          GITHUB_ACTOR_FOR_MAVEN: ${{ github.actor }}
+          GITHUB_TOKEN_FOR_MAVEN: ${{ secrets.GITHUB_TOKEN }}
         run: mvn -B -ntp verify
 
       # `app=` hands the Dockerfile the quarkus-app the suite above just tested

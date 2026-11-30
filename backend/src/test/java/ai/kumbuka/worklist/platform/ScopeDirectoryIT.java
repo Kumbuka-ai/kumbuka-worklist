@@ -72,9 +72,9 @@ class ScopeDirectoryIT {
         assertThatThrownBy(() -> directory.resolve("a-subject-who-is-not-a-member",
             SubstrateDatabaseResource.PROBE_SCOPE_SLUG, ScopeDirectory.Access.READ))
             .isInstanceOfSatisfying(WorklistException.class, e -> assertThat(e.reason())
-                .as("the directory answers for the bound subject only, and existence in "
-                    + "its answer IS the permission — so a subject who is not a member "
-                    + "gets a refusal, never an empty list to be worked around")
+                .as("the directory answers for the bound subject only, and its answer is "
+                    + "the set of scopes a call may address — so a subject who is not a "
+                    + "member gets a refusal, never an empty list to be worked around")
                 .isEqualTo(WorklistException.Reason.SCOPE_UNRESOLVED));
     }
 
@@ -138,6 +138,121 @@ class ScopeDirectoryIT {
                     .as("the directory keys on tenant AND subject; a valid subject under "
                         + "the wrong tenant must not reach the scope")
                     .isEqualTo(WorklistException.Reason.SCOPE_UNRESOLVED));
+            assertThat(directory.visibleScopes(SubstrateDatabaseResource.PROBE_SUBJECT))
+                .as("and the scope set of the facts of a call is empty under it")
+                .isEmpty();
         }
+    }
+
+    // =======================================================================
+    // The scope set of the facts of a call, and the object rules
+    // =======================================================================
+
+    /**
+     * The scope set the permission check holds an addressed scope against:
+     * the subject's scopes of this tenant, each with its id and slug, and no
+     * private one. Read under the real role and grant of the service.
+     */
+    @Test
+    void the_scope_set_is_the_subject_s_scopes_without_a_private_one() {
+        stageScope(PRIVATE_SLUG, PRIVATE_ID, "private", false);
+
+        var scopes = directory.visibleScopes(SubstrateDatabaseResource.PROBE_SUBJECT);
+
+        assertThat(scopes)
+            .as("the probe scope stands in the set with its id and its slug")
+            .anySatisfy(scope -> {
+                assertThat(scope.slug()).isEqualTo(SubstrateDatabaseResource.PROBE_SCOPE_SLUG);
+                assertThat(scope.scopeId())
+                    .isEqualTo(UUID.fromString(SubstrateDatabaseResource.SCOPE_ID));
+            });
+        assertThat(scopes).extracting(ScopeDirectory.ScopeAccess::slug)
+            .as("a private scope is none this service serves and is not in the set, though "
+                + "the view publishes it to the member")
+            .doesNotContain(PRIVATE_SLUG);
+        assertThat(directory.visibleScopes("a-subject-who-is-not-a-member"))
+            .as("a subject that is a member of no scope may address none")
+            .isEmpty();
+    }
+
+    /**
+     * The kind stays an object rule of the directory: a private scope that
+     * reaches it is refused for its kind, for a read as for a write.
+     */
+    @Test
+    void a_private_scope_that_reaches_the_directory_is_refused_for_its_kind() {
+        stageScope(PRIVATE_SLUG, PRIVATE_ID, "private", false);
+
+        for (ScopeDirectory.Access access : ScopeDirectory.Access.values()) {
+            assertThatThrownBy(() -> directory.resolve(SubstrateDatabaseResource.PROBE_SUBJECT,
+                PRIVATE_SLUG, access))
+                .isInstanceOfSatisfying(WorklistException.class, e -> assertThat(e.reason())
+                    .as("%s of a private scope", access)
+                    .isEqualTo(WorklistException.Reason.SCOPE_KIND_UNSUPPORTED));
+        }
+    }
+
+    /**
+     * The lock stays an object rule of the directory: it refuses a write and
+     * admits a read.
+     */
+    @Test
+    void a_locked_scope_refuses_a_write_and_admits_a_read() {
+        stageScope(LOCKED_SLUG, LOCKED_ID, "project", true);
+
+        assertThatThrownBy(() -> directory.resolve(SubstrateDatabaseResource.PROBE_SUBJECT,
+            LOCKED_SLUG, ScopeDirectory.Access.WRITE))
+            .isInstanceOfSatisfying(WorklistException.class, e ->
+                assertThat(e.reason()).isEqualTo(WorklistException.Reason.SCOPE_LOCKED));
+        assertThat(directory.resolve(SubstrateDatabaseResource.PROBE_SUBJECT, LOCKED_SLUG,
+                ScopeDirectory.Access.READ).writable())
+            .as("read, and named unwritable for the calls an answer offers")
+            .isFalse();
+    }
+
+    /**
+     * The write right the view publishes decides nothing: a muted member, for
+     * whom the view answers {@code can_write} false, resolves an unlocked
+     * scope for a write. Whether the call may write is the permission its door
+     * declares, decided before the directory is asked.
+     *
+     * <p>RED PROBE: put the refusal on {@code can_write} back into
+     * {@code ScopeDirectory.resolve} and this case goes red with
+     * {@code SCOPE_READ_ONLY}.
+     */
+    @Test
+    void the_write_right_of_the_view_decides_no_write() {
+        PlatformFixture.run(
+            "SELECT set_config('app.tenant_id', '" + SubstrateDatabaseResource.TENANT_ID
+                + "', false)",
+            "INSERT INTO public.user_account (tenant_id, subject, muted) SELECT '"
+                + SubstrateDatabaseResource.TENANT_ID + "', '" + MUTED + "', true "
+                + "WHERE NOT EXISTS (SELECT 1 FROM public.user_account WHERE subject = '"
+                + MUTED + "')",
+            "RESET app.tenant_id");
+
+        var access = directory.resolve(MUTED, SubstrateDatabaseResource.PROBE_SCOPE_SLUG,
+            ScopeDirectory.Access.WRITE);
+
+        assertThat(access.canWrite()).as("the view publishes the withdrawn right").isFalse();
+        assertThat(access.writable()).as("and the unlocked scope admits the write").isTrue();
+    }
+
+    private static final String PRIVATE_SLUG = "directory-private";
+    private static final UUID PRIVATE_ID = UUID.fromString("00000000-0000-0000-0000-0000000003b1");
+    private static final String LOCKED_SLUG = "directory-locked";
+    private static final UUID LOCKED_ID = UUID.fromString("00000000-0000-0000-0000-0000000003b2");
+    private static final String MUTED = "directory-muted-member";
+
+    /** A scope of this tenant, of a kind and a lock state, published to every member. */
+    private static void stageScope(String slug, UUID id, String kind, boolean locked) {
+        PlatformFixture.run(
+            "SELECT set_config('app.tenant_id', '" + SubstrateDatabaseResource.TENANT_ID
+                + "', false)",
+            "INSERT INTO public.scope (id, tenant_id, slug, kind, locked) SELECT '" + id
+                + "', '" + SubstrateDatabaseResource.TENANT_ID + "', '" + slug + "', '" + kind
+                + "', " + locked + " WHERE NOT EXISTS (SELECT 1 FROM public.scope WHERE id = '"
+                + id + "')",
+            "RESET app.tenant_id");
     }
 }

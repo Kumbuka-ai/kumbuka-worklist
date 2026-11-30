@@ -23,10 +23,9 @@ import ai.kumbuka.worklist.domain.PageRequest;
 import ai.kumbuka.worklist.domain.QuerySpec;
 import ai.kumbuka.worklist.domain.Selector;
 import ai.kumbuka.worklist.domain.TagService;
+import ai.kumbuka.worklist.domain.WorklistPermission;
 import ai.kumbuka.worklist.domain.WorkstreamService;
 import ai.kumbuka.worklist.domain.Written;
-import ai.kumbuka.worklist.platform.ScopeDirectory;
-import ai.kumbuka.worklist.platform.ScopeDirectory.Access;
 import ai.kumbuka.worklist.tenancy.TenantBound;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -39,6 +38,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -62,17 +62,24 @@ import java.util.regex.Pattern;
  *
  * <h2>The order of the checks, and why it is here</h2>
  *
- * Grammar (stage 1) then scope visibility (stage 2) then vocabulary (stage 3)
- * then resolution (stage 4). It is in this class rather than in each adapter
- * because a check order is exactly the thing that drifts between two copies, and
- * the one that would drift first is the one whose whole purpose is that a scope
- * the caller cannot see answers 404 however broken the rest of the call is.
+ * Grammar (stage 1) then scope visibility and permission (stage 2) then
+ * vocabulary (stage 3) then resolution (stage 4). It is in this class rather
+ * than in each adapter because a check order is exactly the thing that drifts
+ * between two copies, and the one that would drift first is the one whose whole
+ * purpose is that a scope the caller cannot see answers 404 however broken the
+ * rest of the call is.
  *
  * <p>Stages 1 and 2 run in {@link #entry}; stages 3 and 4 run inside
  * {@link AddressRegistry}, which the entry hands its resolved scope to. The
  * split is not cosmetic: everything before the scope is resolved is decidable
  * without knowing any scope and therefore leaks nothing, and everything after it
  * necessarily reveals that a lookup happened.
+ *
+ * <p>Stage 2 is a declared door of {@link ScopeEntrance}, one per verb and the
+ * view it acts on. The permission check decides the door's permission against
+ * the facts of the call before the door opens, and the door hands out the
+ * scope every domain call takes; the object rules of the scope -- its kind, its
+ * lock -- and of the object follow the permission, never stand in for it.
  *
  * <h2>Three classes of verb, answered three ways</h2>
  *
@@ -84,10 +91,11 @@ import java.util.regex.Pattern;
  *
  * <p>An answer about an object carries {@code next}: the calls open on it in
  * its state, as {@link OpenCallService} decides them from the same predicates
- * the verbs refuse on, and of those the writing ones only where the platform's
- * read contract lets the caller write into the scope -- the same answer the
- * write path is refused on. So a named call is never refused for the object's
- * state, and a caller who may only read is named the reading calls alone.
+ * the verbs refuse on, and of those only the ones whose permission the call
+ * holds, by the facts the permission check decided on, and the writing ones only
+ * where the scope is unlocked -- the same answers the call is refused on. So a
+ * named call is never refused for the object's state, and a caller who may only
+ * read is named the reading calls alone.
  *
  * <p><strong>Uncarried</strong> — {@code send}, {@code append}, {@code digest},
  * {@code abandon}, {@code block}, {@code resume}, {@code consume}. The capability
@@ -150,7 +158,7 @@ public class VerbSurface {
     @Inject FulfilmentService fulfilment;
     @Inject IdempotencyService idempotency;
     @Inject AddressRegistry addresses;
-    @Inject ScopeDirectory scopes;
+    @Inject ScopeEntrance entrance;
 
     // ======================================================================
     // create — the collection form
@@ -192,7 +200,12 @@ public class VerbSurface {
     public Result create(String subject, String rawScope, String rawView,
                          VerbInput.@Nullable Fields body, @Nullable String idempotencyKey) {
         Optional<String> key = idempotencyKey(idempotencyKey);
-        Entry in = entry(subject, rawScope, rawView, Access.WRITE);
+        Entry in = entry(subject, rawScope, rawView, view -> switch (view) {
+            case Selector.ITEM -> entrance::createItem;
+            case Selector.ITERATION -> entrance::createIteration;
+            case Selector.MILESTONE -> entrance::createMilestone;
+            default -> entrance::uncarried;
+        });
         refuseWriteOnDeclaredView(in.view(), CREATE);
         addresses.requireView(in.scopeId(), in.view());
         Map<String, Object> fields = required(body, FIELDS).values();
@@ -293,7 +306,7 @@ public class VerbSurface {
      */
     @Transactional
     public Listing query(String subject, String rawScope, String rawView, QuerySpec spec) {
-        Entry in = entry(subject, rawScope, rawView, Access.READ);
+        Entry in = entry(subject, rawScope, rawView, view -> entrance::query);
         addresses.requireView(in.scopeId(), in.view());
         PageRequest request = spec.pageFor(in.scopeId(), in.view());
 
@@ -340,7 +353,7 @@ public class VerbSurface {
     public Result read(String subject, String rawScope, String rawView, String rawId,
                        @Nullable String rawFulfilment) {
         ItemService.Ledger ledger = ledger(rawFulfilment);
-        Entry in = entry(subject, rawScope, rawView, Access.READ);
+        Entry in = entry(subject, rawScope, rawView, view -> entrance::read);
         AddressParser.Target target = AddressParser.target(rawView, rawId);
         if (ledger == ItemService.Ledger.ALL && !Selector.ITEM.equals(in.view())) {
             throw SurfaceException.invalid(SurfaceDeclaration.FULFILMENT_ARGUMENT);
@@ -389,7 +402,12 @@ public class VerbSurface {
     @Transactional
     public Result update(String subject, String rawScope, String rawView, String rawId,
                          @Nullable String conflictToken, VerbInput.@Nullable Fields body) {
-        Entry in = entry(subject, rawScope, rawView, Access.WRITE);
+        Entry in = entry(subject, rawScope, rawView, view -> switch (view) {
+            case Selector.ITEM -> entrance::updateItem;
+            case Selector.ITERATION -> entrance::updateIteration;
+            case Selector.MILESTONE -> entrance::updateMilestone;
+            default -> entrance::uncarried;
+        });
         refuseWriteOnDeclaredView(in.view(), "update");
         AddressParser.Target target = AddressParser.target(rawView, rawId);
         requireWritable(target);
@@ -460,7 +478,11 @@ public class VerbSurface {
     @Transactional
     public Result close(String subject, String rawScope, String rawView, String rawId,
                         @Nullable String conflictToken, @Nullable String produced) {
-        Entry in = entry(subject, rawScope, rawView, Access.WRITE);
+        Entry in = entry(subject, rawScope, rawView, view -> switch (view) {
+            case Selector.ITERATION -> entrance::closeIteration;
+            case Selector.MILESTONE -> entrance::closeMilestone;
+            default -> entrance::uncarried;
+        });
         AddressParser.Target target = AddressParser.target(rawView, rawId);
         requireWritable(target);
         UUID id = resolve(in, target);
@@ -508,7 +530,8 @@ public class VerbSurface {
     @Transactional
     public Result advance(String subject, String rawScope, String rawView,
                           @Nullable String conflictToken) {
-        Entry in = entry(subject, rawScope, rawView, Access.WRITE);
+        Entry in = entry(subject, rawScope, rawView, view -> Selector.ITERATION.equals(view)
+            ? entrance::advance : entrance::uncarried);
         if (!Selector.ITERATION.equals(in.view())) {
             throw SurfaceException.of(RefusalCode.VERB_UNCARRIED, "advance");
         }
@@ -526,11 +549,14 @@ public class VerbSurface {
         // would disagree the first time the domain returned a warning. Its
         // address is the pointer, and the one call it names is the read of
         // the iteration the pointer now names; the writes go to that
-        // iteration's number, which the read answers.
+        // iteration's number, which the read answers. It is named where the
+        // call holds the permission to read, as every call an answer names.
         AddressParser.Target pointer = new AddressParser.Target(Selector.ITERATION, null, null);
-        return new Result(pointer, setting,
-            List.of(new NextStep(declaredVerb(READ), Selector.ITERATION, pointer,
-                NextStepTexts::read)), null);
+        List<NextStep> next = in.permissions().contains(WorklistPermission.VIEW_READ)
+            ? List.of(new NextStep(declaredVerb(READ), Selector.ITERATION, pointer,
+                NextStepTexts::read))
+            : List.of();
+        return new Result(pointer, setting, next, null);
     }
 
     // ======================================================================
@@ -540,7 +566,7 @@ public class VerbSurface {
     @Transactional
     public Result readMembership(String subject, String rawScope, String rawView,
                                  String rawIteration, String rawItem) {
-        Entry in = entry(subject, rawScope, rawView, Access.READ);
+        Entry in = entry(subject, rawScope, rawView, view -> entrance::readMembership);
         AddressParser.Target target = AddressParser.membership(rawView, rawIteration, rawItem);
         Membership at = membership(in, target);
 
@@ -559,7 +585,7 @@ public class VerbSurface {
     @Transactional
     public Result plan(String subject, String rawScope, String rawView, String rawIteration,
                        @Nullable String rawItem, @Nullable String conflictToken) {
-        Entry in = entry(subject, rawScope, rawView, Access.WRITE);
+        Entry in = entry(subject, rawScope, rawView, view -> entrance::plan);
         AddressParser.Target target = AddressParser.membership(rawView, rawIteration, rawItem);
         Membership at = membership(in, target);
 
@@ -583,7 +609,7 @@ public class VerbSurface {
     @Transactional
     public Result unplan(String subject, String rawScope, String rawView, String rawIteration,
                          @Nullable String rawItem, @Nullable String conflictToken) {
-        Entry in = entry(subject, rawScope, rawView, Access.WRITE);
+        Entry in = entry(subject, rawScope, rawView, view -> entrance::unplan);
         AddressParser.Target target = AddressParser.membership(rawView, rawIteration, rawItem);
         Membership at = membership(in, target);
 
@@ -608,7 +634,7 @@ public class VerbSurface {
     public Result updateMembership(String subject, String rawScope, String rawView,
                                    String rawIteration, String rawItem, @Nullable String conflictToken,
                                    VerbInput.@Nullable Fields body) {
-        Entry in = entry(subject, rawScope, rawView, Access.WRITE);
+        Entry in = entry(subject, rawScope, rawView, view -> entrance::updateMembership);
         AddressParser.Target target = AddressParser.membership(rawView, rawIteration, rawItem);
         Membership at = membership(in, target);
 
@@ -649,7 +675,8 @@ public class VerbSurface {
     @Transactional
     public Result relate(String subject, String rawScope, String rawView, String rawId,
                          @Nullable String conflictToken, VerbInput.@Nullable Edge body) {
-        Entry in = entry(subject, rawScope, rawView, Access.WRITE);
+        Entry in = entry(subject, rawScope, rawView, view -> Selector.ITEM.equals(view)
+            ? entrance::relate : entrance::uncarried);
         AddressParser.Target target = requireView(rawView, rawId, Selector.ITEM, "relate");
         UUID from = resolve(in, target);
 
@@ -678,7 +705,8 @@ public class VerbSurface {
     @Transactional
     public Result unrelate(String subject, String rawScope, String rawView, String rawId,
                            @Nullable String conflictToken, VerbInput.@Nullable Edge body) {
-        Entry in = entry(subject, rawScope, rawView, Access.WRITE);
+        Entry in = entry(subject, rawScope, rawView, view -> Selector.ITEM.equals(view)
+            ? entrance::unrelate : entrance::uncarried);
         AddressParser.Target target = requireView(rawView, rawId, Selector.ITEM, "unrelate");
         UUID from = resolve(in, target);
 
@@ -703,9 +731,9 @@ public class VerbSurface {
     /**
      * Attach one tag of the scope's vocabulary to an item.
      *
-     * <p>A write, so the scope is resolved for writing and a subject without
-     * the write right meets {@code SCOPE_READ_ONLY}. No conflict token: the
-     * assignment is a relation, and the item's token and timestamp stay as
+     * <p>A write through the door that declares {@code worklist.item.tag}, so
+     * a caller whose permissions are to read only meets
+     * {@code SCOPE_READ_ONLY}. No conflict token: the assignment is a relation, and the item's token and timestamp stay as
      * they are. Only an item carries tags; an iteration, a milestone or a
      * workstream address is refused as {@code TAG_ITEM_ONLY} before anything
      * is looked up.
@@ -716,7 +744,8 @@ public class VerbSurface {
     @Transactional
     public Result tagAttach(String subject, String rawScope, String rawView, String rawId,
                             @Nullable String rawTag) {
-        Entry in = entry(subject, rawScope, rawView, Access.WRITE);
+        Entry in = entry(subject, rawScope, rawView, view -> Selector.ITEM.equals(view)
+            ? entrance::tagAttach : entrance::uncarried);
         AddressParser.Target target = requireItem(rawView, rawId);
         UUID id = resolve(in, target);
 
@@ -737,7 +766,8 @@ public class VerbSurface {
     @Transactional
     public Result tagDetach(String subject, String rawScope, String rawView, String rawId,
                             @Nullable String rawTag) {
-        Entry in = entry(subject, rawScope, rawView, Access.WRITE);
+        Entry in = entry(subject, rawScope, rawView, view -> Selector.ITEM.equals(view)
+            ? entrance::tagDetach : entrance::uncarried);
         AddressParser.Target target = requireItem(rawView, rawId);
         UUID id = resolve(in, target);
 
@@ -771,9 +801,10 @@ public class VerbSurface {
      * Book what one instance reported against the acceptance criteria of an
      * item.
      *
-     * <p>A write, so the scope is resolved for writing and a subject without
-     * the write right meets {@code SCOPE_READ_ONLY}; every subject with it
-     * may book, on an item in any status, a closed one included. No conflict
+     * <p>A write through the door that declares {@code worklist.item.update},
+     * so a caller whose permissions are to read only meets
+     * {@code SCOPE_READ_ONLY}; every caller holding it may book, on an item
+     * in any status, a closed one included. No conflict
      * token: the ledger stands beside the item, and the item's token and
      * timestamp stay as they are. The actor of every entry is the subject
      * this surface derived from the token. Only an item carries a ledger; an
@@ -789,7 +820,8 @@ public class VerbSurface {
     @Transactional
     public Result book(String subject, String rawScope, String rawView, String rawId,
                        VerbInput.@Nullable Booking body) {
-        Entry in = entry(subject, rawScope, rawView, Access.WRITE);
+        Entry in = entry(subject, rawScope, rawView, view -> Selector.ITEM.equals(view)
+            ? entrance::book : entrance::uncarried);
         AddressParser.Target target = requireView(rawView, rawId, Selector.ITEM, BOOK);
         UUID id = resolve(in, target);
 
@@ -835,7 +867,7 @@ public class VerbSurface {
      */
     @Transactional
     public Result validate(String subject, String rawScope, String rawView) {
-        Entry in = entry(subject, rawScope, rawView, Access.READ);
+        Entry in = entry(subject, rawScope, rawView, view -> entrance::validate);
         if (!Selector.ITEM.equals(in.view())) {
             throw SurfaceException.of(RefusalCode.VERB_UNCARRIED, "validate");
         }
@@ -871,7 +903,7 @@ public class VerbSurface {
     @Transactional
     public void uncarried(String subject, String rawScope, String rawView, @Nullable String at,
                           String verb) {
-        entry(subject, rawScope, rawView, Access.READ);
+        entry(subject, rawScope, rawView, view -> entrance::uncarried);
         if (at != null) {
             AddressParser.target(rawView, at);
         }
@@ -892,7 +924,7 @@ public class VerbSurface {
     @Transactional
     public void unbuilt(String subject, String rawScope, String rawView, @Nullable String at,
                         String verb) {
-        entry(subject, rawScope, rawView, Access.READ);
+        entry(subject, rawScope, rawView, view -> entrance::unbuilt);
         if (at != null) {
             AddressParser.target(rawView, at);
         }
@@ -910,7 +942,7 @@ public class VerbSurface {
      */
     @Transactional
     public void requireVisible(String subject, String rawScope) {
-        scopes.resolve(subject, AddressParser.scope(rawScope), Access.READ);
+        entrance.requireVisible(subject, AddressParser.scope(rawScope));
     }
 
     // ======================================================================
@@ -918,7 +950,8 @@ public class VerbSurface {
     // ======================================================================
 
     /**
-     * Grammar, then scope visibility, then what the scope admits.
+     * Grammar, then the declared door of the verb at its view: the scope's
+     * visibility and the permission, then what the scope admits.
      *
      * <p>The grammar runs against the raw strings before anything is resolved.
      * Stage 1 is decidable without knowing a scope, so its refusal leaks nothing;
@@ -929,23 +962,29 @@ public class VerbSurface {
      * whatever else is wrong with the call, because nothing that would answer
      * differently has run yet.
      *
-     * <p><strong>Every verb passes through here, and that is why the access mode
-     * is an argument.</strong> The scope's kind, its lock and the subject's
-     * write right are the read contract's answers and the directory judges
-     * them; what the directory cannot know is whether the act about to run is a
-     * read or a write. Declaring it at each call site — rather than deriving it
-     * from a list of verb names kept somewhere — is what keeps a verb added
-     * later from defaulting silently into the permissive case: the parameter
-     * has no default, so a new verb does not compile until somebody says which
-     * it is.
+     * <p><strong>Every verb passes through here, and that is why the door is an
+     * argument.</strong> Which permission a call declares depends on the verb
+     * and on the view it acts on -- an item is created under another
+     * permission than an iteration -- and the view is known once the grammar
+     * has read it. Each call site names its door per view, rather than a list
+     * of verb names kept somewhere deriving it: the parameter has no default,
+     * so a new verb does not compile until somebody says which door it takes.
      */
-    private Entry entry(String subject, String rawScope, String rawView, Access access) {
+    private Entry entry(String subject, String rawScope, String rawView,
+                        Function<String, Door> door) {
         String slug = AddressParser.scope(rawScope);
         String view = AddressParser.view(rawView);
-        ScopeDirectory.ScopeAccess resolved = scopes.resolve(subject, slug, access);
-        Entry in = new Entry(resolved.scopeId(), view, resolved.writable());
+        ScopeEntrance.Entered entered = door.apply(view).open(subject, slug);
+        Entry in = new Entry(entered.scopeId(), view, entered.writable(),
+            entered.permissions());
         PlatformLog.scopeResolved(in.scope());
         return in;
+    }
+
+    /** One declared door of {@link ScopeEntrance}, opened for a subject at a scope. */
+    @FunctionalInterface
+    private interface Door {
+        ScopeEntrance.Entered open(String subject, String scope);
     }
 
     // ======================================================================
@@ -956,11 +995,12 @@ public class VerbSurface {
      * The answer with the calls open on its object, and the object's state.
      *
      * <p>The open calls are {@link OpenCallService}'s, decided by the same
-     * predicates the verbs refuse on; the writing ones stand only where this
-     * caller may write into the scope, by the read contract's answer that
-     * {@link #entry} holds -- the one a write is refused on. Every call is
-     * named at the object's numbered address, never through the pointer
-     * {@code current}, which takes no write.
+     * predicates the verbs refuse on; a call stands only where the permission
+     * its door declares is among the permissions the call holds, and a writing
+     * one only where the scope is unlocked -- the answers {@link #entry} holds,
+     * the ones a call is refused on. That decides what is offered, never what
+     * is allowed. Every call is named at the object's numbered address, never
+     * through the pointer {@code current}, which takes no write.
      */
     private Result opened(Entry in, Result answered) {
         return opened(in, answered, null);
@@ -990,7 +1030,7 @@ public class VerbSurface {
             };
         }
         List<NextStep> next = open.calls().stream()
-            .filter(call -> !call.verb().writes() || in.writable())
+            .filter(in::offers)
             .map(VerbSurface::step)
             .toList();
         return new Result(target, answered.fields(), next, open.state());
@@ -1330,14 +1370,25 @@ public class VerbSurface {
     /**
      * Everything one call needs once the first two stages have held.
      *
-     * @param writable whether the caller may write into the scope, by the
-     *                 read contract's answer the write path is refused on
+     * @param writable    whether the scope's own state admits a write: it is
+     *                    unlocked
+     * @param permissions the permissions the call holds in this service, from
+     *                    the facts the permission check decided on
      */
-    private record Entry(UUID scopeId, String view, boolean writable) {
+    private record Entry(UUID scopeId, String view, boolean writable, Set<String> permissions) {
 
         /** The scope as a log line takes it. */
         PlatformLog.ScopeId scope() {
             return PlatformLog.ScopeId.of(scopeId);
+        }
+
+        /**
+         * Whether an answer offers this call: its door's permission is held,
+         * and a writing call finds the scope unlocked.
+         */
+        boolean offers(OpenCallService.Call call) {
+            return permissions.contains(WorklistPermission.of(call))
+                && (!call.verb().writes() || writable);
         }
     }
 

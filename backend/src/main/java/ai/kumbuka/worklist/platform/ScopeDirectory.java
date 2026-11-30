@@ -25,7 +25,11 @@ import java.util.UUID;
  * platform's base tables. It holds {@code SELECT} on exactly one view and
  * nothing else, and the view answers one question — may this subject enter
  * this scope — without publishing the membership that produces the answer.
- * Existence in the result IS the permission.
+ * The scopes in its answer are the set a call may address, and that set is
+ * one half of the facts the permission check decides on
+ * ({@link CommunityCallFacts}); the other half is the permission. Neither is
+ * decided here: the directory resolves a scope a call was admitted to and
+ * keeps the object rules of a scope, its kind and its lock.
  *
  * <h2>The session contract</h2>
  *
@@ -74,21 +78,25 @@ public class ScopeDirectory {
     /**
      * The scope a caller named, or a typed refusal.
      *
-     * <p>Four questions, in this order, and the order is the contract:
+     * <p>Three questions, in this order, and the order is the contract:
      *
      * <ol>
      *   <li>is there a row for this subject — no, and the answer is the
      *       not-found class, whether the scope is absent or merely invisible;
      *   <li>is it a kind this service serves — no, and the answer says so;
-     *   <li>is the act a write into a locked scope;
-     *   <li>is the act a write this subject may not make.
+     *   <li>is the act a write into a locked scope.
      * </ol>
      *
      * <p>Two and three cannot be swapped with one: everything after the first
      * question is said only about a scope the read contract has already
      * published to this subject, which is what keeps a distinguishable answer
-     * from becoming an enumeration oracle (ADR-0011). Three cannot be swapped
-     * with four — see {@link WorklistException.Reason#SCOPE_LOCKED}.
+     * from becoming an enumeration oracle (ADR-0011).
+     *
+     * <p>Whether the subject may read or write at all is not among them. That
+     * is the permission the calling door declares, and the permission check
+     * has decided it before this runs; the write right the view publishes
+     * ({@code can_write}) decides nothing here. So the lock is said only to a
+     * caller whose permissions admit the write.
      *
      * @param subject the calling subject, as derived from the token
      * @param slug    the scope name the caller used
@@ -115,17 +123,36 @@ public class ScopeDirectory {
         refuseUnservedKind(found);
         if (access == Access.WRITE) {
             refuseWriteIntoLockedScope(found);
-            refuseWriteWithoutTheRight(found);
         }
 
-        return new ScopeAccess(
-            found.scopeId(),
-            found.tenantId(),
-            found.slug(),
-            found.archived(),
-            found.kind(),
-            found.locked(),
-            found.canWrite());
+        return accessOf(found);
+    }
+
+    /**
+     * Every scope this subject may address in this service: the scope set of
+     * the facts of its call.
+     *
+     * <p>Under the same tenant and subject binding as {@link #resolve}, so the
+     * set is this subject's in this tenant and nobody else's. A private scope
+     * is not in it: this service keeps nothing in one, and the permission
+     * check answers a scope outside the set as one that does not exist. An
+     * empty list is an answer, not a refusal: a subject that is a member of no
+     * scope may address none, and the check refuses every call of it that
+     * names a scope.
+     */
+    @Transactional
+    public List<ScopeAccess> visibleScopes(String subject) {
+        bindSubject(subject);
+        requireSessionBound();
+        return scopes.findAll().stream()
+            .filter(row -> !PRIVATE_KIND.equals(row.kind()))
+            .map(ScopeDirectory::accessOf)
+            .toList();
+    }
+
+    private static ScopeAccess accessOf(ScopeAccessRepository.ScopeAccessRow row) {
+        return new ScopeAccess(row.scopeId(), row.tenantId(), row.slug(), row.archived(),
+            row.kind(), row.locked(), row.canWrite());
     }
 
     /**
@@ -134,12 +161,14 @@ public class ScopeDirectory {
      * <p>Two values and not a set of verbs: the directory has no business
      * knowing what {@code advance} is, and a list of verb names here would be
      * a second copy of the surface's own register — the copy that goes stale
-     * the first time a verb is added.
+     * the first time a verb is added. Whether the caller may read or write at
+     * all is not what this says: that is the permission its door declares,
+     * decided before the directory is asked.
      */
     public enum Access {
-        /** The act reads. A locked scope and a read-only one both admit it. */
+        /** The act reads. A locked scope admits it. */
         READ,
-        /** The act writes. Both of those refuse it, for different reasons. */
+        /** The act writes. A locked scope refuses it. */
         WRITE
     }
 
@@ -158,21 +187,15 @@ public class ScopeDirectory {
             List.of(SCOPE_ARGUMENT));
     }
 
-    /** A write into a scope whose content is frozen. */
+    /**
+     * A write into a scope whose content is frozen: an object rule of the
+     * scope, decided after the permission and for every caller it admits.
+     */
     private static void refuseWriteIntoLockedScope(ScopeAccessRepository.ScopeAccessRow scope) {
         if (!scope.locked()) {
             return;
         }
         throw new WorklistException(WorklistException.Reason.SCOPE_LOCKED,
-            List.of(SCOPE_ARGUMENT));
-    }
-
-    /** A write this subject may not make in a scope it may read. */
-    private static void refuseWriteWithoutTheRight(ScopeAccessRepository.ScopeAccessRow scope) {
-        if (scope.canWrite()) {
-            return;
-        }
-        throw new WorklistException(WorklistException.Reason.SCOPE_READ_ONLY,
             List.of(SCOPE_ARGUMENT));
     }
 
@@ -215,7 +238,9 @@ public class ScopeDirectory {
      * could not tell the two apart. {@code kind}, {@code locked} and
      * {@code canWrite} arrived with V24 of the core and are carried for the
      * same reason: a refusal that cannot name which property refused it is a
-     * refusal the caller cannot act on.
+     * refusal the caller cannot act on. {@code canWrite} is carried so that
+     * what the platform publishes stays observable; no decision of this
+     * service reads it.
      *
      * <p>Every value here has already been judged by {@link #resolve} for the
      * access it was resolved under, so a holder of this record is past the
@@ -227,14 +252,13 @@ public class ScopeDirectory {
                               String kind, boolean locked, boolean canWrite) {
 
         /**
-         * Whether a write of this subject into the scope gets past
-         * {@link #resolve}: the scope is unlocked and the subject holds the
-         * write right, the same two answers the write path refuses on. What
-         * the open calls of an answer name for the caller rests on it, so a
-         * caller who may only read is named the reading calls alone.
+         * Whether the scope's own state admits a write: it is unlocked, the
+         * object rule the write path refuses on. What the open calls of an
+         * answer name rests on it beside the permissions of the call, so a
+         * locked scope is named the reading calls alone.
          */
         public boolean writable() {
-            return !locked && canWrite;
+            return !locked;
         }
     }
 }

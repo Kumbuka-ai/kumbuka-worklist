@@ -236,10 +236,10 @@ class TaggingIT {
     }
 
     @Test
-    void a_subject_without_the_write_right_is_refused_with_the_right_refusal() {
-        long item = createItem("read-only for the muted member");
+    void a_subject_holding_the_reader_role_alone_is_refused_with_the_right_refusal() {
+        long item = createItem("read-only for the reader");
 
-        SurfaceFixture.asMutedMember(identity);
+        SurfaceFixture.asReader(identity);
         Response attached = attach(item, ALPHA);
         Response detached = detach(item, ALPHA);
         Response overMcp = Mcp.call("worklist_tag_attach",
@@ -254,6 +254,25 @@ class TaggingIT {
         readable.then().statusCode(200);
         assertThat(read(item).jsonPath().getList("fields.tags", String.class))
             .as("and nothing was attached").isEmpty();
+    }
+
+    /**
+     * The write right the view publishes decides nothing: a member the
+     * platform muted, holding the role that carries {@code worklist.item.tag},
+     * attaches a tag.
+     */
+    @Test
+    void a_muted_member_holding_the_item_author_role_attaches_a_tag() {
+        long item = createItem("tagged by the muted author");
+
+        SurfaceFixture.as(identity, SurfaceFixture.MUTED_MEMBER, SurfaceFixture.ITEM_AUTHOR);
+        Response attached = attach(item, ALPHA);
+        SurfaceFixture.asMember(identity);
+
+        attached.then().statusCode(200);
+        assertThat(read(item).jsonPath().getList("fields.tags", String.class))
+            .as("the permission decides, and can_write false is no refusal")
+            .containsExactly(ALPHA);
     }
 
     /** Acceptance (j): a milestone address is refused, typed, over both surfaces. */

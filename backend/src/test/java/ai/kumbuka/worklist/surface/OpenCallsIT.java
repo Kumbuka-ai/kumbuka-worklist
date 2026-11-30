@@ -284,8 +284,7 @@ class OpenCallsIT {
             "conflict_token", at.token(iteration)));
         String stream = address(at.query(Selector.WORKSTREAM).get(0));
 
-        SurfaceFixture.registerMutedMember();
-        SurfaceFixture.asMutedMember(identity);
+        SurfaceFixture.asReader(identity);
         List<String> offences = new ArrayList<>();
         for (String address : List.of(item, iteration, path, member, stream)) {
             check(offences, "read only, " + address, at.read(address),
@@ -300,7 +299,7 @@ class OpenCallsIT {
             List.of("read " + item));
 
         assertThat(offences)
-            .as("a caller without the write right in the scope is named the reading calls "
+            .as("a caller whose permissions are to read only is named the reading calls "
                 + "alone, and an object whose open calls only read carries no waiting_for")
             .isEmpty();
     }
