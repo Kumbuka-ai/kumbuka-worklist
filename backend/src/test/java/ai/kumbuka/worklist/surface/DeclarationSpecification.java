@@ -114,13 +114,20 @@ public final class DeclarationSpecification {
     private static final Arg TYPE = Arg.req("type", "string");
     private static final Arg TAG = Arg.req("tag", "string");
 
-    /** Every refusal a call can meet before its own work begins. */
+    /**
+     * Every refusal a call can meet before its own work begins, the refusal of
+     * a permission its door declares and the caller does not hold among them
+     * (contract C8.7, {@code ROLE_INSUFFICIENT}).
+     */
     private static final List<String> COMMON = List.of(
         "ADDRESS_MALFORMED", "NOT_FOUND", "SESSION_NOT_BOUND", "SCOPE_KIND_UNSUPPORTED",
         "ARGUMENT_MISSING", "ARGUMENT_UNKNOWN", "ARGUMENT_INVALID", "PAYLOAD_MALFORMED",
-        "UNEXPECTED_FAILURE");
+        "UNEXPECTED_FAILURE", "ROLE_INSUFFICIENT");
 
-    /** What a writing call can add: the scope's state and the caller's right. */
+    /**
+     * What a writing call can add: the scope's state, the caller's read-only
+     * permissions (contract C8.7, {@code SCOPE_READ_ONLY}), the view.
+     */
     private static final List<String> WRITE = List.of(
         "SCOPE_LOCKED", "SCOPE_READ_ONLY", "SELECTOR_UNDECLARED", "SELECTOR_WITHDRAWN");
 

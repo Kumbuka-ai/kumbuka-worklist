@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.adapter.mcp;
 
+import ai.kumbuka.security.quarkus.CurrentCallFacts;
 import ai.kumbuka.worklist.adapter.payload.CapabilitiesPayload;
 import ai.kumbuka.worklist.adapter.payload.EmptyPayload;
 import ai.kumbuka.worklist.adapter.payload.InitializePayload;
@@ -26,6 +27,7 @@ import ai.kumbuka.worklist.domain.QuerySpec;
 import ai.kumbuka.worklist.domain.WorklistException;
 import ai.kumbuka.worklist.surface.AddressParser;
 import ai.kumbuka.worklist.surface.CallerActor;
+import ai.kumbuka.worklist.surface.PermissionRefusal;
 import ai.kumbuka.worklist.surface.PlatformLog;
 import ai.kumbuka.worklist.surface.ProtocolMessages;
 import ai.kumbuka.worklist.surface.SurfaceDeclaration;
@@ -40,8 +42,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.arc.properties.IfBuildProperty;
 import io.quarkus.qute.i18n.MessageBundles;
 import io.quarkus.security.Authenticated;
+import io.quarkus.security.ForbiddenException;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
@@ -152,6 +156,7 @@ public class McpAdapter {
     @Inject VerbSurface verbs;
     @Inject CallerActor caller;
     @Inject ObjectMapper json;
+    @Inject CurrentCallFacts facts;
 
     /** The service's version, from the build: the POM's version, never a literal (C4.5). */
     @Inject
@@ -241,6 +246,21 @@ public class McpAdapter {
             PlatformLog.assistantDomainRefused(code);
             warnOnTheDeployment(e.reason(), code);
             return content(domainRefusal(e, attempted, arguments), true);
+        } catch (ForbiddenException e) {
+            // The permission check refused the call before its door opened;
+            // its code is chosen once, for both surfaces, from the facts. A
+            // refusal about this caller, not the deployment: no WARN line.
+            WorklistException refused = PermissionRefusal.of(facts.find());
+            PlatformLog.assistantDomainRefused(PlatformLog.Reason.of(refused.reason()));
+            return content(domainRefusal(refused, attempted, arguments), true);
+        } catch (NotFoundException e) {
+            // The permission check answered a scope outside the call's set as
+            // a scope that does not exist, and logged the reason; the caller
+            // reads the one not-found.
+            WorklistException absent =
+                new WorklistException(WorklistException.Reason.SCOPE_UNRESOLVED);
+            PlatformLog.assistantDomainRefused(PlatformLog.Reason.of(absent.reason()));
+            return content(RefusalPayload.of(absent, attempted), true);
         } catch (RuntimeException e) {
             // DEC-0043 R13: a defect answers as one, with a reference the log
             // line shares, and nothing the exception said.
@@ -268,16 +288,18 @@ public class McpAdapter {
 
     /**
      * A domain refusal in the envelope. A stale token carries the object as it
-     * stands (DEC-0041), and a refusal by state the object's state and the
-     * calls open on it (C8.7), each read again at the address the call named,
+     * stands (DEC-0041), a refusal by state the object's state and the calls
+     * open on it (C8.7), and a refusal of the caller's role the calls open to
+     * it on the object (C8.7), each read again at the address the call named,
      * now that the refused write has rolled back. A call that names no address
-     * -- the settings token of {@code advance} -- or an object the read cannot
-     * reach is answered with the code alone.
+     * -- the settings token of {@code advance}, a create -- or an object the
+     * read cannot reach is answered with the code alone.
      */
     private RefusalPayload domainRefusal(WorklistException e, String attempted,
                                          Map<String, Object> in) {
         boolean stale = e.reason() == WorklistException.Reason.CONFLICT;
-        if (!(stale || RefusalPayload.isByState(e))
+        boolean insufficient = e.reason() == WorklistException.Reason.ROLE_INSUFFICIENT;
+        if (!(stale || insufficient || RefusalPayload.isByState(e))
                 || !(in.get(ARG_ADDRESS) instanceof String address)) {
             return RefusalPayload.of(e, attempted);
         }
@@ -286,8 +308,11 @@ public class McpAdapter {
         if (now.isEmpty()) {
             return RefusalPayload.of(e, attempted);
         }
-        return stale
-            ? RefusalPayload.stale(e, attempted, Payloads.of(at.get().scope(), now.get(), true))
+        if (stale) {
+            return RefusalPayload.stale(e, attempted, Payloads.of(at.get().scope(), now.get(), true));
+        }
+        return insufficient
+            ? RefusalPayload.withNext(e, attempted, at.get().scope(), now.get(), true)
             : RefusalPayload.byState(e, attempted, at.get().scope(), now.get(), true);
     }
 
@@ -313,11 +338,18 @@ public class McpAdapter {
                     at.head(), member));
             } catch (WorklistException | SurfaceException absent) {
                 // No membership at this address: the iteration answers for it.
+            } catch (ForbiddenException | NotFoundException unreadable) {
+                // The permission check refused the read: the caller does not
+                // hold the permission to read, or may not address the scope.
+                return Optional.empty();
             }
         }
         try {
             return Optional.of(verbs.read(caller.subject(), at.scope(), at.view(), at.head()));
         } catch (WorklistException | SurfaceException unreadable) {
+            return Optional.empty();
+        } catch (ForbiddenException | NotFoundException unreadable) {
+            // The permission check refused the read, as above.
             return Optional.empty();
         }
     }

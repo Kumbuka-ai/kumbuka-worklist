@@ -70,30 +70,40 @@ public class WorklistException extends RuntimeException {
          * which. Reading a locked scope stays open — the record is the point
          * of freezing it.
          *
-         * <p>Judged BEFORE {@link #SCOPE_READ_ONLY}, and the order is
-         * load-bearing rather than stylistic: V24 derives {@code can_write} as
-         * {@code NOT locked AND (kind = 'private' OR NOT muted)}, so a locked
-         * scope always arrives with {@code can_write} false as well. Judging
-         * the write right first would answer every locked scope with the
-         * weaker sentence and leave this one unreachable.
+         * <p>An object rule, judged AFTER the permission (contract C8.7,
+         * DEC-0054): a caller whose permissions do not admit the write is
+         * answered {@link #SCOPE_READ_ONLY} or {@link #ROLE_INSUFFICIENT}
+         * before the lock is looked at, and this one is said to a caller
+         * whose permissions admit it.
          */
         SCOPE_LOCKED,
 
         /**
-         * A write arrived at a scope this subject may read and not write.
+         * A write by a caller whose permissions in this service are read
+         * permissions only ({@code worklist.view.read}).
          *
-         * <p>The write right is the read contract's answer for a SERVICE
-         * CHANNEL, which is the only channel this service is reached over.
-         * V24 records what it cannot carry: a team admin's override on the
-         * console keys on the channel and not on a row, so it is the console's
-         * decision and never this one's.
+         * <p>Raised from the facts the permission check read, never from the
+         * write right the read contract publishes: the check has refused the
+         * call before its method ran, and this names which refusal it was.
          *
          * <p>Distinct from {@link #SCOPE_LOCKED} because the remedy is
          * different. Locked is a property of the scope and lifts for everyone
-         * at once; this one is a property of this subject in this scope, and
-         * the caller who reads it has to ask somebody rather than wait.
+         * at once; this one is a property of this caller, and the caller who
+         * reads it has to ask for a role rather than wait.
          */
         SCOPE_READ_ONLY,
+
+        /**
+         * A call that declares a permission the caller does not hold, by a
+         * caller that holds some permission of this service and not only the
+         * one to read (contract C8.7).
+         *
+         * <p>Raised from the facts the permission check read, like
+         * {@link #SCOPE_READ_ONLY}: a caller with no permission of this
+         * service at all sees no scope of it and is answered as for a scope
+         * that does not exist.
+         */
+        ROLE_INSUFFICIENT,
 
 
         /**

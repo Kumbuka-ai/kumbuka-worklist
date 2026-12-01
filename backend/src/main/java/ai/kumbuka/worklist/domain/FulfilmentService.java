@@ -54,10 +54,11 @@ import java.util.UUID;
  *
  * The actor is the calling subject the surface derived from the token, in the
  * form an item's {@code creator} holds it; a caller never names it. Every
- * caller with the write right of the scope may book on every item. Narrowing
- * {@code book} on a closed item to the identity that concludes an instance
- * needs the roles model and the delivery contract of the dispatch side, and
- * comes with a later step.
+ * caller holding {@code worklist.item.update} in the scope may book on every
+ * item, a booking being an update of the item; the permission check decides
+ * it before the surface reaches this service. Narrowing {@code book} on a
+ * closed item to the identity that concludes an instance needs the delivery
+ * contract of the dispatch side, and comes with a later step.
  *
  * <p>The instance address and the evidence reference are checked for form
  * and never resolved: this service does not know the dispatch service.

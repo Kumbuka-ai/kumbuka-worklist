@@ -1,0 +1,298 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package ai.kumbuka.worklist.surface;
+
+import ai.kumbuka.security.quarkus.CurrentCallFacts;
+import ai.kumbuka.security.quarkus.ScopePermission;
+import ai.kumbuka.worklist.domain.WorklistPermission;
+import ai.kumbuka.worklist.platform.ScopeDirectory;
+import ai.kumbuka.worklist.platform.ScopeDirectory.Access;
+import io.quarkus.security.PermissionsAllowed;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The declared doors into a scope: one per verb and the selector it acts on,
+ * each declaring the one permission the catalogue gives it.
+ *
+ * <p>Every path of a verb passes exactly one of these before anything about
+ * the scope is read, and none reaches the domain past them: the scope's
+ * technical identity, which every domain call takes, is handed out here and
+ * nowhere else, because this is the one class of the surface that asks the
+ * scope directory. The permission check of the binding decides the declared
+ * permission against the facts of the call before a door opens -- a scope
+ * outside the call's set is answered as one that does not exist, a missing
+ * permission as a refused one -- and the door then resolves the scope and keeps
+ * its object rules: a private scope is none this service serves, and a locked
+ * one refuses a write. No door looks at a role, a permission or a write right
+ * of its own.
+ *
+ * <p>The doors stand apart from the verbs, because the verbs hold the grammar
+ * of an address and the grammar answers before the scope is looked at: the
+ * check runs before the method it guards, and a declaration on a verb would
+ * answer a malformed address on a scope the caller cannot see with
+ * {@code NOT_FOUND} rather than with the grammar's own refusal.
+ *
+ * <p>Each door addresses the scope through its argument {@code scope}, the
+ * slug the call named; the check reads no technical identity. The table, from
+ * the permission catalogue:
+ *
+ * <ul>
+ *   <li>{@code read}, {@code query}, {@code validate} on every view, and
+ *       {@code readMembership}: {@code worklist.view.read};</li>
+ *   <li>{@code createItem}: {@code worklist.item.create};
+ *       {@code createIteration}, {@code createMilestone}:
+ *       {@code worklist.plan.create};</li>
+ *   <li>{@code updateItem}, {@code relate}, {@code unrelate}, {@code book}:
+ *       {@code worklist.item.update};</li>
+ *   <li>{@code updateIteration}, {@code updateMilestone},
+ *       {@code updateMembership}, {@code plan}, {@code unplan},
+ *       {@code advance}: {@code worklist.plan.update};</li>
+ *   <li>{@code closeIteration}, {@code closeMilestone}:
+ *       {@code worklist.plan.close};</li>
+ *   <li>{@code tagAttach}, {@code tagDetach}: {@code worklist.item.tag};</li>
+ *   <li>the paths that only refuse -- {@code uncarried} (a verb of another
+ *       scheme, or a verb at a view that does not carry it, such as
+ *       {@code close} at an item or a workstream), {@code unbuilt} and
+ *       {@code requireVisible}: {@code worklist.view.read}.</li>
+ * </ul>
+ */
+@ApplicationScoped
+public class ScopeEntrance {
+
+    @Inject ScopeDirectory scopes;
+    @Inject CurrentCallFacts facts;
+
+    /**
+     * A scope the call was admitted to, as the verbs go on with it.
+     *
+     * @param scopeId     the scope's technical identity, which the domain
+     *                    takes
+     * @param writable    whether the scope's own state admits a write: it is
+     *                    unlocked
+     * @param permissions the permissions the call holds in this service, from
+     *                    the facts the check decided on: what an answer may
+     *                    offer, never what a call may do
+     */
+    public record Entered(UUID scopeId, boolean writable, Set<String> permissions) {
+    }
+
+    // ----------------------------------------------------------------------
+    // Reading
+    // ----------------------------------------------------------------------
+
+    /** {@code read}, on every view. */
+    @PermissionsAllowed(value = WorklistPermission.VIEW_READ, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered read(String subject, String scope) {
+        return entered(subject, scope, Access.READ);
+    }
+
+    /** {@code query}, on every view. */
+    @PermissionsAllowed(value = WorklistPermission.VIEW_READ, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered query(String subject, String scope) {
+        return entered(subject, scope, Access.READ);
+    }
+
+    /** {@code validate}, on every view. */
+    @PermissionsAllowed(value = WorklistPermission.VIEW_READ, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered validate(String subject, String scope) {
+        return entered(subject, scope, Access.READ);
+    }
+
+    /** {@code read} of a membership. */
+    @PermissionsAllowed(value = WorklistPermission.VIEW_READ, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered readMembership(String subject, String scope) {
+        return entered(subject, scope, Access.READ);
+    }
+
+    // ----------------------------------------------------------------------
+    // Creating
+    // ----------------------------------------------------------------------
+
+    /** {@code create} of an item. */
+    @PermissionsAllowed(value = WorklistPermission.ITEM_CREATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered createItem(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code create} of an iteration. */
+    @PermissionsAllowed(value = WorklistPermission.PLAN_CREATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered createIteration(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code create} of a milestone. */
+    @PermissionsAllowed(value = WorklistPermission.PLAN_CREATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered createMilestone(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    // ----------------------------------------------------------------------
+    // The acts on an item
+    // ----------------------------------------------------------------------
+
+    /** {@code update} of an item. */
+    @PermissionsAllowed(value = WorklistPermission.ITEM_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered updateItem(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code relate}, at an item. */
+    @PermissionsAllowed(value = WorklistPermission.ITEM_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered relate(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code unrelate}, at an item. */
+    @PermissionsAllowed(value = WorklistPermission.ITEM_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered unrelate(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /**
+     * {@code book}, at an item: an entry of the item's fulfilment ledger, which
+     * is part of the item, so an update of it (catalogue N2, N4).
+     */
+    @PermissionsAllowed(value = WorklistPermission.ITEM_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered book(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code tag_attach}, at an item. */
+    @PermissionsAllowed(value = WorklistPermission.ITEM_TAG, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered tagAttach(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code tag_detach}, at an item. */
+    @PermissionsAllowed(value = WorklistPermission.ITEM_TAG, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered tagDetach(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    // ----------------------------------------------------------------------
+    // The acts on the plan
+    // ----------------------------------------------------------------------
+
+    /** {@code update} of an iteration. */
+    @PermissionsAllowed(value = WorklistPermission.PLAN_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered updateIteration(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code update} of a milestone. */
+    @PermissionsAllowed(value = WorklistPermission.PLAN_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered updateMilestone(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /**
+     * {@code update} of a membership: {@code plan} and {@code unplan} change
+     * the membership of the iteration and are acts on the plan, and so is
+     * changing one.
+     */
+    @PermissionsAllowed(value = WorklistPermission.PLAN_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered updateMembership(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code plan}, at an iteration. */
+    @PermissionsAllowed(value = WorklistPermission.PLAN_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered plan(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code unplan}, at an iteration. */
+    @PermissionsAllowed(value = WorklistPermission.PLAN_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered unplan(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code advance}, at the iteration view. */
+    @PermissionsAllowed(value = WorklistPermission.PLAN_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered advance(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code close} of an iteration. */
+    @PermissionsAllowed(value = WorklistPermission.PLAN_CLOSE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered closeIteration(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code close} of a milestone. */
+    @PermissionsAllowed(value = WorklistPermission.PLAN_CLOSE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered closeMilestone(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    // ----------------------------------------------------------------------
+    // The paths that only refuse
+    // ----------------------------------------------------------------------
+
+    /**
+     * A verb this address does not carry: a verb of another scheme, or a verb
+     * of this one at a view that does not carry it. Its refusal follows the
+     * door, behind the scope's visibility, as every refusal about a scope does.
+     */
+    @PermissionsAllowed(value = WorklistPermission.VIEW_READ, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered uncarried(String subject, String scope) {
+        return entered(subject, scope, Access.READ);
+    }
+
+    /** A verb of this scheme this service has not built. */
+    @PermissionsAllowed(value = WorklistPermission.VIEW_READ, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered unbuilt(String subject, String scope) {
+        return entered(subject, scope, Access.READ);
+    }
+
+    /**
+     * The scope's visibility alone, before an adapter refuses an argument the
+     * call left out: a stranger is told the scope is not there first.
+     */
+    @PermissionsAllowed(value = WorklistPermission.VIEW_READ, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered requireVisible(String subject, String scope) {
+        return entered(subject, scope, Access.READ);
+    }
+
+    // ----------------------------------------------------------------------
+
+    /** The scope behind an open door, with its object rules kept. */
+    private Entered entered(String subject, String scope, Access access) {
+        ScopeDirectory.ScopeAccess resolved = scopes.resolve(subject, scope, access);
+        return new Entered(resolved.scopeId(), resolved.writable(),
+            Set.copyOf(facts.facts().permissions()));
+    }
+}

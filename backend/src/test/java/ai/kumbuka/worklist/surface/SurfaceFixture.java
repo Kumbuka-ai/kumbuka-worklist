@@ -1,20 +1,35 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
 package ai.kumbuka.worklist.surface;
 
 import ai.kumbuka.worklist.platform.PlatformFixture;
+import ai.kumbuka.worklist.realm.TestSubjectToken;
 import ai.kumbuka.worklist.tenancy.SubstrateDatabaseResource;
-import io.quarkus.security.runtime.QuarkusPrincipal;
-import io.quarkus.security.runtime.QuarkusSecurityIdentity;
 import io.quarkus.test.security.TestIdentityAssociation;
 
+import java.util.Set;
+
 /**
- * The two identities the surface probes call as, and the scope one of them can
- * see.
+ * The identities the surface probes call as, the roles they hold, and the
+ * scope they can see.
  *
- * <p>Two are needed rather than one because the check order's whole point is
- * observable only with both: a call against a scope the caller may not see
- * answers 404 however broken the rest of the call is, and "however broken"
+ * <p>Two subjects are needed rather than one because the check order's whole
+ * point is observable only with both: a call against a scope the caller may not
+ * see answers 404 however broken the rest of the call is, and "however broken"
  * cannot be measured without a second caller for whom the same call answers
  * something else.
+ *
+ * <p>Every identity names its roles, the system roles of the permission
+ * catalogue, and the real permission check decides its calls on the facts the
+ * service's own facts source establishes for it ({@link TestSubjectToken}).
+ * The member and the stranger hold {@code owner}, the role that carries every
+ * permission of this service, so that what tells them apart is the scope set
+ * alone; a probe about a narrower role names that role.
  *
  * <p>The identity is switched programmatically rather than by minting tokens.
  * Which issuer this service trusts is a different question, answered by
@@ -31,12 +46,13 @@ public final class SurfaceFixture {
     public static final String MEMBER = SubstrateDatabaseResource.PROBE_SUBJECT;
 
     /**
-     * A member of the tenant whose shared write right is withdrawn.
+     * A member of the tenant whose shared write right the platform withdrew.
      *
      * <p>Registered by {@link #registerMutedMember()} and not by default: an
      * extra account changes what the staged view answers for every test that
      * runs without binding a subject, so it is staged by the classes that
-     * need it.
+     * need it. The write right decides nothing in this service; the probes
+     * that stage this account show that its roles decide instead.
      */
     public static final String MUTED_MEMBER = "probe-muted-member";
 
@@ -49,6 +65,16 @@ public final class SurfaceFixture {
      */
     public static final String STRANGER = "probe-stranger";
 
+    /**
+     * The system roles of the permission catalogue the probes name (catalogue
+     * A.4.2, A.4.3): every permission of this service, reading, writing items,
+     * planning.
+     */
+    public static final String OWNER = "owner";
+    public static final String READER = "worklist-reader";
+    public static final String ITEM_AUTHOR = "worklist-item-author";
+    public static final String PLANNER = "worklist-planner";
+
     private SurfaceFixture() {
     }
 
@@ -56,9 +82,10 @@ public final class SurfaceFixture {
      * Grants the directory read and registers the member as an account of the
      * tenant.
      *
-     * <p>Membership is what the read contract answers on: existence in its
-     * result IS the permission, so a subject with no account resolves no scope.
-     * The stranger is deliberately NOT registered — that is what makes it one.
+     * <p>Membership is what the read contract answers on: the scopes in its
+     * result are the set a call may address, so a subject with no account
+     * resolves no scope. The stranger is deliberately NOT registered — that is
+     * what makes it one.
      */
     public static void stage() {
         PlatformFixture.grantDirectoryAccess();
@@ -86,10 +113,12 @@ public final class SurfaceFixture {
      * A scope of this tenant in a chosen kind and lock state, visible to the
      * member.
      *
-     * <p>The three properties the platform's read contract publishes since
-     * V24 — kind, lock, and the write right derived from them — are what the
+     * <p>The properties the platform's read contract publishes since V24 —
+     * kind, lock, and the write right derived from them — are what the
      * isolation probes are about, so the fixture has to be able to stage a
-     * scope carrying each. Idempotent on the id, like its caller.
+     * scope carrying each. Idempotent on the id, like its caller. The identity
+     * the test holds is built again afterwards, so that the scope is in the
+     * facts of its next call, as it would be in a deployment.
      *
      * @param kind   {@code project}, {@code private} or {@code global}, as the
      *               core spells them in {@code platform.scope.kind}
@@ -108,6 +137,7 @@ public final class SurfaceFixture {
                 + kind + "', " + locked + " "
                 + "WHERE NOT EXISTS (SELECT 1 FROM public.scope WHERE id = '" + id + "')",
             "RESET app.tenant_id");
+        TestSubjectToken.refresh();
         return slug;
     }
 
@@ -115,15 +145,11 @@ public final class SurfaceFixture {
      * Registers a MUTED member of this tenant.
      *
      * <p>Muted is how the core withdraws a member's shared write right while
-     * leaving their read — {@code MemberWritePolicy.assertCanWriteShared} —
-     * and it is therefore the only way to stage a scope that a subject may
-     * read and may not write without also locking it. That distinction is
-     * exactly what the two refusals are about, so it has to be stageable
-     * separately.
-     *
-     * <p>Muted is a property of the ACCOUNT and not of one scope, so this
-     * subject loses shared writes everywhere. That is the core's own shape,
-     * not a simplification of the fixture.
+     * leaving their read — {@code MemberWritePolicy.assertCanWriteShared} — so
+     * the view answers {@code can_write} false for this account in every
+     * project scope. The service reads that column and decides nothing on it:
+     * what this account may do is what its roles grant, which is what the
+     * probes staging it show.
      */
     public static void registerMutedMember() {
         PlatformFixture.run(
@@ -136,25 +162,24 @@ public final class SurfaceFixture {
             "RESET app.tenant_id");
     }
 
-    /** Calls as a member of the tenant whose shared write right is withdrawn. */
-    public static void asMutedMember(TestIdentityAssociation identity) {
-        as(identity, MUTED_MEMBER);
-    }
-
-    /** Calls as the subject the scope is open to. */
+    /** Calls as the subject the scope is open to, holding every permission here. */
     public static void asMember(TestIdentityAssociation identity) {
-        as(identity, MEMBER);
+        as(identity, MEMBER, OWNER);
     }
 
-    /** Calls as an authenticated subject the scope is closed to. */
+    /** Calls as the subject the scope is open to, holding the permission to read alone. */
+    public static void asReader(TestIdentityAssociation identity) {
+        as(identity, MEMBER, READER);
+    }
+
+    /** Calls as an authenticated subject the scope is closed to, holding every permission. */
     public static void asStranger(TestIdentityAssociation identity) {
-        as(identity, STRANGER);
+        as(identity, STRANGER, OWNER);
     }
 
-    private static void as(TestIdentityAssociation identity, String subject) {
-        identity.setTestIdentity(QuarkusSecurityIdentity.builder()
-            .setPrincipal(new QuarkusPrincipal(subject))
-            .build());
+    /** Calls as a subject holding the roles named, and no other. */
+    public static void as(TestIdentityAssociation identity, String subject, String... roles) {
+        identity.setTestIdentity(TestSubjectToken.identity(subject, Set.of(roles)));
     }
 
     /** The collection URI of one view. */
