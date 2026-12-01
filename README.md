@@ -44,6 +44,11 @@ state names the state and those calls. Beside them stand the service's
 declaration at `GET /api/declaration`, `GET /api/whoami` and the health
 endpoint.
 
+Every verb call into a scope requires a permission, granted by the realm
+roles of the caller's token; which role grants which permission, and how a
+refused call is answered, is in
+[docs/roles-and-permissions.md](docs/roles-and-permissions.md).
+
 The lease (`claim`, `claim_next`, `release`) has left the surface: no answer
 carries a holder or a receipt. Its table `claim` left the schema one release
 later (V31): the image before that step no longer read or wrote it, so it
