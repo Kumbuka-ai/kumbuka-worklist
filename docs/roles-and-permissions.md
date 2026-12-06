@@ -18,7 +18,8 @@ scope for it. Give your accounts their roles before the update.
 
 ## 1. How a call is decided
 
-Every verb call into a scope passes through exactly one declared door of the service, and each door
+Every verb call into a scope, and every call of the administration surface under
+`/api/{scope}/admin`, passes through exactly one declared door of the service, and each door
 declares exactly one permission. The platform's permission check decides the call before the door
 opens, against the facts of the call:
 
@@ -48,18 +49,27 @@ assistant surface, which name no scope, need a valid token and no permission.
 |---|---|
 | `worklist.view.read` | `read`, `query`, `validate`, on every view; `read` of a membership |
 | `worklist.item.create` | `create` of an item |
-| `worklist.item.update` | `update` of an item, `relate`, `unrelate`, `book` |
+| `worklist.item.update` | `update` of an item, `relate`, `unrelate`, `book`; the transitions of an item `submit`, `start`, `return` and `close`, and `addendum` |
+| `worklist.item.withdraw` | `discard` of a draft |
 | `worklist.item.tag` | `tag_attach`, `tag_detach` |
 | `worklist.plan.create` | `create` of an iteration or a milestone |
 | `worklist.plan.update` | `update` of an iteration, a milestone or a membership; `plan`, `unplan`, `advance` |
 | `worklist.plan.close` | `close` of an iteration or a milestone |
+| `worklist.vocabulary.manage` | the administration surface of a scope's vocabulary, REST under `/api/{scope}/admin`: reading and keeping its statuses, usages, attributes, relation types, workstreams and settings |
 
-An item reaches a closed status through `update`, and so needs `worklist.item.update`; `close` is
-not carried at an item. A verb an address does not carry, or one the service has not built, is
-refused behind `worklist.view.read`, like every refusal about a scope.
+The transitions of an item have no permission of their own yet. Until the platform's catalogue gives
+each one its own, `discard`, which deletes a draft, needs `worklist.item.withdraw`, and `submit`,
+`start`, `return`, `close` of an item and `addendum` need `worklist.item.update`, as `update` of an
+item does. `close` of an iteration or a milestone needs `worklist.plan.close`. A verb an address
+does not carry, or one the service has not built, is refused behind `worklist.view.read`, like
+every refusal about a scope.
 
-`worklist.item.withdraw`, `worklist.item.claim` and `worklist.item.accept` are granted by roles
-below, but required by no call today.
+`worklist.vocabulary.manage` is no verb: it guards every call of the administration surface, its
+reads included. It addresses a scope, and of the roles below the `owner` alone holds it; neither
+`administration` nor any role in a scope carries it.
+
+`worklist.item.claim` and `worklist.item.accept` are granted by roles below, but required by no
+call today.
 
 The verbs are the same on both caller surfaces: on the assistant surface they are the tools
 `worklist_read`, `worklist_query`, and so on. Listing the tags of a scope is not a verb of this service: it is a permission of the
@@ -69,7 +79,7 @@ platform, not of the worklist.
 
 | Role | Permissions | Purpose |
 |---|---|---|
-| `owner` | `worklist.view.read`, `worklist.item.create`, `worklist.item.update`, `worklist.item.withdraw`, `worklist.item.claim`, `worklist.item.accept`, `worklist.item.tag`, `worklist.plan.create`, `worklist.plan.update`, `worklist.plan.close` | Owns the tenant. |
+| `owner` | `worklist.view.read`, `worklist.item.create`, `worklist.item.update`, `worklist.item.withdraw`, `worklist.item.claim`, `worklist.item.accept`, `worklist.item.tag`, `worklist.plan.create`, `worklist.plan.update`, `worklist.plan.close`, `worklist.vocabulary.manage` | Owns the tenant, and keeps the vocabulary of its scopes. |
 | `worklist-reader` | `worklist.view.read` | Reads items, iterations, milestones and workstreams. |
 | `worklist-item-author` | `worklist.item.create`, `worklist.item.update`, `worklist.item.tag` | Files and maintains items: notes, findings, features. |
 | `worklist-planner` | `worklist.item.update`, `worklist.item.withdraw`, `worklist.item.claim`, `worklist.item.accept`, `worklist.plan.create`, `worklist.plan.update`, `worklist.plan.close` | Sorts, plans and closes. |

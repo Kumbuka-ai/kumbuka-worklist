@@ -53,15 +53,22 @@ import java.util.UUID;
  *       {@code worklist.plan.create};</li>
  *   <li>{@code updateItem}, {@code relate}, {@code unrelate}, {@code book}:
  *       {@code worklist.item.update};</li>
+ *   <li>the transitions of an item -- {@code submit}, {@code start},
+ *       {@code returnItem}, {@code closeItem} -- and {@code addendum}:
+ *       {@code worklist.item.update}; {@code discard}:
+ *       {@code worklist.item.withdraw}. Both until the catalogue gives each
+ *       transition a permission of its own (REA-0011 S15);</li>
  *   <li>{@code updateIteration}, {@code updateMilestone},
  *       {@code updateMembership}, {@code plan}, {@code unplan},
  *       {@code advance}: {@code worklist.plan.update};</li>
  *   <li>{@code closeIteration}, {@code closeMilestone}:
  *       {@code worklist.plan.close};</li>
  *   <li>{@code tagAttach}, {@code tagDetach}: {@code worklist.item.tag};</li>
+ *   <li>{@code readVocabulary}, {@code keepVocabulary}, the administration
+ *       surface of a scope's vocabulary: {@code worklist.vocabulary.manage};</li>
  *   <li>the paths that only refuse -- {@code uncarried} (a verb of another
  *       scheme, or a verb at a view that does not carry it, such as
- *       {@code close} at an item or a workstream), {@code unbuilt} and
+ *       {@code close} at a workstream), {@code unbuilt} and
  *       {@code requireVisible}: {@code worklist.view.read}.</li>
  * </ul>
  */
@@ -177,6 +184,13 @@ public class ScopeEntrance {
         return entered(subject, scope, Access.WRITE);
     }
 
+    /** {@code addendum}, at an item: a text beside its frozen content. */
+    @PermissionsAllowed(value = WorklistPermission.ITEM_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered addendum(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
     /** {@code tag_attach}, at an item. */
     @PermissionsAllowed(value = WorklistPermission.ITEM_TAG, permission = ScopePermission.class,
         params = WorklistPermission.SCOPE_ARGUMENT)
@@ -188,6 +202,45 @@ public class ScopeEntrance {
     @PermissionsAllowed(value = WorklistPermission.ITEM_TAG, permission = ScopePermission.class,
         params = WorklistPermission.SCOPE_ARGUMENT)
     public Entered tagDetach(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    // ----------------------------------------------------------------------
+    // The transitions of an item
+    // ----------------------------------------------------------------------
+
+    /** {@code submit} of a draft. */
+    @PermissionsAllowed(value = WorklistPermission.ITEM_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered submit(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code discard} of a draft, which deletes it. */
+    @PermissionsAllowed(value = WorklistPermission.ITEM_WITHDRAW,
+        permission = ScopePermission.class, params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered discard(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code start} of an open item. */
+    @PermissionsAllowed(value = WorklistPermission.ITEM_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered start(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code return} of an item in progress. */
+    @PermissionsAllowed(value = WorklistPermission.ITEM_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered returnItem(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code close} of an item. */
+    @PermissionsAllowed(value = WorklistPermission.ITEM_UPDATE, permission = ScopePermission.class,
+        params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered closeItem(String subject, String scope) {
         return entered(subject, scope, Access.WRITE);
     }
 
@@ -252,6 +305,27 @@ public class ScopeEntrance {
     @PermissionsAllowed(value = WorklistPermission.PLAN_CLOSE, permission = ScopePermission.class,
         params = WorklistPermission.SCOPE_ARGUMENT)
     public Entered closeMilestone(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    // ----------------------------------------------------------------------
+    // The administration surface
+    // ----------------------------------------------------------------------
+
+    /** A read of the scope's vocabulary on the administration surface. */
+    @PermissionsAllowed(value = WorklistPermission.VOCABULARY_MANAGE,
+        permission = ScopePermission.class, params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered readVocabulary(String subject, String scope) {
+        return entered(subject, scope, Access.READ);
+    }
+
+    /**
+     * A write of the scope's vocabulary on the administration surface: a
+     * declaration, a withdrawal, a setting.
+     */
+    @PermissionsAllowed(value = WorklistPermission.VOCABULARY_MANAGE,
+        permission = ScopePermission.class, params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered keepVocabulary(String subject, String scope) {
         return entered(subject, scope, Access.WRITE);
     }
 

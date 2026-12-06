@@ -20,13 +20,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The permission under which an answer offers a call open on an object is the
  * one the call's door declares: the table of the permission catalogue (A.3.3,
- * N5), written here call by call and never read from the mapping. What is
+ * N5), written here call by call and never read from the mapping. The
+ * transitions of an item and its addendum stand under the catalogue's interim
+ * rows until each has a permission of its own (REA-0011 S15). What is
  * offered is decided from it, never what is allowed.
  */
 class WorklistPermissionTest {
 
     private static final String VIEW_READ = "worklist.view.read";
     private static final String ITEM_UPDATE = "worklist.item.update";
+    private static final String ITEM_WITHDRAW = "worklist.item.withdraw";
     private static final String ITEM_TAG = "worklist.item.tag";
     private static final String PLAN_UPDATE = "worklist.plan.update";
     private static final String PLAN_CLOSE = "worklist.plan.close";
@@ -43,6 +46,12 @@ class WorklistPermissionTest {
         table.put(new Call(Verb.UPDATE, Selector.ITERATION, 1L, 2L), PLAN_UPDATE);
         table.put(new Call(Verb.CLOSE, Selector.ITERATION, 1L, null), PLAN_CLOSE);
         table.put(new Call(Verb.CLOSE, Selector.MILESTONE, 1L, null), PLAN_CLOSE);
+        table.put(new Call(Verb.CLOSE, Selector.ITEM, 1L, null), ITEM_UPDATE);
+        table.put(new Call(Verb.SUBMIT, Selector.ITEM, 1L, null), ITEM_UPDATE);
+        table.put(new Call(Verb.START, Selector.ITEM, 1L, null), ITEM_UPDATE);
+        table.put(new Call(Verb.RETURN, Selector.ITEM, 1L, null), ITEM_UPDATE);
+        table.put(new Call(Verb.ADDENDUM, Selector.ITEM, 1L, null), ITEM_UPDATE);
+        table.put(new Call(Verb.DISCARD, Selector.ITEM, 1L, null), ITEM_WITHDRAW);
         table.put(new Call(Verb.ADVANCE, Selector.ITERATION, null, null), PLAN_UPDATE);
         table.put(new Call(Verb.PLAN, Selector.ITERATION, 1L, null), PLAN_UPDATE);
         table.put(new Call(Verb.PLAN, Selector.ITERATION, 1L, 2L), PLAN_UPDATE);

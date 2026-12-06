@@ -210,7 +210,7 @@ class PermissionCheckIT {
     @Test
     void a_planner_creates_plans_and_closes_an_iteration_and_files_no_item() {
         SurfaceFixture.asMember(identity);
-        String item = created(createOverRest(Selector.ITEM, itemFields("a planned item")));
+        String item = created(submittedOverRest(itemFields("a planned item")));
         int items = count(Selector.ITEM);
 
         SurfaceFixture.as(identity, SurfaceFixture.MEMBER, SurfaceFixture.PLANNER);
@@ -358,13 +358,45 @@ class PermissionCheckIT {
     }
 
     // ======================================================================
+    // The transitions of an item
+    // ======================================================================
+
+    /**
+     * Until each transition has a permission of its own, {@code submit}
+     * declares {@code worklist.item.update} and {@code discard}, which deletes
+     * the draft, {@code worklist.item.withdraw}: the item author submits a
+     * draft and may not discard one, the planner discards it.
+     */
+    @Test
+    void an_item_author_submits_a_draft_and_only_a_planner_discards_one() {
+        SurfaceFixture.as(identity, SurfaceFixture.MEMBER, SurfaceFixture.ITEM_AUTHOR);
+        Response submittedDraft = createOverRest(Selector.ITEM, itemFields("to submit"));
+        Response submitted = json(submittedDraft.jsonPath().getString("conflict_token"))
+            .post(path(created(submittedDraft)) + ":submit");
+        assertThat(submitted.statusCode()).as(submitted.asString()).isEqualTo(200);
+        Response discardedDraft = createOverRest(Selector.ITEM, itemFields("to discard"));
+        String draft = created(discardedDraft);
+        String draftToken = discardedDraft.jsonPath().getString("conflict_token");
+
+        assertRefused(json(draftToken).post(path(draft) + ":discard"), 403,
+            "ROLE_INSUFFICIENT");
+        assertThat(Mcp.reason(Mcp.call("worklist_discard", Map.of("address", draft,
+            "conflict_token", draftToken)))).as("discard over MCP")
+            .isEqualTo("ROLE_INSUFFICIENT");
+
+        SurfaceFixture.as(identity, SurfaceFixture.MEMBER, SurfaceFixture.PLANNER);
+        Response discarded = json(draftToken).post(path(draft) + ":discard");
+        assertThat(discarded.statusCode()).as(discarded.asString()).isEqualTo(200);
+    }
+
+    // ======================================================================
     // The calls an answer offers
     // ======================================================================
 
     @Test
     void the_calls_an_answer_offers_follow_the_permissions() {
         SurfaceFixture.asMember(identity);
-        String item = created(createOverRest(Selector.ITEM, itemFields("offered")));
+        String item = created(submittedOverRest(itemFields("offered")));
         List<String> asOwner = given().get(path(item)).jsonPath().getList("next.call",
             String.class);
 
@@ -436,6 +468,12 @@ class PermissionCheckIT {
     private static Response createOverRest(String scope, String view, Map<String, Object> fields) {
         return given().contentType(ContentType.JSON).body(fields)
             .post("/api/" + scope + "/" + view);
+    }
+
+    /** An item created over REST and submitted in the same act: open from the first answer. */
+    private static Response submittedOverRest(Map<String, Object> fields) {
+        return given().contentType(ContentType.JSON).body(fields)
+            .post(Submitted.restCreate(collection(Selector.ITEM)));
     }
 
     /** The complete address a create answered with; the create must have been carried out. */

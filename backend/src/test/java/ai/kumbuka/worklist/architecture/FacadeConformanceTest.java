@@ -61,8 +61,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>{@code tag_attach}, {@code tag_detach}: {@code worklist.item.tag};</li>
  *   <li>{@code book}: {@code worklist.item.update} -- an entry of the item's
  *       fulfilment ledger is an update of the item (N2, N4);</li>
+ *   <li>until each transition has a permission of its own (REA-0011 S15):
+ *       {@code submit}, {@code start}, {@code return}, {@code close} with
+ *       {@code item} and {@code addendum}: {@code worklist.item.update};
+ *       {@code discard}: {@code worklist.item.withdraw};</li>
+ *   <li>the administration surface of a scope's vocabulary, REST under
+ *       {@code /api/{scope}/admin}, its reads and its writes:
+ *       {@code worklist.vocabulary.manage};</li>
  *   <li>the paths that only refuse -- a verb a view or the scheme does not
- *       carry, {@code close} on an item or a workstream among them, a verb not
+ *       carry, {@code close} on a workstream among them, a verb not
  *       built, and the visibility of a scope before an argument is refused:
  *       {@code worklist.view.read}.</li>
  * </ul>
@@ -79,10 +86,12 @@ class FacadeConformanceTest {
     private static final String VIEW_READ = "worklist.view.read";
     private static final String ITEM_CREATE = "worklist.item.create";
     private static final String ITEM_UPDATE = "worklist.item.update";
+    private static final String ITEM_WITHDRAW = "worklist.item.withdraw";
     private static final String ITEM_TAG = "worklist.item.tag";
     private static final String PLAN_CREATE = "worklist.plan.create";
     private static final String PLAN_UPDATE = "worklist.plan.update";
     private static final String PLAN_CLOSE = "worklist.plan.close";
+    private static final String VOCABULARY_MANAGE = "worklist.vocabulary.manage";
 
     static final List<CatalogueEntry> CATALOGUE = List.of(
         row("read", VIEW_READ),
@@ -96,6 +105,12 @@ class FacadeConformanceTest {
         row("relate", ITEM_UPDATE),
         row("unrelate", ITEM_UPDATE),
         row("book", ITEM_UPDATE),
+        row("addendum", ITEM_UPDATE),
+        row("submit", ITEM_UPDATE),
+        row("start", ITEM_UPDATE),
+        row("returnItem", ITEM_UPDATE),
+        row("closeItem", ITEM_UPDATE),
+        row("discard", ITEM_WITHDRAW),
         row("updateIteration", PLAN_UPDATE),
         row("updateMilestone", PLAN_UPDATE),
         row("updateMembership", PLAN_UPDATE),
@@ -106,6 +121,8 @@ class FacadeConformanceTest {
         row("closeMilestone", PLAN_CLOSE),
         row("tagAttach", ITEM_TAG),
         row("tagDetach", ITEM_TAG),
+        row("readVocabulary", VOCABULARY_MANAGE),
+        row("keepVocabulary", VOCABULARY_MANAGE),
         row("uncarried", VIEW_READ),
         row("unbuilt", VIEW_READ),
         row("requireVisible", VIEW_READ));

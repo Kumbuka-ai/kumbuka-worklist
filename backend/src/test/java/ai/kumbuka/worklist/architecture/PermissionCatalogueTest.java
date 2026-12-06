@@ -47,14 +47,22 @@ import static org.assertj.core.api.Assertions.assertThat;
  * worklist.item.withdraw}, {@code worklist.item.claim}, {@code
  * worklist.item.accept}, {@code worklist.item.tag}, {@code
  * worklist.plan.create}, {@code worklist.plan.update}, {@code
- * worklist.plan.close}. {@code platform.tag.read}, which the reader role
- * carries beside them, belongs to the platform service and not here. Which
- * door declares which is held by {@code FacadeConformanceTest}.
+ * worklist.plan.close}, {@code worklist.vocabulary.manage}. {@code
+ * platform.tag.read}, which the reader role carries beside them, belongs to
+ * the platform service and not here. Which door declares which is held by
+ * {@code FacadeConformanceTest}.
+ *
+ * <p>{@code worklist.vocabulary.manage} addresses a scope, and no scope role
+ * carries it: of the system roles the owner alone holds it, with the whole
+ * registry. {@code worklist-personal}, which holds it with every {@code
+ * worklist.*} permission, is an own role of a tenant (A.4.4) and no system
+ * role; the community edition maps none of those, so it stays outside this
+ * table, as a role the mapping must not name.
  */
 class PermissionCatalogueTest {
 
     /** The commit of platform-specs whose catalogue this table is taken from. */
-    static final String CATALOGUE_COMMIT = "46dbbbeab5c7e93faf9b9132634e8f05a7c08ad2";
+    static final String CATALOGUE_COMMIT = "823c5952df5f69ffcc32a76918d2d0cc23066c02";
 
     private static final String VIEW_READ = "worklist.view.read";
     private static final String ITEM_CREATE = "worklist.item.create";
@@ -66,11 +74,12 @@ class PermissionCatalogueTest {
     private static final String PLAN_CREATE = "worklist.plan.create";
     private static final String PLAN_UPDATE = "worklist.plan.update";
     private static final String PLAN_CLOSE = "worklist.plan.close";
+    private static final String VOCABULARY_MANAGE = "worklist.vocabulary.manage";
 
     /** The roles that carry a permission of this service, and those permissions. */
     static final Map<String, Set<String>> CATALOGUE = Map.of(
         "owner", Set.of(VIEW_READ, ITEM_CREATE, ITEM_UPDATE, ITEM_WITHDRAW, ITEM_CLAIM,
-            ITEM_ACCEPT, ITEM_TAG, PLAN_CREATE, PLAN_UPDATE, PLAN_CLOSE),
+            ITEM_ACCEPT, ITEM_TAG, PLAN_CREATE, PLAN_UPDATE, PLAN_CLOSE, VOCABULARY_MANAGE),
         "worklist-reader", Set.of(VIEW_READ),
         "worklist-item-author", Set.of(ITEM_CREATE, ITEM_UPDATE, ITEM_TAG),
         "worklist-planner", Set.of(ITEM_UPDATE, ITEM_WITHDRAW, ITEM_CLAIM, ITEM_ACCEPT,
@@ -113,7 +122,7 @@ class PermissionCatalogueTest {
     void the_checks_report_each_offence_they_exist_for() {
         Map<String, Set<String>> planted = new LinkedHashMap<>();
         planted.put("owner", Set.of(VIEW_READ, ITEM_CREATE, ITEM_UPDATE, ITEM_WITHDRAW,
-            ITEM_CLAIM, ITEM_ACCEPT, ITEM_TAG, PLAN_CREATE, PLAN_UPDATE));
+            ITEM_CLAIM, ITEM_ACCEPT, ITEM_TAG, PLAN_CREATE, PLAN_UPDATE, VOCABULARY_MANAGE));
         planted.put("worklist-reader", Set.of(VIEW_READ, ITEM_CREATE));
         planted.put("worklist-item-author", Set.of(ITEM_CREATE, ITEM_UPDATE, ITEM_TAG));
         planted.put("worklist-planner", Set.of(ITEM_UPDATE, ITEM_WITHDRAW, ITEM_CLAIM,
@@ -128,11 +137,12 @@ class PermissionCatalogueTest {
             .containsExactlyInAnyOrder(
                 "owner grants [worklist.item.accept, worklist.item.claim, worklist.item.create, "
                     + "worklist.item.tag, worklist.item.update, worklist.item.withdraw, "
-                    + "worklist.plan.create, worklist.plan.update, worklist.view.read]; the "
+                    + "worklist.plan.create, worklist.plan.update, worklist.view.read, "
+                    + "worklist.vocabulary.manage]; the "
                     + "catalogue's row is [worklist.item.accept, worklist.item.claim, "
                     + "worklist.item.create, worklist.item.tag, worklist.item.update, "
                     + "worklist.item.withdraw, worklist.plan.close, worklist.plan.create, "
-                    + "worklist.plan.update, worklist.view.read]",
+                    + "worklist.plan.update, worklist.view.read, worklist.vocabulary.manage]",
                 "worklist-reader grants [worklist.item.create, worklist.view.read]; the "
                     + "catalogue's row is [worklist.view.read]",
                 "administration grants [worklist.view.read]; the catalogue grants it no "

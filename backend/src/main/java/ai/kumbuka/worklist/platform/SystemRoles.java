@@ -27,6 +27,9 @@ import java.util.TreeSet;
  * member role and the roles of the other services among them -- so a token
  * that carries them reaches no permission of this service through them.
  *
+ * <p>The owner holds every permission of this service, the keeping of a
+ * scope's vocabulary among them, which no scope role carries.
+ *
  * <p>The table is the platform's permission catalogue, and a test holds it
  * against the catalogue's own table ({@code PermissionCatalogueTest}). A
  * change here is a change of the catalogue first.
@@ -45,7 +48,8 @@ public final class SystemRoles {
             WorklistPermission.ITEM_UPDATE, WorklistPermission.ITEM_WITHDRAW,
             WorklistPermission.ITEM_CLAIM, WorklistPermission.ITEM_ACCEPT,
             WorklistPermission.ITEM_TAG, WorklistPermission.PLAN_CREATE,
-            WorklistPermission.PLAN_UPDATE, WorklistPermission.PLAN_CLOSE));
+            WorklistPermission.PLAN_UPDATE, WorklistPermission.PLAN_CLOSE,
+            WorklistPermission.VOCABULARY_MANAGE));
         roles.put("worklist-reader", Set.of(WorklistPermission.VIEW_READ));
         roles.put("worklist-item-author", Set.of(WorklistPermission.ITEM_CREATE,
             WorklistPermission.ITEM_UPDATE, WorklistPermission.ITEM_TAG));
