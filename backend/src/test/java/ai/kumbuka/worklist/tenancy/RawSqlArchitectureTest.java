@@ -129,9 +129,11 @@ class RawSqlArchitectureTest {
         "repository.SelectorRepository", new NativeUse(2, "opens a view: the selector row "
             + "kept for the previous image and the counter, each an INSERT ... ON CONFLICT DO "
             + "NOTHING, which JPQL cannot express"),
-        "repository.ScopeAccessRepository", new NativeUse(5, "reads the platform's "
-            + "subject-filtered scope directory, a view no entity of this service maps, and "
-            + "binds and reads the session settings app.subject and app.tenant_id"),
+        "repository.ScopeAccessRepository", new NativeUse(6, "reads the platform's "
+            + "subject-filtered scope directory, a view no entity of this service maps, by "
+            + "slug, by id and whole, the last for the scope set of the facts of a call the "
+            + "permission check decides on, and binds and reads the session settings "
+            + "app.subject and app.tenant_id"),
         "repository.TagRepository", new NativeUse(2, "reads the platform's subject-filtered "
             + "tag vocabulary, platform.tag_access, a view no entity of this service maps: a "
             + "token's tag in one scope, and the tokens of the tags an item carries"),
@@ -173,7 +175,7 @@ class RawSqlArchitectureTest {
             .as("RED STATE, observed: one statement more than declared, and native SQL in "
                 + "the domain, must each be reported")
             .containsExactlyInAnyOrder(
-                "repository.ScopeAccessRepository issues 6 native statements; NATIVE declares 5",
+                "repository.ScopeAccessRepository issues 7 native statements; NATIVE declares 6",
                 "domain.ItemService issues native SQL outside repository",
                 "domain.ItemService issues native SQL and is not listed in NATIVE");
     }

@@ -80,7 +80,7 @@ class QueryRefusalWordingIT {
     private static final String SPARSE = "wording-sparse";
     private static final UUID SPARSE_ID = UUID.fromString("0b9c8d7e-6f5a-4b4c-9d3e-2f1a0b9c8d7e");
 
-    /** A private scope, a kind this service does not serve. */
+    /** A private scope, a kind this service does not serve and no call may address. */
     private static final String PRIVATE = MARKER + "-private";
     private static final UUID PRIVATE_ID = UUID.fromString("1c0d9e8f-7a6b-4c5d-8e4f-3a2b1c0d9e8f");
 
@@ -175,7 +175,10 @@ class QueryRefusalWordingIT {
             Map.of(), MARKER));
         cases.add(new Case("scope unresolved", "NOT_FOUND", MARKER, Selector.ITEM, Map.of(),
             MARKER));
-        cases.add(new Case("scope of an unserved kind", "SCOPE_KIND_UNSUPPORTED", PRIVATE,
+        // A scope of a kind this service does not serve is in no scope set of
+        // a call, and the permission check answers it as a scope that does
+        // not exist.
+        cases.add(new Case("scope of an unserved kind", "NOT_FOUND", PRIVATE,
             Selector.ITEM, Map.of(), PRIVATE));
         cases.add(new Case("view undeclared", "SELECTOR_UNDECLARED", SPARSE,
             Selector.ITERATION, Map.of(), Selector.ITERATION));

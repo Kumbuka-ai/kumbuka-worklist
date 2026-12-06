@@ -7,17 +7,21 @@
  */
 package ai.kumbuka.worklist.adapter.rest;
 
+import ai.kumbuka.security.quarkus.CurrentCallFacts;
 import ai.kumbuka.worklist.adapter.payload.Payloads;
 import ai.kumbuka.worklist.adapter.payload.RefusalPayload;
 import ai.kumbuka.worklist.domain.WorklistException;
 import ai.kumbuka.worklist.surface.AddressParser;
 import ai.kumbuka.worklist.surface.CallerActor;
+import ai.kumbuka.worklist.surface.PermissionRefusal;
 import ai.kumbuka.worklist.surface.PlatformLog;
 import ai.kumbuka.worklist.surface.RefusalCode;
 import ai.kumbuka.worklist.surface.SurfaceException;
 import ai.kumbuka.worklist.surface.UnexpectedFailures;
 import ai.kumbuka.worklist.surface.VerbSurface;
+import io.quarkus.security.ForbiddenException;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -58,10 +62,13 @@ import java.util.Optional;
  * <h2>Three statuses that look wrong and are not</h2>
  *
  * {@code SCOPE_UNRESOLVED} answers <strong>404</strong> rather than 403. The
- * directory answers for the bound subject only and existence in its answer IS the
- * permission, so a 403 would confirm that a scope exists to a caller who may not
- * see it — turning the error path into a scope enumerator. This is the standing
- * rule "404 and never 403", applied where it was always meant to apply.
+ * directory answers for the bound subject only, and its answer is the set of
+ * scopes a call may address, so a 403 would confirm that a scope exists to a
+ * caller who may not see it — turning the error path into a scope enumerator.
+ * This is the standing rule "404 and never 403", applied where it was always
+ * meant to apply. A 403 is said only about a scope the caller may address:
+ * {@code SCOPE_READ_ONLY} and {@code ROLE_INSUFFICIENT}, the permission its
+ * door declares and the call does not hold ({@link Denied}).
  *
  * <p>{@code CONFLICT} answers <strong>412</strong> and not 409. The token
  * travels as {@code If-Match}, and 412 is the answer HTTP defines for a
@@ -165,43 +172,56 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
 
         @Override
         public Response toResponse(WorklistException e) {
-            RefusalCode wire = RefusalCode.of(e.reason());
-
             // Every refusal at DEBUG, by its code (C13.3), a 5xx among them;
             // the two anomalies of the deployment beside it at WARN, and ERROR
             // belongs to the unexpected failure alone.
-            PlatformLog.Reason code = PlatformLog.Reason.of(e.reason());
-            PlatformLog.domainRefused(code, PlatformLog.Status.of(wire));
-            warnOnTheDeployment(e.reason(), code);
+            warnOnTheDeployment(e.reason(), PlatformLog.Reason.of(e.reason()));
+            return refusal(e, context, verbs, caller);
+        }
 
+        /** A refusal of the domain, or one the permission check made, as its envelope. */
+        static Response refusal(WorklistException e, CallContext context, VerbSurface verbs,
+                                CallerActor caller) {
+            RefusalCode wire = RefusalCode.of(e.reason());
+            PlatformLog.domainRefused(PlatformLog.Reason.of(e.reason()),
+                PlatformLog.Status.of(wire));
             return Response.status(wire.status())
                 .type(MediaType.APPLICATION_JSON)
-                .entity(payload(e, context.attempted().orElse(null)))
+                .entity(payload(e, context, verbs, caller))
                 .build();
         }
 
         /**
          * The envelope of a domain refusal. A stale token carries the object
-         * as it stands (DEC-0041), and a refusal by state the object's state
-         * and the calls open on it (C8.7), each read again at the address the
-         * path named, now that the refused write has rolled back. A call at a
-         * collection -- the settings token of {@code advance} -- or an object
-         * the read cannot reach is answered with the code alone.
+         * as it stands (DEC-0041), a refusal by state the object's state and
+         * the calls open on it (C8.7), and a refusal of the caller's role the
+         * calls open to it on the object (C8.7), each read again at the
+         * address the path named, now that the refused write has rolled back.
+         * A call at a collection -- the settings token of {@code advance}, a
+         * create -- or an object the read cannot reach is answered with the
+         * code alone.
          */
-        private RefusalPayload payload(WorklistException e, @Nullable String attempted) {
+        private static RefusalPayload payload(WorklistException e, CallContext context,
+                                              VerbSurface verbs, CallerActor caller) {
+            @Nullable String attempted = context.attempted().orElse(null);
             Optional<CallContext.Target> named = context.target();
             boolean stale = e.reason() == WorklistException.Reason.CONFLICT;
-            if (named.isEmpty() || !(stale || RefusalPayload.isByState(e))) {
+            boolean insufficient = e.reason() == WorklistException.Reason.ROLE_INSUFFICIENT;
+            if (named.isEmpty() || !(stale || insufficient || RefusalPayload.isByState(e))) {
                 return RefusalPayload.of(e, attempted);
             }
             CallContext.Target at = named.get();
-            Optional<VerbSurface.Result> now = readAgain(at);
+            Optional<VerbSurface.Result> now = readAgain(at, verbs, caller);
             if (now.isEmpty()) {
                 return RefusalPayload.of(e, attempted);
             }
-            return stale
-                ? RefusalPayload.stale(e, attempted,
-                    Payloads.of(at.scope(), now.get(), context.toolNames()))
+            if (stale) {
+                return RefusalPayload.stale(e, attempted,
+                    Payloads.of(at.scope(), now.get(), context.toolNames()));
+            }
+            return insufficient
+                ? RefusalPayload.withNext(e, attempted, at.scope(), now.get(),
+                    context.toolNames())
                 : RefusalPayload.byState(e, attempted, at.scope(), now.get(),
                     context.toolNames());
         }
@@ -211,7 +231,9 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
          * where none stands at that address -- a plan the state refused --
          * the iteration it would have stood in; empty where neither reads.
          */
-        private Optional<VerbSurface.Result> readAgain(CallContext.Target at) {
+        private static Optional<VerbSurface.Result> readAgain(CallContext.Target at,
+                                                              VerbSurface verbs,
+                                                              CallerActor caller) {
             String member = at.member();
             if (member != null) {
                 try {
@@ -219,15 +241,51 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
                         at.view(), at.id(), member));
                 } catch (WorklistException | SurfaceException absent) {
                     // No membership at this address: the iteration answers for it.
+                } catch (ForbiddenException | NotFoundException unreadable) {
+                    // The permission check refused the read: the caller does
+                    // not hold the permission to read, or may not address the
+                    // scope.
+                    return Optional.empty();
                 }
             }
             try {
                 return Optional.of(verbs.read(caller.subject(), at.scope(), at.view(), at.id()));
             } catch (WorklistException | SurfaceException unreadable) {
                 return Optional.empty();
+            } catch (ForbiddenException | NotFoundException unreadable) {
+                // The permission check refused the read, as above.
+                return Optional.empty();
             }
         }
 
+    }
+
+    /**
+     * A call the permission check refused: the door declares a permission the
+     * call does not hold, or the call may address no scope. The check has
+     * decided; the answer is the service's own code for it, chosen once for
+     * both surfaces by {@link PermissionRefusal} from the facts the check read,
+     * in the envelope and with the status every domain refusal has. It is not
+     * the security layer's bare 403: that would be no envelope, and this call
+     * was authenticated and refused. A refusal about the caller, not the
+     * deployment: no WARN line.
+     *
+     * <p>A scope outside the call's set is not answered here. The check answers
+     * it with the framework's not-found, which {@link Unexpected} turns into
+     * the one {@code NOT_FOUND} every absent or invisible object has.
+     */
+    @Provider
+    public static class Denied implements ExceptionMapper<ForbiddenException> {
+
+        @Inject CallContext context;
+        @Inject VerbSurface verbs;
+        @Inject CallerActor caller;
+        @Inject CurrentCallFacts facts;
+
+        @Override
+        public Response toResponse(ForbiddenException refused) {
+            return Domain.refusal(PermissionRefusal.of(facts.find()), context, verbs, caller);
+        }
     }
 
     /**

@@ -85,6 +85,11 @@ state names the state and those calls. Beside them stand the service's
 declaration at `GET /api/declaration`, `GET /api/whoami` and the health
 endpoint.
 
+Every verb call into a scope requires a permission, granted by the realm
+roles of the caller's token; which role grants which permission, and how a
+refused call is answered, is in
+[docs/roles-and-permissions.md](docs/roles-and-permissions.md).
+
 The lease (`claim`, `claim_next`, `release`) has left the surface: no answer
 carries a holder or a receipt. Its table `claim` left the schema one release
 later (V31): the image before that step no longer read or wrote it, so it
@@ -122,14 +127,13 @@ and not successful; a workstream is renamed only while nothing points at it.
 No call changes a declared status or renames a relation type: a declared value
 in use is withdrawn, never retyped.
 
-**The right, in this step.** A read needs the read right of the scope, so a
-caller of the work surface reads the declared statuses, types and relation
-types. Every call that writes needs the **write right of the scope** and is
-refused without it with `ROLE_INSUFFICIENT` (a locked scope with
-`SCOPE_LOCKED`). That stands in for the administration permission, which
-arrives with the platform's rights store; then that permission replaces this
-check. A caller who cannot see the scope gets `NOT_FOUND`, as on the work
-surface.
+**The permission.** Every call of this surface, a read of the model
+included, needs **`worklist.vocabulary.manage`**, which of the system roles
+the `owner` alone holds. A caller holding other permissions of the worklist is
+refused with `ROLE_INSUFFICIENT`, one holding the read permission alone with
+`SCOPE_READ_ONLY`; a write into a locked scope is refused with `SCOPE_LOCKED`.
+A caller who cannot see the scope gets `NOT_FOUND`, as on the work surface.
+See [docs/roles-and-permissions.md](docs/roles-and-permissions.md).
 
 ## How isolation is built
 

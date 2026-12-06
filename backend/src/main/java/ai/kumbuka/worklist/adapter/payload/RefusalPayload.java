@@ -130,6 +130,30 @@ public record RefusalPayload(
                 present(e.children())));
     }
 
+    /**
+     * A refusal of the caller's role on an object it names (C8.7,
+     * {@code ROLE_INSUFFICIENT}): the calls open to this caller on the object,
+     * as its own read answers them, and nothing about the object's state. The
+     * adapter reads the object; where that read cannot be made -- the caller
+     * holds no permission to read -- {@link #of(WorklistException, String)}
+     * answers with the code alone.
+     *
+     * @param attempted the call as the caller's surface names it (C6.2)
+     * @param scope     the scope as the call named it, which the addresses of
+     *                  the open calls carry
+     * @param current   the object the call named, read now
+     * @param toolNames whether the open calls are named by their tool names
+     */
+    public static RefusalPayload withNext(WorklistException e, @Nullable String attempted,
+                                          String scope, VerbSurface.Result current,
+                                          boolean toolNames) {
+        RefusalCode code = RefusalCode.of(e.reason());
+        List<NextPayload> next = Payloads.next(scope, current.next(), toolNames);
+        return new RefusalPayload(code.name(), message(code, null),
+            new RefusalDataPayload(attempted, null, null, null, null, null, null, null,
+                null, next.isEmpty() ? null : next, null));
+    }
+
     /** Whether a domain refusal names the state of its object and the calls open on it. */
     public static boolean isByState(WorklistException e) {
         return BY_STATE.contains(RefusalCode.of(e.reason()));

@@ -31,8 +31,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The check order at the entrance of the surface: grammar and argument form,
- * then the scope's visibility, then the vocabulary, then the object (C1.3,
- * DEC-0042), and before all of it the routes the framework does not carry
+ * then the scope's visibility and the permission, then the object rules of the
+ * scope, then the vocabulary, then the object (C1.3, C8.7, DEC-0042,
+ * DEC-0054), and before all of it the routes the framework does not carry
  * (C3.3, C8.3) and the names no scope may carry (C3.2).
  *
  * <p>A scope the caller cannot see answers {@code NOT_FOUND} whatever else that
@@ -57,6 +58,11 @@ class CheckOrderConformanceIT {
     private static final String INVISIBLE = NotFoundIdentityIT.INVISIBLE_SCOPE;
     private static final String ADDRESS = "worklist://" + INVISIBLE + "/" + Selector.ITEM + "/1";
     private static final UUID SCOPE_ID = UUID.fromString(SubstrateDatabaseResource.SCOPE_ID);
+
+    /** A project scope whose content is frozen, visible to the member. */
+    private static final String LOCKED = "check-order-locked";
+    private static final UUID LOCKED_ID =
+        UUID.fromString("00000000-0000-0000-0000-0000000004c1");
 
     @Inject TestIdentityAssociation identity;
     @Inject SelectorRegistry selectors;
@@ -172,6 +178,38 @@ class CheckOrderConformanceIT {
                     "worklist://" + reserved + "/" + Selector.ITEM + "/1"))))
                 .as("and the address grammar refuses it on MCP").isEqualTo("ADDRESS_MALFORMED");
         }
+    }
+
+    /**
+     * The permission before the object rules (C8.7, DEC-0054): the lock of a
+     * scope is decided after the permission the door declares. A write into a
+     * locked scope by a caller whose permissions are to read only is answered
+     * with the permission refusal, and by a caller holding the write
+     * permission with the lock; neither code is unreachable. On both surfaces.
+     */
+    @Test
+    void the_permission_is_decided_before_the_lock_of_a_scope() {
+        SurfaceFixture.publishScope(LOCKED, LOCKED_ID, "project", true);
+        selectors.open(LOCKED_ID, Selector.ITEM);
+
+        SurfaceFixture.asReader(identity);
+        Response readerOverRest = given().contentType(ContentType.JSON)
+            .body(Map.of("title", "t")).post("/api/" + LOCKED + "/" + Selector.ITEM);
+        Response readerOverMcp = Mcp.call("worklist_create", Map.of("scope", LOCKED,
+            "selector", Selector.ITEM, "fields", Map.of("title", "t")));
+
+        SurfaceFixture.asMember(identity);
+        Response writerOverRest = given().contentType(ContentType.JSON)
+            .body(Map.of("title", "t")).post("/api/" + LOCKED + "/" + Selector.ITEM);
+        Response writerOverMcp = Mcp.call("worklist_create", Map.of("scope", LOCKED,
+            "selector", Selector.ITEM, "fields", Map.of("title", "t")));
+
+        assertThat(readerOverRest.statusCode()).as(readerOverRest.asString()).isEqualTo(403);
+        assertThat(readerOverRest.jsonPath().getString("reason")).isEqualTo("SCOPE_READ_ONLY");
+        assertThat(Mcp.reason(readerOverMcp)).isEqualTo("SCOPE_READ_ONLY");
+        assertThat(writerOverRest.statusCode()).as(writerOverRest.asString()).isEqualTo(409);
+        assertThat(writerOverRest.jsonPath().getString("reason")).isEqualTo("SCOPE_LOCKED");
+        assertThat(Mcp.reason(writerOverMcp)).isEqualTo("SCOPE_LOCKED");
     }
 
     /**

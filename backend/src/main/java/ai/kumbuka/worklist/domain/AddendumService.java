@@ -53,7 +53,8 @@ import java.util.UUID;
  * the form an item's {@code creator} holds it; a caller never names it. The
  * call context of this service carries no delegated identity today, so the
  * row's delegated identity stays empty until the context carries one. Every
- * caller with the write right of the scope may write an addendum.
+ * caller the surface's door admitted, holding {@code worklist.item.update},
+ * may write an addendum.
  */
 @ApplicationScoped
 @TenantBound

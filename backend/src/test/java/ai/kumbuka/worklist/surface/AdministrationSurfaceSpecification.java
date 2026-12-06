@@ -41,10 +41,10 @@ public final class AdministrationSurfaceSpecification {
     /** How many cells a row carries. A short row is a transcription error. */
     private static final int CELLS = 4;
 
-    /** The access a call asks for: the read right of the scope. */
+    /** The door a call opens: the read of the vocabulary, which a locked scope admits. */
     public static final String READ = "read";
 
-    /** The access a call asks for: the write right of the scope, until S15. */
+    /** The door a call opens: the keeping of the vocabulary, which a locked scope refuses. */
     public static final String ADMINISTER = "administer";
 
     private AdministrationSurfaceSpecification() {

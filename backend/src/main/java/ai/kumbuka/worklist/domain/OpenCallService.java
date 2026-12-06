@@ -76,10 +76,12 @@ import java.util.function.LongFunction;
  *   <li>a workstream: {@code read}.</li>
  * </ul>
  *
- * <p>Whether the caller may write is not decided here: that is the platform's
- * read contract, which the surface has already asked. The surface drops the
- * calls that {@link Verb#writes()} where the caller may only read, so a
- * reader is named the reading calls alone.
+ * <p>Whether the caller may make a call is not decided here: that is the
+ * permission the call's door declares, decided by the permission check. The
+ * surface keeps a call only where the call's permission
+ * ({@link WorklistPermission#of}) is among the permissions the caller holds,
+ * and drops the calls that {@link Verb#writes()} where the scope is locked, so
+ * a reader is named the reading calls alone.
  *
  * <p>No object of this service waits for another party, so nothing here
  * produces a {@code waiting_for}.
@@ -123,7 +125,7 @@ public class OpenCallService extends PlanningService {
             this.writes = writes;
         }
 
-        /** Whether the call writes, and so is open only to a caller who may write. */
+        /** Whether the call writes, and so is offered only where the scope is unlocked. */
         public boolean writes() {
             return writes;
         }

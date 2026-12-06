@@ -74,8 +74,10 @@ import java.util.UUID;
  * ({@link FieldClass#edgeCancelOpen}), and a read answers the active ones
  * with a count of the cancelled ones.
  *
- * <p>Every transition is open to every caller with the write right of the
- * scope (REA-0011 section 4); the reason {@code return} and {@code close}
+ * <p>Every transition is open to every caller the surface's door admitted:
+ * {@code worklist.item.update}, and {@code worklist.item.withdraw} for
+ * {@code discard}, until each transition has a permission of its own
+ * (REA-0011 S15); the reason {@code return} and {@code close}
  * require is checked and stored nowhere, since this step builds no audit
  * register.
  *

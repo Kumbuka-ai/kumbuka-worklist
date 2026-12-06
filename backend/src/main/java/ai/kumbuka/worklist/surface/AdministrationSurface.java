@@ -20,8 +20,6 @@ import ai.kumbuka.worklist.domain.VocabularyRegistry;
 import ai.kumbuka.worklist.domain.WorklistException;
 import ai.kumbuka.worklist.domain.Workstream;
 import ai.kumbuka.worklist.domain.WorkstreamService;
-import ai.kumbuka.worklist.platform.ScopeDirectory;
-import ai.kumbuka.worklist.platform.ScopeDirectory.Access;
 import ai.kumbuka.worklist.tenancy.TenantBound;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -64,16 +62,17 @@ import java.util.UUID;
  * caller sees the scope, then what the scope holds. A scope the caller cannot
  * see answers {@code NOT_FOUND} as on the work surface, whatever else is wrong.
  *
- * <h2>The right a call asks for</h2>
+ * <h2>The permission a call declares</h2>
  *
- * A read of the model asks for the read right, so that a caller of the work
- * surface reads the declared statuses, types and relation types of its scope.
- * Every call that writes resolves the scope with {@link Access#ADMINISTER}: it
- * is refused for a locked scope with {@code SCOPE_LOCKED} and for a subject
- * without the write right with {@code ROLE_INSUFFICIENT}. That write right
- * stands in for the administration permission until it exists (REA-0011
- * sections 4 and 6); the check moves to that permission with S15 and the wave
- * of TAR-0006, in {@link ScopeDirectory}.
+ * Every call of this surface passes a declared door of {@link ScopeEntrance}
+ * that declares {@code worklist.vocabulary.manage}, the permission the
+ * catalogue gives the administration surface as a whole (A.3.3): a read of
+ * the model through {@link ScopeEntrance#readVocabulary}, every call that
+ * writes through {@link ScopeEntrance#keepVocabulary}. The permission check
+ * decides it before the door opens: a caller holding other permissions of
+ * this service is refused with {@code ROLE_INSUFFICIENT}, one holding the
+ * read permission alone with {@code SCOPE_READ_ONLY}. A write is then refused
+ * for a locked scope with {@code SCOPE_LOCKED}; a read is not.
  *
  * <h2>What is deliberately not here</h2>
  *
@@ -109,7 +108,7 @@ public class AdministrationSurface {
     @Inject WorkstreamService workstreams;
     @Inject ScopeSettingService settingService;
     @Inject AddressRegistry addresses;
-    @Inject ScopeDirectory scopes;
+    @Inject ScopeEntrance entrance;
 
     // ======================================================================
     // Statuses
@@ -118,7 +117,7 @@ public class AdministrationSurface {
     /** Every status the scope declared, withdrawn ones included, by rank then name. */
     @Transactional
     public List<Entry> statuses(String subject, String rawScope) {
-        Scope in = entry(subject, rawScope, Access.READ);
+        Scope in = entry(subject, rawScope, entrance::readVocabulary);
         PlatformLog.vocabularyRead(in.log());
         return vocabulary.statuses(in.id()).stream()
             .map(AdministrationSurface::statusEntry)
@@ -132,7 +131,7 @@ public class AdministrationSurface {
      */
     @Transactional
     public Entry declareStatus(String subject, String rawScope, StatusDeclaration declared) {
-        Scope in = entry(subject, rawScope, Access.ADMINISTER);
+        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
         ItemStatus status = vocabulary.declareStatus(in.id(), declared.name(), declared.rank(),
             declared.actionable(), declared.inProgress(), declared.closed(),
             declared.successful(), declared.reviewed(), declared.approved(),
@@ -147,7 +146,7 @@ public class AdministrationSurface {
      */
     @Transactional
     public Entry withdrawStatus(String subject, String rawScope, String name) {
-        Scope in = entry(subject, rawScope, Access.ADMINISTER);
+        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
         ItemStatus named = vocabulary.statusByName(in.id(), name)
             .orElseThrow(() -> undeclared(Field.STATUS.path()));
         ItemStatus status = vocabulary.withdrawStatus(in.id(), named.pk);
@@ -162,7 +161,7 @@ public class AdministrationSurface {
     /** The optional predicates and properties the scope declared it uses. */
     @Transactional
     public List<Entry> usages(String subject, String rawScope) {
-        Scope in = entry(subject, rawScope, Access.READ);
+        Scope in = entry(subject, rawScope, entrance::readVocabulary);
         PlatformLog.vocabularyRead(in.log());
         return vocabulary.usages(in.id()).stream()
             .map(AdministrationSurface::usageEntry)
@@ -176,7 +175,7 @@ public class AdministrationSurface {
      */
     @Transactional
     public Entry declareUsage(String subject, String rawScope, ScopeUsage.Property property) {
-        Scope in = entry(subject, rawScope, Access.ADMINISTER);
+        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
         vocabulary.declareUsage(in.id(), property);
         PlatformLog.usageDeclared(in.log());
         return usageEntry(property);
@@ -189,7 +188,7 @@ public class AdministrationSurface {
     /** Every attribute the scope declared, with its options, by rank then key. */
     @Transactional
     public List<Entry> attributes(String subject, String rawScope) {
-        Scope in = entry(subject, rawScope, Access.READ);
+        Scope in = entry(subject, rawScope, entrance::readVocabulary);
         PlatformLog.vocabularyRead(in.log());
         return vocabulary.attributes(in.id()).stream()
             .map(definition -> attributeEntry(in, definition))
@@ -204,7 +203,7 @@ public class AdministrationSurface {
     @Transactional
     public Entry declareAttribute(String subject, String rawScope,
                                   AttributeDeclaration declared) {
-        Scope in = entry(subject, rawScope, Access.ADMINISTER);
+        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
         AttributeDefinition definition = vocabulary.declareAttribute(in.id(), declared.key(),
             declared.name(), declared.type(), declared.rank(), declared.sortable());
         PlatformLog.attributeDeclared(PlatformLog.TechnicalAddress.of(definition), in.log());
@@ -215,7 +214,7 @@ public class AdministrationSurface {
     @Transactional
     public Entry declareOption(String subject, String rawScope, String key, String name,
                                int rank) {
-        Scope in = entry(subject, rawScope, Access.ADMINISTER);
+        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
         AttributeOption option = vocabulary.declareOption(in.id(), key, name, rank);
         PlatformLog.optionDeclared(PlatformLog.TechnicalAddress.of(option), in.log());
         return attributeEntry(in, vocabulary.requireAttribute(in.id(), key));
@@ -224,7 +223,7 @@ public class AdministrationSurface {
     /** Withdraws an attribute by its key; its key stays taken and items keep their values. */
     @Transactional
     public Entry withdrawAttribute(String subject, String rawScope, String key) {
-        Scope in = entry(subject, rawScope, Access.ADMINISTER);
+        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
         AttributeDefinition definition = vocabulary.withdrawAttribute(in.id(), key);
         PlatformLog.attributeWithdrawn(PlatformLog.TechnicalAddress.of(definition), in.log());
         return attributeEntry(in, definition);
@@ -237,7 +236,7 @@ public class AdministrationSurface {
     /** Every relation type the scope declared, by rank then name. */
     @Transactional
     public List<Entry> relationTypes(String subject, String rawScope) {
-        Scope in = entry(subject, rawScope, Access.READ);
+        Scope in = entry(subject, rawScope, entrance::readVocabulary);
         PlatformLog.vocabularyRead(in.log());
         return vocabulary.relationTypes(in.id()).stream()
             .map(this::relationEntry)
@@ -251,7 +250,7 @@ public class AdministrationSurface {
     @Transactional
     public Entry declareRelationType(String subject, String rawScope,
                                      RelationDeclaration declared) {
-        Scope in = entry(subject, rawScope, Access.ADMINISTER);
+        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
         RelationType type = vocabulary.declareRelationType(in.id(), declared.name(),
             declared.blocks(), declared.rank(), declared.targetStatus());
         PlatformLog.relationTypeDeclared(PlatformLog.TechnicalAddress.of(type), in.log());
@@ -261,7 +260,7 @@ public class AdministrationSurface {
     /** Withdraws a relation type by its name; the edges that carry it stay readable. */
     @Transactional
     public Entry withdrawRelationType(String subject, String rawScope, String name) {
-        Scope in = entry(subject, rawScope, Access.ADMINISTER);
+        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
         RelationType named = vocabulary.relationTypeByName(in.id(), name)
             .orElseThrow(() -> undeclared(Field.RELATIONS.path()));
         RelationType type = vocabulary.withdrawRelationType(in.id(), named.pk);
@@ -277,7 +276,7 @@ public class AdministrationSurface {
     @Transactional
     public Entry declareWorkstream(String subject, String rawScope, String token,
                                    String description) {
-        Scope in = entry(subject, rawScope, Access.ADMINISTER);
+        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
         Workstream workstream = workstreams.declare(in.id(), token, description);
         PlatformLog.workstreamDeclared(PlatformLog.TechnicalAddress.of(workstream), in.log());
         return workstreamEntry(in, workstream);
@@ -297,7 +296,7 @@ public class AdministrationSurface {
     public Entry changeWorkstream(String subject, String rawScope, long number,
                                   @Nullable String conflictToken, @Nullable String token,
                                   @Nullable String description) {
-        Scope in = entry(subject, rawScope, Access.ADMINISTER);
+        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
         String presented = requireToken(conflictToken);
         UUID id = addresses.workstreamAt(in.id(), number);
         Workstream workstream = workstreams.require(in.id(), id);
@@ -316,7 +315,7 @@ public class AdministrationSurface {
     @Transactional
     public Entry withdrawWorkstream(String subject, String rawScope, long number,
                                     @Nullable String conflictToken) {
-        Scope in = entry(subject, rawScope, Access.ADMINISTER);
+        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
         String presented = requireToken(conflictToken);
         UUID id = addresses.workstreamAt(in.id(), number);
         Workstream workstream = workstreams.withdraw(in.id(), id, presented);
@@ -331,7 +330,7 @@ public class AdministrationSurface {
     /** The scope's settings: the current iteration pointer and the default column set. */
     @Transactional
     public Entry settings(String subject, String rawScope) {
-        Scope in = entry(subject, rawScope, Access.READ);
+        Scope in = entry(subject, rawScope, entrance::readVocabulary);
         PlatformLog.vocabularyRead(in.log());
         return settingsEntry(settingService.read(in.id()));
     }
@@ -343,7 +342,7 @@ public class AdministrationSurface {
      */
     @Transactional
     public Entry openSettings(String subject, String rawScope, Map<String, Object> arguments) {
-        Scope in = entry(subject, rawScope, Access.ADMINISTER);
+        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
         Map<String, Object> opened = settingService.create(in.id(), arguments);
         PlatformLog.settingsOpened(in.log());
         return settingsEntry(opened);
@@ -356,7 +355,7 @@ public class AdministrationSurface {
     @Transactional
     public Entry changeSettings(String subject, String rawScope, @Nullable String conflictToken,
                                 Map<String, Object> arguments) {
-        Scope in = entry(subject, rawScope, Access.ADMINISTER);
+        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
         Map<String, Object> given = new LinkedHashMap<>(arguments);
         given.put(Field.CONFLICT_TOKEN.canonicalName(), requireToken(conflictToken));
         Map<String, Object> changed = settingService.update(in.id(), given);
@@ -369,16 +368,23 @@ public class AdministrationSurface {
     // ======================================================================
 
     /**
-     * The scope name's grammar, then whether this subject sees the scope and
-     * may make this call in it (C1.3).
+     * The scope name's grammar, then the declared door of the call: whether
+     * this subject sees the scope and holds the permission, then what the
+     * scope admits (C1.3).
      *
-     * @param access {@link Access#READ} for a read of the model,
-     *               {@link Access#ADMINISTER} for every call that writes
+     * @param door {@link ScopeEntrance#readVocabulary} for a read of the
+     *             model, {@link ScopeEntrance#keepVocabulary} for every call
+     *             that writes
      */
-    private Scope entry(String subject, String rawScope, Access access) {
+    private Scope entry(String subject, String rawScope, Door door) {
         String slug = AddressParser.scope(rawScope);
-        ScopeDirectory.ScopeAccess resolved = scopes.resolve(subject, slug, access);
-        return new Scope(resolved.scopeId());
+        return new Scope(door.open(subject, slug).scopeId());
+    }
+
+    /** One declared door of {@link ScopeEntrance}, opened for a subject at a scope. */
+    @FunctionalInterface
+    private interface Door {
+        ScopeEntrance.Entered open(String subject, String scope);
     }
 
     private static String requireToken(@Nullable String presented) {

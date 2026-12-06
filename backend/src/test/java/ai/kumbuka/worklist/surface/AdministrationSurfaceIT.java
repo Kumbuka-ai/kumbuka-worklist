@@ -37,17 +37,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  * it declares through the calls under test. The expectations are written here
  * from the order and the nodes, never read from the service.
  *
- * <h2>The red probe</h2>
+ * <h2>The red state</h2>
  *
- * With a writing call resolving the scope for reading -- the
- * {@code Access.ADMINISTER} of {@code AdministrationSurface.declareStatus}
- * turned into {@code Access.READ} --
- * {@link #k5_a_reader_without_the_write_right_is_refused_every_write_and_reads_the_model}
- * would fail at {@code declare_status}: the muted member's declaration would
- * pass the directory and answer 200 where 403 {@code ROLE_INSUFFICIENT} is
- * expected. Read from the code, not run here: the run that wrote this class
- * had no database. The same probe, run, turns {@code AdministrationSurfaceTest}
- * red.
+ * Every call of the surface declares {@code worklist.vocabulary.manage},
+ * which of the system roles the owner alone holds.
+ * {@link #k5_a_planner_without_the_owner_role_is_refused_every_call_of_the_surface}
+ * is the red state: a caller holding {@code worklist-planner}, which carries
+ * every other write of the plan and the items, is refused each call with 403
+ * {@code ROLE_INSUFFICIENT}, reads of the model included, and writes nothing;
+ * the owner makes the same calls in
+ * {@link #k5_the_owner_makes_every_call_of_the_surface}.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -60,7 +59,6 @@ class AdministrationSurfaceIT {
     @BeforeAll
     static void stage() {
         SurfaceFixture.stage();
-        SurfaceFixture.registerMutedMember();
     }
 
     @BeforeEach
@@ -202,32 +200,58 @@ class AdministrationSurfaceIT {
     }
 
     // ====================================================================
-    // K5: the write right guards every writing call; reading stays open;
-    // a stranger meets the work surface's not-found
+    // K5: worklist.vocabulary.manage guards every call, reads included; a
+    // stranger meets the work surface's not-found
     // ====================================================================
 
     @Test
-    void k5_a_reader_without_the_write_right_is_refused_every_write_and_reads_the_model() {
+    void k5_a_planner_without_the_owner_role_is_refused_every_call_of_the_surface() {
         model();
-        SurfaceFixture.asMutedMember(identity);
+        SurfaceFixture.as(identity, SurfaceFixture.MEMBER, SurfaceFixture.PLANNER);
 
         for (AdministrationSurfaceSpecification.Row row : AdministrationSurfaceSpecification.rows()) {
             Response answered = call(row);
-            if (AdministrationSurfaceSpecification.READ.equals(row.access())) {
-                assertThat(answered.statusCode()).as("%s: %s", row.call(), answered.asString())
-                    .isEqualTo(200);
-            } else {
-                assertThat(answered.statusCode()).as("%s: %s", row.call(), answered.asString())
-                    .isEqualTo(403);
-                assertThat(answered.jsonPath().getString("reason")).as(row.call())
-                    .isEqualTo("ROLE_INSUFFICIENT");
-            }
+            assertThat(answered.statusCode()).as("%s: %s", row.call(), answered.asString())
+                .isEqualTo(403);
+            assertThat(answered.jsonPath().getString("reason")).as(row.call())
+                .isEqualTo("ROLE_INSUFFICIENT");
         }
 
         SurfaceFixture.asMember(identity);
         assertThat(given().get(admin("statuses")).jsonPath()
                 .getList("objects.fields.name", String.class))
             .as("none of the refused calls wrote").doesNotContain("probe");
+    }
+
+    @Test
+    void k5_a_reader_is_refused_every_call_of_the_surface_as_read_only() {
+        model();
+        SurfaceFixture.asReader(identity);
+
+        for (AdministrationSurfaceSpecification.Row row : AdministrationSurfaceSpecification.rows()) {
+            Response answered = call(row);
+            assertThat(answered.statusCode()).as("%s: %s", row.call(), answered.asString())
+                .isEqualTo(403);
+            assertThat(answered.jsonPath().getString("reason")).as(row.call())
+                .isEqualTo("SCOPE_READ_ONLY");
+        }
+    }
+
+    /**
+     * The owner passes the permission on every call: what a call then answers
+     * is the model's (k1 writes it through the owner), never a refusal of the
+     * permission.
+     */
+    @Test
+    void k5_the_owner_makes_every_call_of_the_surface() {
+        model();
+        SurfaceFixture.asMember(identity);
+
+        for (AdministrationSurfaceSpecification.Row row : AdministrationSurfaceSpecification.rows()) {
+            Response answered = call(row);
+            assertThat(answered.statusCode()).as("%s: %s", row.call(), answered.asString())
+                .isNotEqualTo(403);
+        }
     }
 
     @Test

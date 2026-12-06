@@ -76,12 +76,11 @@ public enum RefusalCode {
     SCOPE_KIND_UNSUPPORTED(422),
     /** A write into a locked scope. */
     SCOPE_LOCKED(409),
-    /** A write by a subject that may read the scope and may not write it. */
+    /** A call other than a read by a caller whose permissions here are to read only. */
     SCOPE_READ_ONLY(403),
     /**
-     * A call of the administration surface by a subject without the write
-     * right of the scope (C8.7), which stands in for the administration
-     * permission until that exists (C1.6).
+     * A call that declares a permission the caller does not hold, by a caller
+     * holding other permissions of this service than the one to read (C8.7).
      */
     ROLE_INSUFFICIENT(403),
 

@@ -382,14 +382,21 @@ public final class SurfaceDeclaration {
     // The reasons a refusal of a verb may name
     // ======================================================================
 
-    /** What any call can meet before its own work begins. */
+    /**
+     * What any call can meet before its own work begins, the permission its
+     * door declares among it.
+     */
     private static final List<RefusalCode> COMMON = List.of(
         RefusalCode.ADDRESS_MALFORMED, RefusalCode.NOT_FOUND, RefusalCode.SESSION_NOT_BOUND,
         RefusalCode.SCOPE_KIND_UNSUPPORTED, RefusalCode.ARGUMENT_MISSING,
         RefusalCode.ARGUMENT_UNKNOWN, RefusalCode.ARGUMENT_INVALID,
-        RefusalCode.PAYLOAD_MALFORMED, RefusalCode.UNEXPECTED_FAILURE);
+        RefusalCode.PAYLOAD_MALFORMED, RefusalCode.UNEXPECTED_FAILURE,
+        RefusalCode.ROLE_INSUFFICIENT);
 
-    /** What a writing call can add: the scope's state, the caller's right, the view. */
+    /**
+     * What a writing call can add: the caller's read-only permissions, the
+     * scope's state, the view.
+     */
     private static final List<RefusalCode> WRITE = List.of(
         RefusalCode.SCOPE_LOCKED, RefusalCode.SCOPE_READ_ONLY,
         RefusalCode.SELECTOR_UNDECLARED, RefusalCode.SELECTOR_WITHDRAWN);

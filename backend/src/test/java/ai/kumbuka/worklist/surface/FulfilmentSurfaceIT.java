@@ -247,17 +247,17 @@ class FulfilmentSurfaceIT {
     void book_is_open_to_a_writer_and_neither_named_to_nor_taken_from_a_reader() {
         long item = createItem(1);
         assertThat(read(item).jsonPath().getList("next.call", String.class))
-            .as("a caller with the write right is named book on the item")
+            .as("a caller holding worklist.item.update is named book on the item")
             .contains("book " + address(item));
 
-        SurfaceFixture.asMutedMember(identity);
+        SurfaceFixture.asReader(identity);
         Response asReader = read(item);
         Response refused = bookOverRest(item, Map.of("instance", INSTANCE, "entries",
             List.of(Map.of("criterion", 1, "status", "met", "evidence", "x"))));
         SurfaceFixture.asMember(identity);
 
         assertThat(asReader.jsonPath().getList("next.call", String.class))
-            .as("a caller who may only read is named the reading calls alone")
+            .as("a caller holding the reader role alone is named the reading calls alone")
             .containsExactly("read " + address(item));
         refused.then().statusCode(403);
         assertThat(refused.jsonPath().getString("reason")).isEqualTo("SCOPE_READ_ONLY");

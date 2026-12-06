@@ -8,7 +8,6 @@
 package ai.kumbuka.worklist.surface;
 
 import ai.kumbuka.worklist.domain.ScopeUsage;
-import ai.kumbuka.worklist.platform.ScopeDirectory;
 import jakarta.enterprise.inject.Vetoed;
 import org.junit.jupiter.api.Test;
 
@@ -26,10 +25,11 @@ import java.util.TreeSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The right each call of the administration surface asks the directory for
- * (REA-0011 S4 acceptance K5, C1.6): a read of the model the read right, every
- * call that writes {@link ScopeDirectory.Access#ADMINISTER}, which refuses a
- * subject without the write right with {@code ROLE_INSUFFICIENT}.
+ * The door each call of the administration surface opens (REA-0011 S4
+ * acceptance K5, C1.6): a read of the model {@link ScopeEntrance#readVocabulary},
+ * every call that writes {@link ScopeEntrance#keepVocabulary}. Both declare
+ * {@code worklist.vocabulary.manage}, which {@code FacadeConformanceTest}
+ * holds; the write door also refuses a locked scope, the read door does not.
  *
  * <p>The expectation is the access column of {@code administration-surface.tsv},
  * written from the order, and not read from the class under test. The calls
@@ -37,42 +37,48 @@ import static org.assertj.core.api.Assertions.assertThat;
  * must be the calls of the file exactly, so that a call added without a row
  * -- and without a decision about its right -- turns this red.
  *
- * <p>The directory is a stand-in that records the access it is asked for and
- * stops the call there: what follows the resolution is the domain's, and the
- * integration test {@code AdministrationSurfaceIT} runs it against the
- * database. Every call resolves the scope before it touches anything else,
- * which is what a stop at the directory observes.
+ * <p>The doors are a stand-in that records the door a call opens and stops
+ * the call there: what follows the door is the domain's, and the integration
+ * test {@code AdministrationSurfaceIT} runs it against the database. Every
+ * call opens its door before it touches anything else, which is what a stop
+ * at the door observes.
  *
  * <h2>The red probe</h2>
  *
- * With one writing call resolving the scope for {@code READ} -- the
- * {@code Access.ADMINISTER} of {@code declareStatus} turned into
- * {@code Access.READ} -- {@link #every_call_asks_the_directory_for_the_right_its_row_declares}
- * reports {@code declare_status asked READ}.
+ * With one writing call opening the read door -- the
+ * {@code entrance::keepVocabulary} of {@code declareStatus} turned into
+ * {@code entrance::readVocabulary} --
+ * {@link #every_call_opens_the_door_its_row_declares} reports
+ * {@code declare_status asked read}.
  */
 class AdministrationSurfaceTest {
 
     /** The text every string parameter of a probed call carries. */
     private static final String PROBE = "probe";
 
-    /** Stops a call at the directory, once the access it asked for is recorded. */
+    /** Stops a call at the door, once the door it opened is recorded. */
     private static final class Stopped extends RuntimeException {
         private static final long serialVersionUID = 1L;
     }
 
     /**
-     * The directory, recording what it is asked and answering nothing.
-     * Vetoed, because the scope of the class it extends is inherited and the
-     * integration tests share this tree: it must never become a second bean
-     * of the directory.
+     * The doors, recording which is opened and opening none. Vetoed, because
+     * the scope of the class it extends is inherited and the integration tests
+     * share this tree: it must never become a second bean of the doors.
      */
     @Vetoed
-    private static final class RecordingDirectory extends ScopeDirectory {
-        final List<Access> asked = new ArrayList<>();
+    private static final class RecordingEntrance extends ScopeEntrance {
+        final List<String> asked = new ArrayList<>();
 
         @Override
-        public ScopeAccess resolve(String subject, String slug, Access access) {
-            asked.add(access);
+        public Entered readVocabulary(String subject, String scope) {
+            asked.add(AdministrationSurfaceSpecification.READ);
+            throw new Stopped();
+        }
+
+        @Override
+        public Entered keepVocabulary(String subject, String scope) {
+            asked.add(AdministrationSurfaceSpecification.ADMINISTER);
             throw new Stopped();
         }
     }
@@ -86,63 +92,64 @@ class AdministrationSurfaceTest {
     }
 
     @Test
-    void every_call_asks_the_directory_for_the_right_its_row_declares() {
+    void every_call_opens_the_door_its_row_declares() {
         assertThat(accessOffences(askedAccess()))
-            .as("a read of the model asks for the read right, and every call that writes "
-                + "for the write right of the scope under ADMINISTER (K5)")
+            .as("a read of the model opens the read door of the vocabulary, and every call "
+                + "that writes the door that keeps it (K5)")
             .isEmpty();
     }
 
     /**
-     * The red state, observed on every build: a writing call that asked for
-     * READ and a read that asked for ADMINISTER are each reported.
+     * The red state, observed on every build: a writing call that opened the
+     * read door and a read that opened the write door are each reported.
      */
     @Test
-    void the_check_reports_a_call_asking_for_another_right() {
-        Map<String, ScopeDirectory.Access> planted = new LinkedHashMap<>();
-        planted.put("declare_status", ScopeDirectory.Access.READ);
-        planted.put("statuses", ScopeDirectory.Access.ADMINISTER);
-        planted.put("withdraw_status", ScopeDirectory.Access.ADMINISTER);
+    void the_check_reports_a_call_opening_another_door() {
+        Map<String, String> planted = new LinkedHashMap<>();
+        planted.put("declare_status", AdministrationSurfaceSpecification.READ);
+        planted.put("statuses", AdministrationSurfaceSpecification.ADMINISTER);
+        planted.put("withdraw_status", AdministrationSurfaceSpecification.ADMINISTER);
         assertThat(accessOffences(planted))
-            .as("RED STATE, observed: each call asking for a right other than its row's "
+            .as("RED STATE, observed: each call opening a door other than its row's "
                 + "must be reported")
-            .containsExactly("declare_status asked READ", "statuses asked ADMINISTER");
+            .containsExactly("declare_status asked read", "statuses asked administer");
     }
 
-    /** The calls whose access differs from their row's, as {@code call asked ACCESS}. */
-    static List<String> accessOffences(Map<String, ScopeDirectory.Access> asked) {
+    /** The calls whose door differs from their row's, as {@code call asked ACCESS}. */
+    static List<String> accessOffences(Map<String, String> asked) {
         List<String> offences = new ArrayList<>();
         asked.forEach((call, access) -> {
-            ScopeDirectory.Access expected = AdministrationSurfaceSpecification
+            String expected = AdministrationSurfaceSpecification
                 .callsAsking(AdministrationSurfaceSpecification.READ).contains(call)
-                ? ScopeDirectory.Access.READ : ScopeDirectory.Access.ADMINISTER;
-            if (access != expected) {
+                ? AdministrationSurfaceSpecification.READ
+                : AdministrationSurfaceSpecification.ADMINISTER;
+            if (!access.equals(expected)) {
                 offences.add(call + " asked " + access);
             }
         });
         return offences;
     }
 
-    /** Every public call of the surface, invoked once, with the access it asked for. */
-    private static Map<String, ScopeDirectory.Access> askedAccess() {
-        Map<String, ScopeDirectory.Access> asked = new LinkedHashMap<>();
+    /** Every public call of the surface, invoked once, with the door it opened. */
+    private static Map<String, String> askedAccess() {
+        Map<String, String> asked = new LinkedHashMap<>();
         for (Method call : publicCalls()) {
-            RecordingDirectory directory = new RecordingDirectory();
+            RecordingEntrance entrance = new RecordingEntrance();
             AdministrationSurface surface = new AdministrationSurface();
-            surface.scopes = directory;
+            surface.entrance = entrance;
             try {
                 call.invoke(surface, argumentsFor(call));
             } catch (InvocationTargetException e) {
                 assertThat(e.getCause())
-                    .as("%s stops at the directory, so it resolved the scope before anything "
+                    .as("%s stops at the door, so it opened its door before anything "
                         + "else", call.getName())
                     .isInstanceOf(Stopped.class);
             } catch (IllegalAccessException e) {
                 throw new IllegalStateException(e);
             }
-            assertThat(directory.asked).as("%s resolves the scope once", call.getName())
+            assertThat(entrance.asked).as("%s opens one door once", call.getName())
                 .hasSize(1);
-            asked.put(snake(call.getName()), directory.asked.get(0));
+            asked.put(snake(call.getName()), entrance.asked.get(0));
         }
         assertThat(asked).as("the probe invoked calls at all").isNotEmpty();
         return asked;

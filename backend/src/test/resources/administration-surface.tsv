@@ -20,9 +20,11 @@
 #   call      the call of the administration surface, in snake case
 #   method    the HTTP method
 #   path      the route, exactly as it must be registered
-#   access    read: the read right of the scope; administer: the write right
-#             of the scope, until the administration permission exists
-#             (REA-0011 S15), refused without it as ROLE_INSUFFICIENT
+#   access    the door the call opens, both declaring worklist.vocabulary.manage
+#             (permission catalogue A.3.3), refused without it as
+#             ROLE_INSUFFICIENT or SCOPE_READ_ONLY: read, the read of the
+#             vocabulary, which a locked scope admits; administer, the keeping
+#             of it, which a locked scope refuses
 
 call	method	path	access
 # Statuses, with their phase and predicates. No change of a status: the
