@@ -74,7 +74,7 @@ import java.util.Optional;
  * a caller loads a root it is about to check through the locking read of its
  * repository ({@code lockById} and its siblings), and a second writer with the
  * same token waits on the first and then compares against what the first
- * wrote. {@code LockedReadRefreshTest} holds the repository half, that every
+ * wrote. The kit's {@code LockedReadRefreshProbe} holds the repository half, that every
  * locking read refreshes; {@code ConcurrentWriteIT} shows the whole for the
  * item and the iteration. That a caller chose the locking read is not guarded
  * by a test: a call of {@link #requireCurrentToken} on a root read without the

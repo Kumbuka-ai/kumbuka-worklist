@@ -61,6 +61,15 @@ public final class DeclarationDocument {
     /** The form of an address of this scheme. The service has no technical address. */
     public static final String ADDRESS_FORM = "worklist://<scope>/<selector>/<number>";
 
+    /**
+     * The kinds of object of this service that carry rules for those who read
+     * them (C5.8): none. An item, an iteration, a milestone and a workstream
+     * state what is to be done and in what order; none of them is a rule its
+     * reader is bound by, as a memory constraint or a dispatch process
+     * definition is. A service with none declares the empty list.
+     */
+    public static final List<String> RULE_CARRYING = List.of();
+
     /** The member every text of the declaration travels under. */
     private static final String DESCRIPTION = "description";
 
@@ -112,6 +121,7 @@ public final class DeclarationDocument {
         content.put("address_form", ADDRESS_FORM);
         content.put("effect_classes", Arrays.stream(SurfaceDeclaration.EffectClass.values())
             .map(Enum::name).toList());
+        content.put("rule_carrying", RULE_CARRYING);
         content.put(CALLS, SurfaceDeclaration.verbs().stream()
             .map(verb -> call(verb, tools, arguments, values))
             .toList());

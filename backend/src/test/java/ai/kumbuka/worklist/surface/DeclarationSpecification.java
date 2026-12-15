@@ -87,6 +87,14 @@ public final class DeclarationSpecification {
     /** The form of a worklist address; the service has no technical one. */
     public static final String ADDRESS_FORM = "worklist://<scope>/<selector>/<number>";
 
+    /**
+     * The kinds of object that carry rules for their readers (C5.8): the
+     * contract names a memory entry of type constraint or convention, the
+     * memory digest and a dispatch process definition, and no kind of the
+     * worklist, so the worklist declares the empty list.
+     */
+    public static final List<String> RULE_CARRYING = List.of();
+
     /** Where every argument of this service travels: the top level. */
     public static final String PLACEMENT = "TOP";
 

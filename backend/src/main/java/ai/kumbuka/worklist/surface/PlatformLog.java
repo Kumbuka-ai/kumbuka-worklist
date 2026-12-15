@@ -43,15 +43,15 @@ import java.util.UUID;
  * <p>The request id travels through the MDC into the format, and the service
  * through the logger's category; neither is a parameter.
  *
- * <p>{@code LogFacadeAccessTest} holds that no other class of the service
- * holds or calls a logger, {@code LogFacadeTypeTest} that every parameter is
+ * <p>The kit's {@code LogFacadeAccessProbe} holds that no other class of the service
+ * holds or calls a logger, the kit's {@code LogFacadeTypeProbe} that every parameter is
  * one of the platform's types and that none of them can be built from a text.
  */
 public final class PlatformLog {
 
     /*
      * Each message is a literal inside its logger call: constant, written
-     * once, and where MessageBundleTest reads a sentence as a note for the
+     * once, and where the kit's {@code MessageBundleProbe} reads a sentence as a note for the
      * log rather than a text for a caller.
      */
     private static final Logger LOG = Logger.getLogger(PlatformLog.class);

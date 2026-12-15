@@ -33,7 +33,7 @@ import java.util.Map;
  * decides, since a fault in projecting the verbs into the document passes the
  * first. In this service the refusals and the catalogue are one enum, so the
  * last condition cannot fail for the real document; it holds the projection of
- * the two to each other. {@code SurfaceDeclarationGuardTest} observes each
+ * the two to each other. {@code DeclarationGuardTest} observes each
  * check refusing.
  *
  * <p>That every served verb has a route and every route a declared verb is a

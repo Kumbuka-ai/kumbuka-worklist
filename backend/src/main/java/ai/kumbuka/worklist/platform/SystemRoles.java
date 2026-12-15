@@ -31,7 +31,7 @@ import java.util.TreeSet;
  * scope's vocabulary among them, which no scope role carries.
  *
  * <p>The table is the platform's permission catalogue, and a test holds it
- * against the catalogue's own table ({@code PermissionCatalogueTest}). A
+ * against the catalogue's own table (the kit's {@code PermissionConformanceProbe}). A
  * change here is a change of the catalogue first.
  */
 public final class SystemRoles {
