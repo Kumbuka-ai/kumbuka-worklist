@@ -10,6 +10,7 @@ package ai.kumbuka.worklist.adapter.payload;
 import ai.kumbuka.worklist.domain.WorklistException;
 import ai.kumbuka.worklist.surface.AddressParser;
 import ai.kumbuka.worklist.surface.AdministrationSurface;
+import ai.kumbuka.worklist.surface.Count;
 import ai.kumbuka.worklist.surface.PlatformLog;
 import ai.kumbuka.worklist.surface.RefusalCatalogue;
 import ai.kumbuka.worklist.surface.RefusalCode;
@@ -237,7 +238,7 @@ public record RefusalPayload(
                 .filter(spelling -> !isDeclared(spelling))
                 .toList();
             PlatformLog.undeclaredPathsLeftOut(PlatformLog.Reason.of(code),
-                PlatformLog.Count.of(undeclared));
+                Count.of(undeclared));
         }
         return names;
     }

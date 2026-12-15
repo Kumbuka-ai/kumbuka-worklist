@@ -38,6 +38,6 @@ public class RefusalCatalogueGuard {
             RefusalCatalogue.message(code,
                 new RefusalCatalogue.Context(anyVerb, RefusalCatalogue.boundOf(code).orElse(null)));
         }
-        PlatformLog.refusalCatalogueServed(PlatformLog.Count.of(List.of(RefusalCode.values())));
+        PlatformLog.refusalCatalogueServed(Count.of(List.of(RefusalCode.values())));
     }
 }

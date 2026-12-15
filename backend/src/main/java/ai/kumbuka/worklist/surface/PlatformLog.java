@@ -19,7 +19,6 @@ import ai.kumbuka.worklist.domain.WorklistException;
 import ai.kumbuka.worklist.domain.Workstream;
 import org.jboss.logging.Logger;
 
-import java.util.Collection;
 import java.util.UUID;
 
 /**
@@ -559,25 +558,6 @@ public final class PlatformLog {
         @Override
         public String toString() {
             return Integer.toString(code);
-        }
-    }
-
-    /** How many members a collection the service holds has. */
-    public static final class Count {
-
-        private final int size;
-
-        private Count(int size) {
-            this.size = size;
-        }
-
-        public static Count of(Collection<?> members) {
-            return new Count(members.size());
-        }
-
-        @Override
-        public String toString() {
-            return Integer.toString(size);
         }
     }
 

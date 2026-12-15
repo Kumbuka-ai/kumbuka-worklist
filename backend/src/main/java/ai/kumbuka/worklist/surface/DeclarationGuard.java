@@ -48,7 +48,7 @@ public class DeclarationGuard {
             MessageBundles.get(ArgumentDescriptions.class));
         Map<String, Object> document = DeclarationDocument.document();
         DeclarationDocument.requireServable(document);
-        PlatformLog.declarationServed(PlatformLog.Count.of(SurfaceDeclaration.verbs()),
-            PlatformLog.Count.of(List.of(RefusalCode.values())));
+        PlatformLog.declarationServed(Count.of(SurfaceDeclaration.verbs()),
+            Count.of(List.of(RefusalCode.values())));
     }
 }

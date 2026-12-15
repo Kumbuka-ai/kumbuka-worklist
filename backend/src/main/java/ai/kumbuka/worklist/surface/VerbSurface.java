@@ -347,7 +347,7 @@ public class VerbSurface {
             case Selector.WORKSTREAM -> workstreams.query(in.scopeId(), request);
             default -> throw unreachableView(in.view());
         };
-        PlatformLog.queried(in.scope(), PlatformLog.Count.of(answered.objects()));
+        PlatformLog.queried(in.scope(), Count.of(answered.objects()));
         // The open calls of an item depend on the scope's open iterations,
         // which are read once for the page rather than once per entry.
         LongFunction<OpenCallService.Open> itemCalls = Selector.ITEM.equals(in.view())
@@ -1065,7 +1065,7 @@ public class VerbSurface {
             entries -> {
                 PlatformLog.TechnicalAddress address =
                     PlatformLog.TechnicalAddress.of(entries.get(0));
-                PlatformLog.fulfilmentBooked(address, PlatformLog.Count.of(entries), in.scope());
+                PlatformLog.fulfilmentBooked(address, Count.of(entries), in.scope());
                 PlatformLog.booked(address, in.scope());
             }, () -> { })));
     }
@@ -1137,7 +1137,7 @@ public class VerbSurface {
 
         Map<String, Object> answered = items.validate(in.scopeId());
         if (answered.get(FINDINGS) instanceof Collection<?> findings) {
-            PlatformLog.validationReported(PlatformLog.Count.of(findings), in.scope());
+            PlatformLog.validationReported(Count.of(findings), in.scope());
         }
         PlatformLog.validated(in.scope());
         // A report about the scope and no object of it: no call stands open
