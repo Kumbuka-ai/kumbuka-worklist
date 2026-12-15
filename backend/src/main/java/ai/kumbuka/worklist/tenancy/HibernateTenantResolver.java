@@ -16,8 +16,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Hibernate's per-session tenant lookup — layer 1 of the enforcement model.
  *
- * <p>Delegates to {@link TenantContext#current()} and never to
- * {@link ai.kumbuka.worklist.tenancy.TenantResolver} directly, so a
+ * <p>Delegates to {@link TenantContext#current()} and never to this
+ * service's own {@code TenantResolver} directly, so a
  * programmatic bind steers the ORM filter and the database GUC to the same
  * value.
  *

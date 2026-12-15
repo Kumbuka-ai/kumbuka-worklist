@@ -13,24 +13,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The start-up check of DEC-0043 R12, held in every build.
+ * The start-up check of DEC-0043 R12, observed refusing.
  *
  * <p>{@link RefusalCatalogueGuard} runs {@link RefusalCatalogue#requireDeclared}
- * at start-up over {@link RefusalCode}. This class runs the same check over the
- * real codes, where it must pass, and over a set with one planted code that the
- * bundles do not word, where it must refuse and name the code.
+ * at start-up over {@link RefusalCode}. That every real code is declared with
+ * its message and remedy is the kit's {@code RefusalCatalogueGuardProbe},
+ * against the declaration the build writes; this class runs the check over a
+ * set with one planted code that the bundles do not word, where it must refuse
+ * and name the code.
  */
-class RefusalCatalogueGuardTest {
+class RefusalCatalogueTest {
 
     /** The real catalogue's first code, and one nobody declared a text for. */
     enum Planted {
         NOT_FOUND,
         PLANTED_UNDECLARED
-    }
-
-    @Test
-    void the_catalogue_declares_a_message_and_a_remedy_for_every_code() {
-        RefusalCatalogue.requireDeclared(RefusalCode.class);
     }
 
     @Test

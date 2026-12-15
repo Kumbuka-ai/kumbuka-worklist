@@ -137,7 +137,7 @@ public final class DeclarationSpecification {
 
     /** What a write carrying a conflict token can add. */
     private static final List<String> TOKENED = List.of(
-        "CONFLICT_TOKEN_MISSING", "CONFLICT", "ADDRESS_READ_ONLY");
+        "CONFLICT_TOKEN_MISSING", "CONFLICT_TOKEN_STALE", "ADDRESS_READ_ONLY");
 
     public static final List<Verb> VERBS = List.of(
         // submit (REA-0011 D12): the REST surface submits the draft in the
@@ -195,7 +195,7 @@ public final class DeclarationSpecification {
                 "VALUE_UNDECLARED", "INVALID_VALUE"))),
         new Verb("worklist_advance", "COLLECTION_COMPOUND", "OBJECT",
             List.of(SCOPE, ITERATION_VIEW, TOKEN),
-            reasons(WRITE, List.of("CONFLICT_TOKEN_MISSING", "CONFLICT", "VERB_UNCARRIED",
+            reasons(WRITE, List.of("CONFLICT_TOKEN_MISSING", "CONFLICT_TOKEN_STALE", "VERB_UNCARRIED",
                 "ITERATION_ABSENT", "SETTING_ABSENT"))),
         new Verb("worklist_plan", "GRAPH_ADD_OR_REMOVE", "OBJECT_CREATED",
             List.of(ADDRESS, TOKEN),

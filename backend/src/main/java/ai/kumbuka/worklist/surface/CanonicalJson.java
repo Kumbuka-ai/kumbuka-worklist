@@ -7,25 +7,47 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.erdtman.jcs.JsonCanonicalizer;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 /**
- * One text for one value: JSON with the members of every object in the order
- * of their names, and no whitespace.
+ * One text for one value: the canonical form of RFC 8785, the JSON
+ * Canonicalization Scheme, and the version of the declaration over it (C5.3).
  *
- * <p>For the version of the declaration (ADR-0039, C5.5), which is the
- * SHA-256 of this text: the same declaration gives the same version on every
- * start and every host, and any change of a name, a type, a text or a set
- * gives another. Written here rather than asked of a JSON library, whose order
- * and spacing are its own to change between releases.
+ * <p>The version is {@code sha256:} and the hex digest of that text: the same
+ * declaration gives the same version on every start and every host, and any
+ * change of a name, a type, a text or a set gives another. The canonical form
+ * is computed by an established implementation of the scheme, the one its
+ * authors publish for Java ({@code org.erdtman.jcs}), and never by one this
+ * service builds itself: member order, number form and string escapes are the
+ * scheme's, and a text written by hand agrees with it only as far as it was
+ * tested.
+ *
+ * <p>The value is a tree of maps with text keys, lists, texts, booleans,
+ * finite numbers and null, the members of a JSON document; it is written as
+ * JSON and handed to the implementation. Anything else is refused rather than
+ * written as its {@code toString}, which would give a version to a text no
+ * JSON reader sees.
  */
 public final class CanonicalJson {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    /** The kinds of member that are written as they are: texts, booleans and the numbers finite by their type. */
+    private static final List<Class<?>> SCALARS = List.of(String.class, Boolean.class, Integer.class, Long.class,
+        Short.class, Byte.class, BigInteger.class, BigDecimal.class);
 
     private CanonicalJson() {
     }
@@ -36,73 +58,60 @@ public final class CanonicalJson {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                 .digest(write(value).getBytes(StandardCharsets.UTF_8));
             return "sha256:" + HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException absent) {
-            throw new IllegalStateException("SHA-256 is part of every JVM", absent);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("every Java runtime carries SHA-256", e);
         }
     }
 
-    /** The canonical text of a value built from maps, lists, strings, numbers and booleans. */
+    /**
+     * The canonical text of a value built from maps with text keys, lists,
+     * texts, booleans, finite numbers and null.
+     *
+     * @throws IllegalArgumentException for a member of another kind, a key that
+     *                                  is no text, or a number that is not finite
+     */
     public static String write(Object value) {
-        StringBuilder out = new StringBuilder();
-        append(out, value);
-        return out.toString();
+        check(value, "the value");
+        try {
+            return new JsonCanonicalizer(JSON.writeValueAsString(value)).getEncodedString();
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("the value cannot be written as JSON", e);
+        } catch (IOException e) {
+            throw new UncheckedIOException("the canonical form of a JSON text failed", e);
+        }
     }
 
-    private static void append(StringBuilder out, Object value) {
+    private static void check(Object value, String where) {
+        if (scalar(value)) {
+            return;
+        }
         switch (value) {
-            case null -> out.append("null");
-            case Map<?, ?> map -> {
-                Map<String, Object> sorted = new TreeMap<>();
-                map.forEach((k, v) -> sorted.put(String.valueOf(k), v));
-                out.append('{');
-                boolean first = true;
-                for (Map.Entry<String, Object> member : sorted.entrySet()) {
-                    if (!first) {
-                        out.append(',');
-                    }
-                    first = false;
-                    string(out, member.getKey());
-                    out.append(':');
-                    append(out, member.getValue());
+            case Double number -> finite(number, where);
+            case Float number -> finite(number.doubleValue(), where);
+            case Map<?, ?> map -> map.forEach((key, member) -> {
+                if (!(key instanceof String name)) {
+                    throw new IllegalArgumentException(where + " has a key that is no text");
                 }
-                out.append('}');
-            }
+                check(member, where + "." + name);
+            });
             case List<?> list -> {
-                out.append('[');
                 for (int i = 0; i < list.size(); i++) {
-                    if (i > 0) {
-                        out.append(',');
-                    }
-                    append(out, list.get(i));
+                    check(list.get(i), where + "[" + i + "]");
                 }
-                out.append(']');
             }
-            case String text -> string(out, text);
-            case Boolean flag -> out.append(flag);
-            case Number number -> out.append(number);
-            default -> string(out, value.toString());
+            default -> throw new IllegalArgumentException(where + " is a "
+                + value.getClass().getSimpleName() + ", which is no member of a JSON document");
         }
     }
 
-    private static void string(StringBuilder out, String text) {
-        out.append('"');
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            switch (c) {
-                case '"' -> out.append("\\\"");
-                case '\\' -> out.append("\\\\");
-                case '\n' -> out.append("\\n");
-                case '\r' -> out.append("\\r");
-                case '\t' -> out.append("\\t");
-                default -> {
-                    if (c < 0x20) {
-                        out.append(String.format("\\u%04x", (int) c));
-                    } else {
-                        out.append(c);
-                    }
-                }
-            }
+    /** Whether a value is null or of a kind that is written as it is, with nothing to check. */
+    private static boolean scalar(Object value) {
+        return value == null || SCALARS.stream().anyMatch(kind -> kind.isInstance(value));
+    }
+
+    private static void finite(double number, String where) {
+        if (!Double.isFinite(number)) {
+            throw new IllegalArgumentException(where + " is not a finite number, which RFC 8785 cannot write");
         }
-        out.append('"');
     }
 }

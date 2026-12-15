@@ -11,6 +11,7 @@ import ai.kumbuka.worklist.tenancy.TenantBound;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 
 import java.util.List;
@@ -89,6 +90,26 @@ public class ScopeAccessRepository {
             return Optional.empty();
         }
         return Optional.of(rowOf(rows.get(0)));
+    }
+
+    /**
+     * The slug a scope id answers to, or empty where no access row is
+     * readable for it: absent for the bound subject -- e.g. a probe scope
+     * written directly without publishing to {@code platform.scope_access} --
+     * or the read contract not granted to the runtime role in this
+     * environment.
+     *
+     * <p>The projections render the scope's id in the slug's place when this
+     * is empty, so that the read answer and the address-resolving write path
+     * agree on what to spell in the scope position.
+     */
+    @Transactional
+    public Optional<String> slugOf(UUID scopeId) {
+        try {
+            return findByScopeId(scopeId).map(ScopeAccessRow::slug);
+        } catch (PersistenceException notReadable) {
+            return Optional.empty();
+        }
     }
 
     /**

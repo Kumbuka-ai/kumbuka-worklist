@@ -403,7 +403,7 @@ public final class SurfaceDeclaration {
 
     /** What a write that presents a conflict token can add. */
     private static final List<RefusalCode> TOKENED = List.of(
-        RefusalCode.CONFLICT_TOKEN_MISSING, RefusalCode.CONFLICT, RefusalCode.ADDRESS_READ_ONLY);
+        RefusalCode.CONFLICT_TOKEN_MISSING, RefusalCode.CONFLICT_TOKEN_STALE, RefusalCode.ADDRESS_READ_ONLY);
 
     /** What a write of fields can add. */
     private static final List<RefusalCode> FIELD_WRITE = List.of(
@@ -483,7 +483,7 @@ public final class SurfaceDeclaration {
                 RefusalCode.INVALID_VALUE)),
             ADDRESS, TOKEN, REASON_RETURN, STATUS),
         verb("advance", ToolDescriptions::advance, EffectClass.COLLECTION_COMPOUND, Answer.OBJECT,
-            reasons(WRITE, codes(RefusalCode.CONFLICT_TOKEN_MISSING, RefusalCode.CONFLICT,
+            reasons(WRITE, codes(RefusalCode.CONFLICT_TOKEN_MISSING, RefusalCode.CONFLICT_TOKEN_STALE,
                 RefusalCode.VERB_UNCARRIED, RefusalCode.ITERATION_ABSENT,
                 RefusalCode.SETTING_ABSENT)),
             SCOPE, selector(ArgumentDescriptions::selectorIteration, Selector.ITERATION),
@@ -581,7 +581,7 @@ public final class SurfaceDeclaration {
 
     private static Map<String, VerbName> verbNames() {
         Map<String, VerbName> names = new LinkedHashMap<>();
-        VERBS.forEach(v -> names.put(v.name().name(), v.name()));
+        VERBS.forEach(v -> names.put(v.name().toString(), v.name()));
         REFUSED_BY_NAME.forEach(n -> names.put(n, VerbName.of(n)));
         return Map.copyOf(names);
     }
@@ -663,7 +663,17 @@ public final class SurfaceDeclaration {
 
     /** The name a verb is called under on every surface: {@code worklist_<verb>}. */
     public static String call(Verb verb) {
-        return verb.name().toolName();
+        return toolName(verb.name());
+    }
+
+    /**
+     * The name the assistant surface calls a verb by: the scheme and an
+     * underscore before the verb (C4.2). The REST surface calls it by the
+     * verb's name alone; which of the two a caller hears is the surface it
+     * came through (C6.2).
+     */
+    public static String toolName(VerbName verb) {
+        return DeclarationDocument.SCHEME + "_" + verb;
     }
 
     /**
@@ -761,7 +771,7 @@ public final class SurfaceDeclaration {
 
     /** The carried verb of this name. */
     public static Optional<Verb> verb(String name) {
-        return VERBS.stream().filter(v -> v.name().name().equals(name)).findFirst();
+        return VERBS.stream().filter(v -> v.name().toString().equals(name)).findFirst();
     }
 
     /** Whether a verb of this spelling is carried or refused by name. */

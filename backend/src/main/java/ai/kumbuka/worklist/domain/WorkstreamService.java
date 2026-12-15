@@ -81,8 +81,8 @@ public class WorkstreamService {
      * view declares, in the request's sort.
      */
     @Transactional
-    public Page query(UUID scopeId, PageRequest request) {
-        return Page.of(request, workstreams.page(scopeId, request),
+    public Page<Map<String, Object>> query(UUID scopeId, PageRequest request) {
+        return request.page(workstreams.page(scopeId, request),
             workstream -> PageCursor.Position.of(request.sort(), workstream.number,
                 workstream.createdAt, 0),
             this::project);
@@ -335,12 +335,6 @@ public class WorkstreamService {
 
     /** The slug of a scope, or the scope's id when the access row is absent. */
     private String slugOf(UUID scopeId) {
-        try {
-            return scopeAccess.findByScopeId(scopeId)
-                .map(ScopeAccessRepository.ScopeAccessRow::slug)
-                .orElse(String.valueOf(scopeId));
-        } catch (RuntimeException notReadable) {
-            return String.valueOf(scopeId);
-        }
+        return scopeAccess.slugOf(scopeId).orElse(String.valueOf(scopeId));
     }
 }

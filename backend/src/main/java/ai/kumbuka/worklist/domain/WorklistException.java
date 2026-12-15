@@ -151,7 +151,7 @@ public class WorklistException extends RuntimeException {
          * CURRENT token, so a caller can re-read, re-apply and retry without
          * a second round trip to find out what it should have sent.
          */
-        CONFLICT,
+        CONFLICT_TOKEN_STALE,
 
         /** No item of that id in this scope. */
         ITEM_UNKNOWN,
@@ -434,7 +434,7 @@ public class WorklistException extends RuntimeException {
     private final transient Reason reason;
     private final transient List<String> offenders;
     private final transient List<String> accepts;
-    /** The object's token on a {@code CONFLICT}; absent on every other refusal. */
+    /** The object's token on a {@code CONFLICT_TOKEN_STALE}; absent on every other refusal. */
     private final transient @Nullable String currentToken;
     private final transient List<String> children;
 
@@ -503,7 +503,7 @@ public class WorklistException extends RuntimeException {
     }
 
     /**
-     * The conflict token the object carries now, on a {@code CONFLICT}.
+     * The conflict token the object carries now, on a {@code CONFLICT_TOKEN_STALE}.
      *
      * <p>State, not input: it is what the caller's own read would answer at
      * this moment (DEC-0041), and it saves the caller a second call to learn
@@ -515,12 +515,12 @@ public class WorklistException extends RuntimeException {
     }
 
     /**
-     * A {@code CONFLICT} on {@code conflict_token}, carrying the object's current token.
+     * A {@code CONFLICT_TOKEN_STALE} on {@code conflict_token}, carrying the object's current token.
      *
      * @param currentToken the token; absent where the object has none yet
      */
     public static WorklistException conflict(@Nullable String currentToken) {
-        return new WorklistException(Reason.CONFLICT, List.of("conflict_token"), List.of(),
+        return new WorklistException(Reason.CONFLICT_TOKEN_STALE, List.of("conflict_token"), List.of(),
             currentToken, List.of());
     }
 

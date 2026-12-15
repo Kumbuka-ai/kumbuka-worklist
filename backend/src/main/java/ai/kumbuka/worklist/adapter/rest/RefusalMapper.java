@@ -70,7 +70,7 @@ import java.util.Optional;
  * {@code SCOPE_READ_ONLY} and {@code ROLE_INSUFFICIENT}, the permission its
  * door declares and the call does not hold ({@link Denied}).
  *
- * <p>{@code CONFLICT} answers <strong>412</strong> and not 409. The token
+ * <p>{@code CONFLICT_TOKEN_STALE} answers <strong>412</strong> and not 409. The token
  * travels as {@code If-Match}, and 412 is the answer HTTP defines for a
  * precondition that did not hold — a client library retries or refreshes on it
  * without being taught anything about this scheme. 409 is kept for the states
@@ -205,7 +205,7 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
                                               VerbSurface verbs, CallerActor caller) {
             @Nullable String attempted = context.attempted().orElse(null);
             Optional<CallContext.Target> named = context.target();
-            boolean stale = e.reason() == WorklistException.Reason.CONFLICT;
+            boolean stale = e.reason() == WorklistException.Reason.CONFLICT_TOKEN_STALE;
             boolean insufficient = e.reason() == WorklistException.Reason.ROLE_INSUFFICIENT;
             if (named.isEmpty() || !(stale || insufficient || RefusalPayload.isByState(e))) {
                 return RefusalPayload.of(e, attempted);

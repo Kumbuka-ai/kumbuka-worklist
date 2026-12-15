@@ -340,7 +340,7 @@ public class VerbSurface {
         addresses.requireView(in.scopeId(), in.view());
         PageRequest request = spec.pageFor(in.scopeId(), in.view());
 
-        Page answered = switch (in.view()) {
+        Page<Map<String, Object>> answered = switch (in.view()) {
             case Selector.ITEM -> items.query(in.scopeId(), request);
             case Selector.ITERATION -> iterations.query(in.scopeId(), request);
             case Selector.MILESTONE -> milestones.query(in.scopeId(), request);
@@ -354,7 +354,7 @@ public class VerbSurface {
             ? openCalls.itemsOf(in.scopeId()) : null;
         return new Listing(answered.objects().stream()
             .map(row -> opened(in, at(in.view(), row), itemCalls)).toList(),
-            answered.next());
+            answered.nextCursor().orElse(null));
     }
 
     // ======================================================================
@@ -1637,7 +1637,7 @@ public class VerbSurface {
          *                  REST names the verb ({@code read})
          */
         public String call(String scope, boolean toolNames) {
-            return (toolNames ? verb.toolName() : verb.name()) + " " + address(scope);
+            return (toolNames ? SurfaceDeclaration.toolName(verb) : verb.toString()) + " " + address(scope);
         }
     }
 

@@ -20,6 +20,11 @@ import java.util.UUID;
  * tenant resolver returns, and that SPI is String-only; the column is
  * {@code uuid}. Applied per attribute with {@code @Convert} so the round trip
  * stays explicit and greppable rather than global and invisible.
+ *
+ * <p>Both conversions return {@code @Nullable} because they implement the
+ * foreign interface JPA {@code jakarta.persistence.AttributeConverter}, whose
+ * contract passes {@code null} through in both directions: a {@code null}
+ * attribute becomes a {@code null} column value and back.
  */
 @Converter
 public class StringUuidConverter implements AttributeConverter<String, UUID> {

@@ -119,7 +119,7 @@ class PlanningDomainIT {
         WorklistException refusal = refusalFrom(() ->
             memberships.plan(scope, iteration, two, beforeAnyPlan));
 
-        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.CONFLICT);
+        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.CONFLICT_TOKEN_STALE);
         assertThat(refusal.offenders())
             .as("the refusal carries the CURRENT token, so a caller can re-read, "
                 + "re-apply and retry without a round trip whose only purpose is to find "
@@ -593,7 +593,7 @@ class PlanningDomainIT {
                 + "settings token is what has to be refused here — a verb that presented "
                 + "an iteration's token would be writing one aggregate under another's "
                 + "guard")
-            .isEqualTo(WorklistException.Reason.CONFLICT);
+            .isEqualTo(WorklistException.Reason.CONFLICT_TOKEN_STALE);
     }
 
     /**

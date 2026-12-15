@@ -9,9 +9,11 @@ package ai.kumbuka.worklist.domain;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * A {@link QuerySpec} checked against one view of one scope: the filters the
@@ -37,5 +39,25 @@ public record PageRequest(UUID scopeId, String view, Map<QueryFilter, Object> fi
     /** The value of one filter, when the caller named it. */
     public Optional<Object> value(QueryFilter filter) {
         return Optional.ofNullable(filters.get(filter));
+    }
+
+    /**
+     * The page from at most {@code pageSize + 1} rows the store returned in
+     * this request's order. The extra row is not answered; it says only that
+     * more follows, without a second query. The cursor of the next page is
+     * absent exactly when nothing follows: a hidden ceiling -- an answer that
+     * reads complete and is not -- cannot be expressed.
+     *
+     * @param positionOf where an object stands in this request's sort
+     */
+    <T> Page<Map<String, Object>> page(List<T> fetched,
+                                       Function<T, PageCursor.Position> positionOf,
+                                       Function<T, Map<String, Object>> project) {
+        boolean more = fetched.size() > pageSize;
+        List<T> rows = more ? fetched.subList(0, pageSize) : fetched;
+        Optional<String> next = more
+            ? Optional.of(PageCursor.encode(this, positionOf.apply(rows.getLast())))
+            : Optional.empty();
+        return new Page<>(rows.stream().map(project).toList(), next);
     }
 }

@@ -10,65 +10,34 @@ package ai.kumbuka.worklist.surface;
 import ai.kumbuka.worklist.adapter.mcp.McpTools;
 import ai.kumbuka.worklist.adapter.payload.ToolPayload;
 import ai.kumbuka.worklist.adapter.rest.CustomMethod;
-import jakarta.ws.rs.HttpMethod;
-import jakarta.ws.rs.Path;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.lang.annotation.Annotation;
-import java.lang.reflect.Method;
-import java.nio.file.Files;
-import java.nio.file.Paths;
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The conformance probe, static half: does this surface project exactly the
- * specified verb set, and nothing else.
+ * The verb vocabulary of this surface as the specification places it: the
+ * colon verbs of the routing table, the class each verb sits in, and the
+ * projection onto the assistant surface.
  *
- * <p>Two halves, and both are needed. <strong>Coverage</strong> — every
- * specified form is reachable. <strong>Closure</strong> — no route exists that
- * is not specified. Coverage alone passes a surface that has grown a back door;
- * closure alone passes a surface that has lost half its verbs. An undeclared
- * route is a violation, which is what makes this a probe rather than an
- * inventory.
+ * <p>The closure and coverage of the built routes against
+ * {@code verb-surface.tsv} and {@code administration-surface.tsv} is the kit's
+ * {@code VerbSurfaceConformanceProbe}. What stays here is what the probe does
+ * not read: the colon verbs, which are routed from a table rather than by the
+ * framework, the placing of every verb of the vocabulary in exactly one class,
+ * and the tools the MCP exposition declares.
  *
  * <h2>The expectation is not derived from the code</h2>
  *
  * It is read from {@code verb-surface.tsv}, transcribed from the dispatch and
  * from the ratified concept documents. A probe that read its expectation out of
- * the thing it probes asserts that one copy equals itself. Both expositions are
- * probed against the same file and neither is the source for the other —
- * share-nothing applied to the surface.
- *
- * <h2>Why this half is static and where the other half lives</h2>
- *
- * Closure is a property of what was built, not of what happens to answer today:
- * no call can enumerate the routes that do not exist, so it is read from the
- * annotations, which is what the framework reads. Coverage of the outward forms
- * is the opposite — a form is reachable or it is not, and only a call can say —
- * so it is measured end to end in {@code SurfaceConformanceIT} against a running
- * database.
+ * the thing it probes asserts that one copy equals itself.
  */
-class VerbSurfaceConformanceTest {
-
-    /** Where the built classes are. The probe walks what the framework loads. */
-    private static final String CLASS_ROOT = "target/classes";
-    private static final String PACKAGE_ROOT = "ai/kumbuka/worklist";
-
-    /** {@code {name:regex}} is one template parameter, however it is spelled. */
-    private static final Pattern TEMPLATE = Pattern.compile("\\{(\\w+)\\s*:[^{}]*}");
-
-    /** Below this the probe is not walking the tree it thinks it is. */
-    private static final int MINIMUM_ROUTES = 8;
+class VerbSurfaceVocabularyTest {
 
     /**
      * The verb set is thirty-two: the catalogue's twenty-four, after its two
@@ -84,90 +53,6 @@ class VerbSurfaceConformanceTest {
     /** The five verbs that left the surface: no class of the specification names them. */
     private static final List<String> RETIRED =
         List.of("accept", "withdraw", "claim", "release", "claim_next");
-
-    // =======================================================================
-    // Closure, on the bindings
-    // =======================================================================
-
-    /**
-     * Closure over both declarations (C3.5): every built route is a binding
-     * or an extension of the verb specification, or a row of the
-     * administration surface's own file. A route in neither is a defect.
-     */
-    @Test
-    void no_route_exists_outside_the_declared_bindings() {
-        assertThat(undeclaredRoutes(builtRoutes(), declaredRoutes()))
-            .as("REST is extensible while an extension adds no effect, and every extension "
-                + "is DECLARED — so a route nobody wrote into the specification is a "
-                + "violation and not a feature. State changes come from a verb, or from a "
-                + "call the administration surface declares in its own file (C1.6, C3.5)")
-            .isEmpty();
-    }
-
-    /** The routes both declarations admit: the verb bindings and extensions, and the administration rows. */
-    private static Set<String> declaredRoutes() {
-        Set<String> declared = new LinkedHashSet<>(
-            VerbSurfaceSpecification.routesOf("binding", "extension"));
-        declared.addAll(AdministrationSurfaceSpecification.routes());
-        return declared;
-    }
-
-    /** The built routes that neither declaration names. */
-    static List<String> undeclaredRoutes(Set<String> built, Set<String> declared) {
-        return built.stream().filter(route -> !declared.contains(route)).toList();
-    }
-
-    @Test
-    void every_declared_administration_route_is_registered() {
-        Set<String> built = builtRoutes();
-
-        assertThat(AdministrationSurfaceSpecification.routes().stream()
-                .filter(route -> !built.contains(route)).toList())
-            .as("a call the administration declaration names and the framework never "
-                + "registered is one nothing can reach")
-            .isEmpty();
-    }
-
-    @Test
-    void every_administration_route_stands_under_the_literal_admin_segment() {
-        assertThat(AdministrationSurfaceSpecification.routes())
-            .as("the administration surface is reached under /api/{scope}/admin/... and "
-                + "nowhere else (C3.5)")
-            .allSatisfy(route -> assertThat(route.substring(route.indexOf(' ') + 1))
-                .startsWith("/api/{scope}/admin/"));
-        assertThat(VerbSurfaceSpecification.routesOf("binding", "extension"))
-            .as("and no binding of the verb surface stands under it")
-            .noneMatch(route -> route.contains("/admin"));
-    }
-
-    @Test
-    void every_declared_binding_is_registered() {
-        Set<String> built = builtRoutes();
-
-        List<String> missing = VerbSurfaceSpecification.routesOf("binding", "extension").stream()
-            .filter(route -> !built.contains(route))
-            .toList();
-
-        assertThat(missing)
-            .as("a binding the specification declares and the framework never registered is "
-                + "a form nothing can reach, however carefully the verb behind it was "
-                + "written")
-            .isEmpty();
-    }
-
-    /**
-     * The probe must have found routes at all.
-     *
-     * <p>A walk that finds none satisfies closure trivially, and it does so for
-     * every wrong reason there is: wrong directory, stale pattern, classes not
-     * built.
-     */
-    @Test
-    void the_probe_walked_a_tree_that_has_routes_in_it() {
-        assertThat(builtRoutes())
-            .as("a probe that finds no routes passes closure while measuring nothing")
-            .hasSizeGreaterThanOrEqualTo(MINIMUM_ROUTES);
-    }
 
     // =======================================================================
     // Coverage and closure, on the colon verbs
@@ -407,110 +292,30 @@ class VerbSurfaceConformanceTest {
     // =======================================================================
 
     /**
-     * The detection is handed a route that is not in the specification, and must
-     * report it.
-     *
-     * <p>Assembled here rather than planted in the tree: a real undeclared route
-     * would be a defect the probe is supposed to catch, and adding one to watch
-     * it get caught would mean shipping the defect. What is exercised is the
-     * same comparison the closure assertion above runs.
+     * The depth half of the routing table is handed a verb written at the
+     * wrong depth, and must not find it there.
      */
     @Test
-    void the_check_reports_a_route_that_is_not_declared() {
-        Set<String> declared = VerbSurfaceSpecification.routesOf("binding", "extension");
-
-        assertThat(declared)
-            .as("RED STATE, observed: a route nobody declared must not be found in the "
-                + "declared set, or closure would pass on any route at all")
-            .doesNotContain("DELETE /api/{scope}/{selector}/{id}");
-
+    void the_check_reports_a_verb_at_the_wrong_depth() {
         assertThat(VerbSurfaceSpecification.colonVerbsAt("collection"))
-            .as("RED STATE, observed: and a verb declared at item depth must not be found "
+            .as("RED STATE, observed: a verb declared at item depth must not be found "
                 + "at collection depth, or the depth half of the table would pass on a verb "
                 + "written at any depth at all")
             .doesNotContain(CustomMethod.CLOSE.verb());
     }
 
     /**
-     * The closure over both files and the tool clause, handed planted
-     * offences: an administration route under the other path form, one with
-     * a method its row does not declare, and a tool named after a call of
-     * the administration surface. Each must be reported, and the declared
-     * routes and the carried tools beside them must not be.
+     * The tool clause, handed a planted tool named after a call of the
+     * administration surface: it must be reported, and the carried tool
+     * beside it must not be.
      */
     @Test
-    void the_checks_report_each_offence_they_exist_for() {
-        Set<String> planted = new LinkedHashSet<>(List.of(
-            "GET /api/{scope}/admin/statuses",
-            "GET /api/{scope}/{selector}",
-            "POST /api/admin/{scope}/statuses",
-            "PUT /api/{scope}/admin/settings"));
-        assertThat(undeclaredRoutes(planted, declaredRoutes()))
-            .as("RED STATE, observed: a route of the administration surface under another "
-                + "form, and one with an undeclared method, must each be reported")
-            .containsExactly("POST /api/admin/{scope}/statuses",
-                "PUT /api/{scope}/admin/settings");
-
+    void the_check_reports_a_tool_named_after_an_administration_call() {
         assertThat(administrationTools(new LinkedHashSet<>(List.of(
                 "worklist_read", "worklist_declare_status", "worklist_change_settings"))))
             .as("RED STATE, observed: a tool named after a call of the administration "
                 + "surface must be reported, and a carried verb must not be")
             .containsExactly("worklist_declare_status", "worklist_change_settings");
-    }
-
-    // =======================================================================
-    // What was built
-    // =======================================================================
-
-    /** Every JAX-RS route in this application, as {@code METHOD path}. */
-    private static Set<String> builtRoutes() {
-        Set<String> routes = new LinkedHashSet<>();
-
-        for (Class<?> type : applicationClasses()) {
-            Path onClass = type.getAnnotation(Path.class);
-            if (onClass == null) {
-                continue;
-            }
-            for (Method method : type.getDeclaredMethods()) {
-                String verb = httpMethodOf(method);
-                if (verb != null) {
-                    Path onMethod = method.getAnnotation(Path.class);
-                    routes.add(verb + " " + normalise(onClass.value(),
-                        onMethod == null ? "" : onMethod.value()));
-                }
-            }
-        }
-        return routes;
-    }
-
-    /**
-     * The HTTP method a resource method answers, or null if it answers none.
-     *
-     * <p>Read through {@link HttpMethod} rather than by listing {@code @GET},
-     * {@code @POST} and the rest: a meta-annotation is how JAX-RS itself decides,
-     * and a hand-written list would miss a custom method the day somebody adds
-     * one — which is exactly the day closure needs to notice.
-     */
-    private static String httpMethodOf(Method method) {
-        for (Annotation annotation : method.getAnnotations()) {
-            HttpMethod http = annotation.annotationType().getAnnotation(HttpMethod.class);
-            if (http != null) {
-                return http.value();
-            }
-        }
-        return null;
-    }
-
-    /** Joins a class path and a method path, and reduces a template to its name. */
-    private static String normalise(String onClass, String onMethod) {
-        String joined = (onClass + "/" + onMethod).replaceAll("/{2,}", "/");
-        if (joined.length() > 1 && joined.endsWith("/")) {
-            joined = joined.substring(0, joined.length() - 1);
-        }
-        if (!joined.startsWith("/")) {
-            joined = "/" + joined;
-        }
-        return TEMPLATE.matcher(joined).replaceAll("{$1}");
     }
 
     /** The verbs the routing table carries at one depth. */
@@ -544,30 +349,5 @@ class VerbSurfaceConformanceTest {
             case UNCARRIED -> VerbSurfaceSpecification.UNCARRIED;
             case UNBUILT -> VerbSurfaceSpecification.UNBUILT;
         };
-    }
-
-    /** Every class of this application, loaded from where the build put them. */
-    private static List<Class<?>> applicationClasses() {
-        java.nio.file.Path root = Paths.get(CLASS_ROOT, PACKAGE_ROOT);
-        assertThat(root)
-            .as("the probe reads the built classes, so the build must have produced them")
-            .exists();
-
-        try (Stream<java.nio.file.Path> tree = Files.walk(root)) {
-            List<Class<?>> classes = new ArrayList<>();
-            for (java.nio.file.Path file : tree.filter(p -> p.toString().endsWith(".class"))
-                    .toList()) {
-                String name = Paths.get(CLASS_ROOT).relativize(file).toString()
-                    .replace(".class", "")
-                    .replace(java.io.File.separatorChar, '.');
-                classes.add(Class.forName(name, false,
-                    VerbSurfaceConformanceTest.class.getClassLoader()));
-            }
-            return classes;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        } catch (ClassNotFoundException e) {
-            throw new IllegalStateException("a built class could not be loaded", e);
-        }
     }
 }

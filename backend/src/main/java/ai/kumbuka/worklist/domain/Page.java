@@ -7,36 +7,23 @@
  */
 package ai.kumbuka.worklist.domain;
 
-import org.jspecify.annotations.Nullable;
-
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
+import java.util.Objects;
+import java.util.Optional;
 
 /**
- * One page of a {@code query}: at most the page size of objects, and the way
- * to the rest when there is any.
+ * What a listing answers: one page of objects, and where the listing goes on
+ * (ADR-0049, C9.2).
  *
- * <p>{@code next} is the cursor that continues after the last object here, and
- * absent exactly when nothing follows. A hidden ceiling — an answer that reads
- * complete and is not — is the sprint-169 defect one layer up; this shape
- * cannot express one.
+ * @param objects    the objects of this page, in the order asked for
+ * @param nextCursor the cursor of the next page; empty on the last page, which
+ *                   is the only way a caller learns that it is the last
+ * @param <T>        what the listing lists
  */
-public record Page(List<Map<String, Object>> objects, @Nullable String next) {
+public record Page<T>(List<T> objects, Optional<String> nextCursor) {
 
-    /**
-     * The page from at most {@code pageSize + 1} rows the store returned in the
-     * request's order. The extra row is not answered; it says only that more
-     * follows, without a second query.
-     *
-     * @param positionOf where an object stands in the request's sort
-     */
-    static <T> Page of(PageRequest request, List<T> fetched,
-                       Function<T, PageCursor.Position> positionOf,
-                       Function<T, Map<String, Object>> project) {
-        boolean more = fetched.size() > request.pageSize();
-        List<T> rows = more ? fetched.subList(0, request.pageSize()) : fetched;
-        String next = more ? PageCursor.encode(request, positionOf.apply(rows.getLast())) : null;
-        return new Page(rows.stream().map(project).toList(), next);
+    public Page {
+        objects = List.copyOf(objects);
+        Objects.requireNonNull(nextCursor, "nextCursor");
     }
 }

@@ -1,3 +1,10 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
 package ai.kumbuka.worklist.tenancy;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -15,8 +22,11 @@ import java.util.UUID;
  * <p>The bean is application-scoped and the state is thread-local, so one
  * instance serves every worker thread. The close-returning idiom is what
  * keeps that correct across thread reuse: a pooled worker must not inherit
- * the previous request's tenant, and a request filter that unbinds in a
- * {@code finally} is the only thing standing between it and that.
+ * the tenant of whatever ran on it last, and a caller that unbinds in a
+ * {@code finally} is the only thing standing between it and that. Where a
+ * frame that owns the thread ends, a request above all, {@link #clearThread()}
+ * empties the stack whatever is left on it, so a binding its code left open
+ * ends with the frame and not with the next one.
  *
  * <p>This class is the only place that reads {@link TenantResolver}.
  */
@@ -25,13 +35,13 @@ public class ThreadLocalTenantContext implements TenantContext {
 
     @Inject TenantResolver resolver;
 
-    private final ThreadLocal<Deque<UUID>> stack = ThreadLocal.withInitial(ArrayDeque::new);
+    private final ThreadLocal<Deque<Unbind>> stack = ThreadLocal.withInitial(ArrayDeque::new);
 
     @Override
     public UUID current() {
-        UUID bound = stack.get().peek();
+        Unbind bound = stack.get().peek();
         if (bound != null) {
-            return bound;
+            return bound.tenant;
         }
         UUID resolved = resolver.currentTenant();
         if (resolved == null) {
@@ -46,16 +56,29 @@ public class ThreadLocalTenantContext implements TenantContext {
         if (tenantId == null) {
             throw new IllegalArgumentException("tenantId must not be null");
         }
-        stack.get().push(tenantId);
-        return new Unbind(tenantId);
+        Unbind handle = new Unbind(tenantId);
+        stack.get().push(handle);
+        return handle;
     }
 
+    @Override
+    public void clearThread() {
+        stack.remove();
+    }
+
+    /**
+     * The handle of one binding, and the entry it pushed. The stack holds the
+     * handles themselves, so a close is matched by identity and never by the
+     * tenant: two bindings of the same tenant are two entries, and a handle
+     * whose entry is gone, cleared with its thread, finds no entry of its own
+     * to pop.
+     */
     private final class Unbind implements AutoCloseable {
-        private final UUID expected;
+        private final UUID tenant;
         private boolean closed;
 
-        Unbind(UUID expected) {
-            this.expected = expected;
+        Unbind(UUID tenant) {
+            this.tenant = tenant;
         }
 
         @Override
@@ -63,9 +86,9 @@ public class ThreadLocalTenantContext implements TenantContext {
             if (closed) {
                 return;
             }
-            Deque<UUID> dq = stack.get();
-            UUID top = dq.peek();
-            if (top == null || !top.equals(expected)) {
+            Deque<Unbind> dq = stack.get();
+            Unbind top = dq.peek();
+            if (top != this) {
                 // Out-of-order unbind. Re-pushing would corrupt the stack and
                 // leave a foreign tenant bound on a pooled thread, so this
                 // fails loudly instead of repairing itself into a leak.
@@ -78,7 +101,8 @@ public class ThreadLocalTenantContext implements TenantContext {
                 // inherit. The failure would have caused the leak it exists to
                 // prevent.
                 throw new IllegalStateException(
-                    "tenant bind/unbind out of order: expected=" + expected + " top=" + top);
+                    "tenant bind/unbind out of order: expected=" + tenant + " top="
+                        + (top == null ? null : top.tenant));
             }
             closed = true;
             dq.pop();

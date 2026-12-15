@@ -266,7 +266,7 @@ public class ItemService {
      * changed in between.
      */
     @Transactional
-    public Page query(UUID scopeId, PageRequest request) {
+    public Page<Map<String, Object>> query(UUID scopeId, PageRequest request) {
         Map<String, Object> filter = new LinkedHashMap<>();
         request.value(QueryFilter.ITEM_STATUS).ifPresent(name ->
             filter.put(ItemRepository.BY_STATUS, statusFilter(scopeId, (String) name)));
@@ -291,14 +291,14 @@ public class ItemService {
             Optional<TagRepository.TagRow> tag =
                 tags.inVocabulary(scopeId, (String) tagToken.get());
             if (tag.isEmpty()) {
-                return Page.of(request, List.<Item>of(),
+                return request.page(List.<Item>of(),
                     item -> PageCursor.Position.of(request.sort(), item.number, item.createdAt, 0),
                     this::project);
             }
             filter.put(ItemRepository.BY_TAG, tag.get().tagId());
         }
 
-        return Page.of(request, items.page(scopeId, filter, request),
+        return request.page(items.page(scopeId, filter, request),
             item -> PageCursor.Position.of(request.sort(), item.number, item.createdAt, 0),
             this::project);
     }
@@ -2447,13 +2447,7 @@ public class ItemService {
      * different addresses.
      */
     private String slugOf(UUID scopeId) {
-        try {
-            return scopeAccess.findByScopeId(scopeId)
-                .map(ScopeAccessRepository.ScopeAccessRow::slug)
-                .orElse(String.valueOf(scopeId));
-        } catch (RuntimeException notReadable) {
-            return String.valueOf(scopeId);
-        }
+        return scopeAccess.slugOf(scopeId).orElse(String.valueOf(scopeId));
     }
 
     /**

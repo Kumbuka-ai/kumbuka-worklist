@@ -242,7 +242,7 @@ public final class DeclarationDocument {
         Map<String, Object> call = new LinkedHashMap<>();
         call.put("identity", SurfaceDeclaration.call(verb));
         call.put(CALL, SurfaceDeclaration.call(verb));
-        call.put("rest_name", verb.name().name());
+        call.put("rest_name", verb.name().toString());
         call.put("effect_class", verb.effectClass().name());
         call.put(DESCRIPTION, verb.description().apply(tools));
         call.put(ARGUMENTS, verb.arguments().stream()

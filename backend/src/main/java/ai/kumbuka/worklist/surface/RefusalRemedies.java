@@ -41,7 +41,7 @@ public interface RefusalRemedies {
     String selectorDeclaredNotWritten();
 
     @Message
-    String writeOnTruncatedAddress();
+    String addressTruncated();
 
     @Message
     String addressReadOnly();
@@ -89,7 +89,7 @@ public interface RefusalRemedies {
     String invalidValue();
 
     @Message
-    String conflict();
+    String conflictTokenStale();
 
     @Message
     String selectorUndeclared();
