@@ -51,7 +51,7 @@ public final class PlatformLog {
 
     /*
      * Each message is a literal inside its logger call: constant, written
-     * once, and where the kit's {@code MessageBundleProbe} reads a sentence as a note for the
+     * once, and where the kit's MessageBundleProbe reads a sentence as a note for the
      * log rather than a text for a caller.
      */
     private static final Logger LOG = Logger.getLogger(PlatformLog.class);
