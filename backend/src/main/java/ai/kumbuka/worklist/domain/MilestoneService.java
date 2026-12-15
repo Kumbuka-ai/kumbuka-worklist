@@ -103,8 +103,8 @@ public class MilestoneService extends PlanningService {
      * view declares, in the request's sort.
      */
     @Transactional
-    public Page query(UUID scopeId, PageRequest request) {
-        return Page.of(request, planning.milestonePage(scopeId, request),
+    public Page<Map<String, Object>> query(UUID scopeId, PageRequest request) {
+        return request.page(planning.milestonePage(scopeId, request),
             milestone -> PageCursor.Position.of(request.sort(), milestone.number,
                 milestone.createdAt, milestone.rank),
             milestone -> project(milestone, List.of()));
@@ -435,13 +435,7 @@ public class MilestoneService extends PlanningService {
 
     /** The slug of a scope, or the scope's id when the access row is absent. */
     private String slugOf(UUID scopeId) {
-        try {
-            return scopeAccess.findByScopeId(scopeId)
-                .map(ScopeAccessRepository.ScopeAccessRow::slug)
-                .orElse(String.valueOf(scopeId));
-        } catch (RuntimeException notReadable) {
-            return String.valueOf(scopeId);
-        }
+        return scopeAccess.slugOf(scopeId).orElse(String.valueOf(scopeId));
     }
 
 }

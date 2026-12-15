@@ -167,7 +167,7 @@ public class WorklistResource {
             // Every other verb acts at item depth. Depth is declared per verb and
             // undeclared means complete address only, so a range capability never
             // comes into existence by omission.
-            throw new SurfaceException(RefusalCode.WRITE_ON_TRUNCATED_ADDRESS,
+            throw new SurfaceException(RefusalCode.ADDRESS_TRUNCATED,
                 CustomMethod.allow(CustomMethod.Depth.COLLECTION));
         }
 
@@ -312,7 +312,7 @@ public class WorklistResource {
         CustomMethod.Split at = CustomMethod.split(segment, CustomMethod.Depth.ITEM)
             .filter(CustomMethod.Split::isKnown)
             .orElseThrow(() -> new SurfaceException(
-                RefusalCode.WRITE_ON_TRUNCATED_ADDRESS,
+                RefusalCode.ADDRESS_TRUNCATED,
                 CustomMethod.allow(CustomMethod.Depth.ITEM)));
 
         calling(at.known().verb());

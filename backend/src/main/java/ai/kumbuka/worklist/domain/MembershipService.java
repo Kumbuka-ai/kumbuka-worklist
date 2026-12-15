@@ -416,12 +416,6 @@ public class MembershipService extends PlanningService {
 
     /** The slug of a scope, or the scope's id when the access row is absent. */
     private String slugOf(UUID scopeId) {
-        try {
-            return scopeAccess.findByScopeId(scopeId)
-                .map(ScopeAccessRepository.ScopeAccessRow::slug)
-                .orElse(String.valueOf(scopeId));
-        } catch (RuntimeException notReadable) {
-            return String.valueOf(scopeId);
-        }
+        return scopeAccess.slugOf(scopeId).orElse(String.valueOf(scopeId));
     }
 }

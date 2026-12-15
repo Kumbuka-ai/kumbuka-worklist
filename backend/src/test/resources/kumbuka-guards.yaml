@@ -1,0 +1,193 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The guard profile of the worklist service: what the probes of the conformance
+# kit kumbuka-guards need to know about it, and every departure it declares,
+# each with its reason (the kit's README, "How a service uses it"; the settings
+# and departures each probe reads are in the kit's CATALOGUE.md).
+profile: service
+service: worklist
+basePackage: ai.kumbuka.worklist
+exceptions:
+  # --- The departures the copies of the canonical sources bring with them,
+  # --- declared alike by every service that carries them (the kit's
+  # --- CATALOGUE.md, "The drift probe", and the adoption of kumbuka-memory).
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.worklist.tenancy.TenantDatabaseBinding native 1
+    reason: The transaction-local binding is set_config, a function call JPQL has no form for (C17.1, C19.4).
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.worklist.tenancy.TenantMigrationCallback native 1
+    reason: The binding before a migration is set_config on Flyway's connection, outside any entity manager.
+  - guard: RefusalCatchProbe
+    target: ai.kumbuka.worklist.tenancy.TenantRequestFilter
+    reason: AutoCloseable.close declares Exception, and a binding whose handle could not be stored must not outlive the request filter; both catches empty the thread and rethrow, so a failed unbind becomes a failure of the request and nothing is swallowed.
+  - guard: PersistenceBoundaryProbe
+    target: ai.kumbuka.worklist.tenancy.StringUuidConverter
+    reason: The tenant converter is a class of the tenancy template (C19.1), which C17.1 does not name; reported as a gap of the contract.
+
+  # --- Native SQL in the repository, each class with its count (C17.2).
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.worklist.repository.ScopeAccessRepository native 6
+    reason: platform.scope_access is a view the platform publishes, on which the service holds SELECT alone; an entity for it would read as a table the service maps and could write, and the two session settings it filters on are set_config and current_setting, which JPQL has no form for.
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.worklist.repository.TagRepository native 2
+    reason: platform.tag_access is a view the platform publishes, on which the service holds SELECT alone; an entity for it would read as a table the service maps and could write.
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.worklist.repository.SelectorRepository native 2
+    reason: Opening a view of a scope inserts its selector and its number space and leaves a row already there alone, which is INSERT ... ON CONFLICT DO NOTHING and has no JPQL form; it also lets two concurrent first openings agree instead of one meeting a constraint violation.
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.worklist.repository.SpentKeyRepository native 1
+    reason: The lock of one caller's key is pg_advisory_xact_lock, a function of PostgreSQL that JPQL has no form for; it serialises two first uses of one key, which no row exists yet to lock.
+
+  # --- Time (C20.1).
+  - guard: ClockUsageProbe
+    target: item.changed_at default
+    reason: The default of V1 stamps no token the service hands out; the service writes changed_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
+  - guard: ClockUsageProbe
+    target: iteration.updated_at default
+    reason: The default of V4 stamps no token the service hands out; the service writes updated_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
+  - guard: ClockUsageProbe
+    target: milestone.updated_at default
+    reason: The default of V4 stamps no token the service hands out; the service writes updated_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
+  - guard: ClockUsageProbe
+    target: scope_setting.updated_at default
+    reason: The default of V4 stamps no token the service hands out; the service writes updated_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
+  - guard: ClockUsageProbe
+    target: workstream.updated_at default
+    reason: The default of V8 stamps no token the service hands out; the service writes updated_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
+
+  # --- The rows of the shared code table whose condition the worklist
+  # --- service does not have (CATALOGUE.md, "The shared code table").
+  - guard: SharedCodeTableProbe
+    target: ADDRESS_OCCUPIED not carried
+    reason: No caller names the address it creates; the service assigns the number of every object in its scope's number space.
+  - guard: SharedCodeTableProbe
+    target: CLAIM_HELD not carried
+    reason: No call of the worklist holds an item; the claim and its lease left the surface with the cut of the scheme's target (V31 dropped them).
+  - guard: SharedCodeTableProbe
+    target: CLAIM_ABSENT not carried
+    reason: No call of the worklist needs a hold; the claim and its lease left the surface (V31 dropped them).
+  - guard: SharedCodeTableProbe
+    target: RECEIPT_WRONG not carried
+    reason: No call of the worklist takes a receipt.
+  - guard: SharedCodeTableProbe
+    target: DRAW_EMPTY not carried
+    reason: No call of the worklist draws; claim_next left the surface with the claim.
+  - guard: SharedCodeTableProbe
+    target: PROCESS_RULE_VIOLATED not carried
+    reason: The worklist carries no process rule; the transitions of an item are refused by its lifecycle (TRANSITION_REFUSED).
+  - guard: SharedCodeTableProbe
+    target: ACTOR_DELEGATED not carried
+    reason: No call of the worklist is reserved for a person acting directly; the community edition knows no delegated actor (platform.CommunityCallFacts).
+
+  # --- Declared codes no call raises (C8.8): the set of codes is part of the
+  # --- published declaration and changes only with the contract.
+  - guard: RefusalCoverageProbe
+    target: VERB_UNBUILT
+    reason: The scheme gives the worklist no verb this service has yet to build, so no route answers 501 today; the code stays declared for the next verb the scheme adds before it is built (adapter.rest.CustomMethod, Kind.UNBUILT).
+  - guard: RefusalCoverageProbe
+    target: SELECTOR_WITHDRAWN
+    reason: No call withdraws a view of a scope, so no view is ever withdrawn and every call on an absent view answers SELECTOR_UNDECLARED; the code stays declared beside it as the shared table names it (C8.7).
+  - guard: RefusalCoverageProbe
+    target: WORKSTREAM_MILESTONE_MISMATCH
+    reason: A milestone belongs to no workstream since its workstream edge was retracted (V12, V17), so an item and its milestone can no longer lie in different workstreams; the declared code has no condition left that raises it.
+
+  # --- The service's guards a black-box probe of the kit replaces. They run
+  # --- against a database or a realm and stay until the second part of the
+  # --- adoption runs the kit's black-box probes in their place.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.adapter.rest.HealthAndWhoamiIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.boundary.MissingGrantProbeIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.boundary.ServiceRoleAttributeGuardIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.boundary.ServiceRoleConformanceIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.boundary.ServiceRolePrivilegeIT
+    reason: Replaced by the kit's black-box probes in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.contract.AnswerShapeConformanceIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.contract.CheckOrderConformanceIT
+    reason: Replaced by the kit's black-box probes in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.contract.IdempotencyIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.contract.NotFoundIdentityIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.contract.NullIsAbsentIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.contract.RequestIdIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.contract.SerialisationIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.domain.ConflictTokenIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.realm.DeclarationAccessIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.surface.McpProtocolIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.surface.PermissionRefusalTest
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.surface.ScopeIsolationIT
+    reason: Replaced by the kit's black-box probes in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.surface.SurfaceHeaderIT
+    reason: Replaced by the kit's black-box probes in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.tenancy.ColdStartIT
+    reason: Replaced by the kit's black-box probes in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.tenancy.FailClosedProbeIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.tenancy.MigrationCallbackWitnessIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.tenancy.RowLevelSecurityProbeIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.worklist.tenancy.TenancyCompletenessIT
+    reason: Replaced by the kit's black-box probe in the second part of the adoption.
+settings:
+  # The tokens the writes check (C10.1).
+  ClockUsageProbe:
+    tokenColumns: item.changed_at, iteration.updated_at, milestone.updated_at, workstream.updated_at, scope_setting.updated_at
+  PositivePhrasingLintProbe:
+    floor: 133
+  # Worklist keeps scope vocabulary through its administration surface (C1.6).
+  VerbSurfaceConformanceProbe:
+    administrationSurface: true
+  PermissionConformanceProbe:
+    gates: surface.ScopeEntrance
+    catalogue: ScopeEntrance.read=worklist.view.read, ScopeEntrance.query=worklist.view.read, ScopeEntrance.validate=worklist.view.read, ScopeEntrance.readMembership=worklist.view.read, ScopeEntrance.createItem=worklist.item.create, ScopeEntrance.createIteration=worklist.plan.create, ScopeEntrance.createMilestone=worklist.plan.create, ScopeEntrance.updateItem=worklist.item.update, ScopeEntrance.relate=worklist.item.update, ScopeEntrance.unrelate=worklist.item.update, ScopeEntrance.book=worklist.item.update, ScopeEntrance.addendum=worklist.item.update, ScopeEntrance.submit=worklist.item.update, ScopeEntrance.start=worklist.item.update, ScopeEntrance.returnItem=worklist.item.update, ScopeEntrance.closeItem=worklist.item.update, ScopeEntrance.discard=worklist.item.withdraw, ScopeEntrance.updateIteration=worklist.plan.update, ScopeEntrance.updateMilestone=worklist.plan.update, ScopeEntrance.updateMembership=worklist.plan.update, ScopeEntrance.plan=worklist.plan.update, ScopeEntrance.unplan=worklist.plan.update, ScopeEntrance.advance=worklist.plan.update, ScopeEntrance.closeIteration=worklist.plan.close, ScopeEntrance.closeMilestone=worklist.plan.close, ScopeEntrance.tagAttach=worklist.item.tag, ScopeEntrance.tagDetach=worklist.item.tag, ScopeEntrance.readVocabulary=worklist.vocabulary.manage, ScopeEntrance.keepVocabulary=worklist.vocabulary.manage, ScopeEntrance.uncarried=worklist.view.read, ScopeEntrance.unbuilt=worklist.view.read, ScopeEntrance.requireVisible=worklist.view.read
+    roleSource: platform.SystemRoles
+    roles: owner=worklist.view.read worklist.item.create worklist.item.update worklist.item.withdraw worklist.item.claim worklist.item.accept worklist.item.tag worklist.plan.create worklist.plan.update worklist.plan.close worklist.vocabulary.manage; worklist-reader=worklist.view.read; worklist-item-author=worklist.item.create worklist.item.update worklist.item.tag; worklist-planner=worklist.item.update worklist.item.withdraw worklist.item.claim worklist.item.accept worklist.plan.create worklist.plan.update worklist.plan.close
+    rolesWithoutPermission: administration, admin, member, memory-reader, memory-author, memory-curator, memory-personal, dispatch-reader, dispatch-commissioner, dispatch-decider, dispatch-executor, platform-tag-steward
+  # The marked test of C8.8 raises every code the staged scope can provoke on
+  # the wire and names it; a code that needs a state of its own is raised by
+  # the test registered for it. The codes of the query stand in the marker
+  # probe of the query, which raises them with a marked value as well.
+  RefusalCoverageProbe:
+    marked: surface/MarkerProbeIT.java
+    marker: MARKER
+    raised: '[rR]aised\(soft, "([A-Z][A-Z_]+)"'
+    elsewhere: SELECTOR_UNDECLARED=surface/QueryRefusalWordingIT.java, PREDICATE_UNKNOWN=surface/QueryRefusalWordingIT.java, PAGE_SIZE_REJECTED=surface/QueryRefusalWordingIT.java, CURSOR_MALFORMED=surface/QueryRefusalWordingIT.java, CURSOR_FOREIGN=surface/QueryRefusalWordingIT.java, SORT_UNDECLARED=surface/QueryRefusalWordingIT.java, UNEXPECTED_FAILURE=contract/NullIsAbsentIT.java, IDEMPOTENCY_KEY_REUSED=contract/IdempotencyIT.java, SESSION_NOT_BOUND=platform/ScopeDirectoryIT.java, SCOPE_KIND_UNSUPPORTED=platform/ScopeDirectoryIT.java, VIEW_UNKNOWN=domain/SelectorViewProbeIT.java, MARK_REGRESSION=domain/ItemDomainIT.java, ITERATION_INCOMPLETE=domain/PlanningRefusalIT.java, ITERATION_ABSENT=domain/PlanningRefusalIT.java, SETTING_ABSENT=domain/PlanningRefusalIT.java, SETTING_PRESENT=domain/PlanningRefusalIT.java, ITEM_UNPLANNABLE=domain/PlanningDomainIT.java, CARDINALITY_EXCEEDED=domain/PlanningDomainIT.java, WORKSTREAM_WITHDRAWN=domain/WorkstreamAxisIT.java, WORKSTREAM_HAS_REFERENCES=domain/WorkstreamAxisIT.java, WORKSTREAM_DEFAULT_LOCKED=domain/WorkstreamAxisIT.java, ITEM_WORKSTREAM_MISSING=domain/ItemWorkstreamInvariantIT.java, ITERATION_PRODUCED_MISSING=domain/IterationProducedCloseIT.java, TAG_WITHDRAWN=surface/TaggingIT.java, TAG_ITEM_ONLY=surface/TaggingIT.java

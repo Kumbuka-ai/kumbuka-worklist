@@ -28,23 +28,22 @@ import java.util.UUID;
  */
 public final class TenancyLog {
 
-    /*
-     * Each message is a literal inside its logger call, as in PlatformLog:
-     * constant, and written once. The one exception is the migration line,
-     * whose start is the callback's marker; it is a constant of its own here.
-     */
     private static final Logger LOG = Logger.getLogger(TenancyLog.class);
 
-    static final String BINDING_APPLIED =
-        TenantMigrationCallback.FIRED_MARKER + ": app.tenant_id=%s before a migration";
+    /**
+     * The line a migration run leaves behind, starting with
+     * {@link TenantMigrationCallback#FIRED_MARKER}: the contract with whoever
+     * reads a deployment's log to answer "did the binding hold on that run".
+     */
+    static final String BINDING_APPLIED = TenantMigrationCallback.FIRED_MARKER
+        + ": app.tenant_id=%s before a migration";
+    static final String TENANT_REBOUND = "tenant rebinding inside one transaction: %s -> %s";
+    static final String START_REFUSED = "start refused: %s";
 
     private TenancyLog() {
     }
 
-    /**
-     * INFO: one line per migration, when the callback has bound the tenant
-     * before it runs. The line starts with the callback's marker.
-     */
+    /** INFO: the tenant bound before a migration; one line per migration. */
     static void bindingApplied(TenantId tenant) {
         LOG.infof(BINDING_APPLIED, tenant);
     }
@@ -54,7 +53,7 @@ public final class TenancyLog {
      * a programming error.
      */
     static void rebinding(TenantId bound, TenantId requested) {
-        LOG.warnf("tenant rebinding inside one transaction: %s -> %s", bound, requested);
+        LOG.warnf(TENANT_REBOUND, bound, requested);
     }
 
     /**
@@ -63,7 +62,7 @@ public final class TenancyLog {
      * line.
      */
     static void startRefused(StartProblem problem) {
-        LOG.warnf("start refused: %s", problem);
+        LOG.warnf(START_REFUSED, problem);
     }
 
     /** A tenant, as this installation holds it: configured or bound. */
@@ -88,11 +87,11 @@ public final class TenancyLog {
     /** What a start was refused for, without the value that was wrong. */
     public enum StartProblem {
 
-        /** The tenant key carries no value at all, or a blank one. */
-        TENANT_EMPTY,
+        /** The tenant key is not set at all. */
+        TENANT_NOT_SET,
 
-        /** The tenant key is still the sentinel that stands in for an unset variable. */
-        TENANT_SENTINEL,
+        /** The tenant key is present and blank. */
+        TENANT_EMPTY,
 
         /** The tenant key holds something that is not a uuid. */
         TENANT_NOT_A_UUID

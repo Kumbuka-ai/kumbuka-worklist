@@ -80,6 +80,9 @@ class DeclarationConformanceIT {
             .doesNotContainKey("technical_address_form");
         soft.assertThat(document.get("effect_classes"))
             .isEqualTo(DeclarationSpecification.DECLARED_EFFECT_CLASSES);
+        soft.assertThat(document.get("rule_carrying"))
+            .as("no kind of the worklist carries rules for its readers (C5.8)")
+            .isEqualTo(DeclarationSpecification.RULE_CARRYING);
         soft.assertThat(DeclarationSpecification.EFFECT_CLASSES)
             .as("every declared effect class is one the router knows")
             .containsAll(DeclarationSpecification.DECLARED_EFFECT_CLASSES);

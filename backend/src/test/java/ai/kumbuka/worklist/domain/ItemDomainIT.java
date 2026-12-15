@@ -120,7 +120,7 @@ class ItemDomainIT {
             "title", "written over the top",
             "conflict_token", staleToken), "probe-subject"));
 
-        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.CONFLICT);
+        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.CONFLICT_TOKEN_STALE);
         assertThat(refusal.offenders())
             .as("the refusal must carry the current token, so the caller can re-read, "
                 + "re-apply and retry without a round trip whose only purpose is to find "
@@ -152,7 +152,7 @@ class ItemDomainIT {
         assertThat(refusal.reason())
             .as("no token and a wrong token are the same fact — this write was not built "
                 + "from a read of the row it is changing")
-            .isEqualTo(WorklistException.Reason.CONFLICT);
+            .isEqualTo(WorklistException.Reason.CONFLICT_TOKEN_STALE);
         assertThat(items.read(SCOPE, id).get("title"))
             .as("and nothing was written")
             .isEqualTo("tokenless probe");

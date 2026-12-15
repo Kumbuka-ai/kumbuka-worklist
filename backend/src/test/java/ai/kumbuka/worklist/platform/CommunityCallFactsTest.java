@@ -115,6 +115,11 @@ class CommunityCallFactsTest {
             public AutoCloseable bind(UUID tenantId) {
                 return () -> { };
             }
+
+            @Override
+            public void clearThread() {
+                // Nothing is bound on a thread here, so there is nothing to clear.
+            }
         };
         return source;
     }

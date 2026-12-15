@@ -37,9 +37,8 @@ import static io.restassured.RestAssured.given;
  * holds it, so that the caller can redo its change without a read of its own.
  * On both surfaces, and on a membership as on an object.
  *
- * <p>The code is still {@code CONFLICT} and the member {@code offenders} still
- * names the token: both are what callers read today, and the rename to
- * {@code CONFLICT_TOKEN_STALE} is a step of its own.
+ * <p>The code is {@code CONFLICT_TOKEN_STALE}, the name of the shared code
+ * table (C8.7), and the member {@code offenders} still names the token.
  *
  * <p>RED STATE, observed 2026-10-29 with both adapters answering a stale token
  * by the token alone ({@code RefusalPayload.of} in place of {@code
@@ -136,7 +135,7 @@ class StaleTokenIT {
     private static void assertStale(Map<String, Object> refusal, Map<String, Object> now,
                                     String attempted) {
         SoftAssertions soft = new SoftAssertions();
-        soft.assertThat(refusal.get("reason")).isEqualTo("CONFLICT");
+        soft.assertThat(refusal.get("reason")).isEqualTo("CONFLICT_TOKEN_STALE");
         Map<String, Object> data = (Map<String, Object>) refusal.get("data");
         soft.assertThat(data).as("the members of a stale token (C8.7): %s", refusal)
             .containsOnlyKeys("attempted", "address", "fields", "conflict_token", "service",

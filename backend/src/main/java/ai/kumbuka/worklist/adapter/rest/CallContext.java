@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.adapter.rest;
 
+import ai.kumbuka.worklist.surface.SurfaceDeclaration;
 import ai.kumbuka.worklist.surface.VerbName;
 import ai.kumbuka.worklist.surface.VerbSurface;
 import jakarta.enterprise.context.RequestScoped;
@@ -57,7 +58,7 @@ public class CallContext {
      */
     void call(String verb, boolean assistant) {
         VerbName name = VerbSurface.declaredVerb(verb);
-        this.attempted = assistant ? name.toolName() : name.name();
+        this.attempted = assistant ? SurfaceDeclaration.toolName(name) : name.toString();
         this.assistant = assistant;
     }
 

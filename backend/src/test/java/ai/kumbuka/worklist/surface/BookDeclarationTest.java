@@ -47,7 +47,7 @@ class BookDeclarationTest {
         assertThat(book.reasons())
             .contains(RefusalCode.INVALID_VALUE, RefusalCode.VERB_UNCARRIED,
                 RefusalCode.SCOPE_READ_ONLY, RefusalCode.ARGUMENT_MISSING, RefusalCode.NOT_FOUND)
-            .doesNotContain(RefusalCode.CONFLICT_TOKEN_MISSING, RefusalCode.CONFLICT);
+            .doesNotContain(RefusalCode.CONFLICT_TOKEN_MISSING, RefusalCode.CONFLICT_TOKEN_STALE);
         assertThat(SurfaceDeclaration.declaredNames(List.of("instance", "entries",
                 "fields.fulfilment", "fulfilment")))
             .as("each is a name a refusal may give")

@@ -31,13 +31,13 @@ public final class Pages {
 
     /** The whole view in the default sort, by number. */
     public static List<Map<String, Object>> all(UUID scope, String view,
-                                                BiFunction<UUID, PageRequest, Page> query) {
+                                                BiFunction<UUID, PageRequest, Page<Map<String, Object>>> query) {
         return all(scope, view, SortKey.ID, query);
     }
 
     /** The whole view in the given sort, ascending. */
     public static List<Map<String, Object>> all(UUID scope, String view, SortKey sort,
-                                                BiFunction<UUID, PageRequest, Page> query) {
+                                                BiFunction<UUID, PageRequest, Page<Map<String, Object>>> query) {
         List<Map<String, Object>> objects = new ArrayList<>();
         String after = null;
         int pages = 0;
@@ -49,9 +49,9 @@ public final class Pages {
             }
             PageRequest request = new QuerySpec(null, QuerySpec.MAX_PAGE_SIZE, after,
                 sort.wireName(), null, List.of()).pageFor(scope, view);
-            Page page = query.apply(scope, request);
+            Page<Map<String, Object>> page = query.apply(scope, request);
             objects.addAll(page.objects());
-            after = page.next();
+            after = page.nextCursor().orElse(null);
         } while (after != null);
         return objects;
     }

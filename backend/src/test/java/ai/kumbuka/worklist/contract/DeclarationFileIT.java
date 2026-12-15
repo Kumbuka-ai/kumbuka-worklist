@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.contract;
 
+import ai.kumbuka.worklist.surface.Mcp;
 import ai.kumbuka.worklist.surface.SurfaceFixture;
 import ai.kumbuka.worklist.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -21,6 +22,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,6 +44,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * parsed JSON: a reader that hashes the file, or compares its version with the
  * endpoint's {@code ETag}, relies on the bytes. A file that is not exactly the
  * served body fails the build rather than a router.
+ *
+ * <p>Beside it the answer of {@code tools/list}, written the same way to the
+ * path Failsafe names: the declaration probes of the conformance kit read both
+ * files after the integration tests and hold the tool schema against the
+ * declaration (C4.7). Both carry the texts of the message bundles, so both are
+ * made here, from the running service.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -49,6 +57,9 @@ class DeclarationFileIT {
 
     /** The system property that names the file to write (set by Failsafe in the POM). */
     private static final String FILE = "kumbuka.worklist.declaration";
+
+    /** The system property that names the file of the tool list (set by Failsafe in the POM). */
+    private static final String TOOLS = "kumbuka.worklist.tools";
 
     @Inject TestIdentityAssociation identity;
 
@@ -59,7 +70,7 @@ class DeclarationFileIT {
 
     @Test
     void the_published_declaration_is_the_body_the_endpoint_serves() throws IOException {
-        Path file = file();
+        Path file = file(FILE);
         Files.createDirectories(file.toAbsolutePath().getParent());
         Files.write(file, served().asByteArray());
 
@@ -80,17 +91,32 @@ class DeclarationFileIT {
             .contains(version);
     }
 
+    @Test
+    void the_tool_list_is_written_as_the_adapter_answers_it() throws IOException {
+        Path file = file(TOOLS);
+        Response answer = Mcp.rpc("tools/list", Map.of());
+        assertThat(answer.jsonPath().getList("result.tools"))
+            .as("tools/list answers the tools of the assistant surface")
+            .isNotEmpty();
+        Files.createDirectories(file.toAbsolutePath().getParent());
+        Files.write(file, answer.asByteArray());
+
+        assertThat(Files.readAllBytes(file))
+            .as("the file %s holds the answer as the adapter wrote it", file)
+            .isEqualTo(answer.asByteArray());
+    }
+
     private static Response served() {
         Response answer = given().get("/api/declaration");
         assertThat(answer.statusCode()).as(answer.asString()).isEqualTo(200);
         return answer;
     }
 
-    private static Path file() {
-        String path = System.getProperty(FILE);
+    private static Path file(String property) {
+        String path = System.getProperty(property);
         assertThat(path)
-            .as("the declaration file is named by the system property %s, which Failsafe "
-                + "sets; run this test through `mvn verify`", FILE)
+            .as("the file is named by the system property %s, which Failsafe sets; run this "
+                + "test through `mvn verify`", property)
             .isNotBlank();
         return Path.of(path);
     }

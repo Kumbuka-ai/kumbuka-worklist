@@ -12,6 +12,7 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Synchronization;
 import jakarta.transaction.TransactionSynchronizationRegistry;
+
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -36,7 +37,12 @@ import java.util.UUID;
 @ApplicationScoped
 public class TenantDatabaseBinding {
 
-    private static final String BOUND_KEY = "ai.kumbuka.worklist.tenancy.bound";
+    /**
+     * The key of the per-transaction record. Derived from this class rather
+     * than written out, so that it names the service it runs in without a
+     * second place that spells the service's name.
+     */
+    private static final String BOUND_KEY = TenantDatabaseBinding.class.getName() + ".bound";
 
     @Inject TenantContext context;
     @Inject EntityManager em;
@@ -44,9 +50,14 @@ public class TenantDatabaseBinding {
 
     /**
      * Bind the current tenant onto the active transaction. Idempotent per
-     * transaction; a second call is a no-op, and a second call with a
-     * DIFFERENT tenant is logged because it can only be a programming error —
-     * one transaction cannot honestly belong to two tenants.
+     * transaction: a second call with the same tenant is a no-op. A second
+     * call with a DIFFERENT tenant is refused: it is logged, because it can
+     * only be a programming error, and it throws an
+     * {@link IllegalStateException} without setting the GUC again, so the
+     * transaction keeps the tenant it was bound to first. One transaction
+     * cannot honestly belong to two tenants, and switching it halfway would
+     * let its later statements read and write under another tenant than its
+     * earlier ones.
      *
      * <p>Called from inside an open transaction boundary. Outside one there
      * is no envelope for {@code SET LOCAL} and the call returns quietly; the
@@ -66,9 +77,10 @@ public class TenantDatabaseBinding {
             return;
         }
         if (!alreadyBound.isEmpty()) {
-            TenancyLog.rebinding(
-                TenancyLog.TenantId.of(UUID.fromString(alreadyBound.iterator().next())),
-                TenancyLog.TenantId.of(current));
+            UUID bound = UUID.fromString(alreadyBound.iterator().next());
+            TenancyLog.rebinding(TenancyLog.TenantId.of(bound), TenancyLog.TenantId.of(current));
+            throw new IllegalStateException(
+                "tenant rebinding inside one transaction refused; the transaction keeps its first tenant");
         }
         em.createNativeQuery("SELECT set_config('app.tenant_id', :v, true)")
             .setParameter("v", tenant)
@@ -80,7 +92,7 @@ public class TenantDatabaseBinding {
     public boolean isBoundOnCurrentTransaction() {
         try {
             return txReg.getResource(BOUND_KEY) instanceof Set<?> s && !s.isEmpty();
-        } catch (RuntimeException noTx) {
+        } catch (IllegalStateException noTx) {
             return false;
         }
     }
@@ -90,7 +102,11 @@ public class TenantDatabaseBinding {
         Object existing;
         try {
             existing = txReg.getResource(BOUND_KEY);
-        } catch (RuntimeException noTx) {
+        } catch (IllegalStateException noTx) {
+            // What the registry answers without a transaction (JTA 1.2,
+            // TransactionSynchronizationRegistry). Any other failure is not
+            // the absence of a transaction and is not taken for one: it
+            // propagates, rather than leaving the transaction unbound.
             return Optional.empty();
         }
         if (existing instanceof Set<?>) {
@@ -100,7 +116,7 @@ public class TenantDatabaseBinding {
         try {
             txReg.putResource(BOUND_KEY, bound);
             txReg.registerInterposedSynchronization(new ResetSync(bound));
-        } catch (RuntimeException refused) {
+        } catch (IllegalStateException refused) {
             // The registry refused (transaction in an unexpected state). The
             // synchronization is housekeeping only — SET LOCAL resets itself
             // at commit or rollback either way — so skipping it is safe.

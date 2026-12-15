@@ -240,7 +240,7 @@ class ItemTagIsolationIT {
     }
 
     private List<Long> numbersUnderFilter(String token) {
-        Page page = items.query(SCOPE_ID, new QuerySpec(Map.<String, Object>of("tag", token), 200)
+        Page<Map<String, Object>> page = items.query(SCOPE_ID, new QuerySpec(Map.<String, Object>of("tag", token), 200)
             .pageFor(SCOPE_ID, Selector.ITEM));
         return page.objects().stream()
             .map(object -> ((Number) object.get(Field.NUMBER.canonicalName())).longValue())

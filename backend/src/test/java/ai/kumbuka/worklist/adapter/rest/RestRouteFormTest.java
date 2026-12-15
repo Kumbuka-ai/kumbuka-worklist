@@ -99,7 +99,7 @@ class RestRouteFormTest {
     }
 
     private static List<String> declared() {
-        return SurfaceDeclaration.verbs().stream().map(v -> v.name().name()).toList();
+        return SurfaceDeclaration.verbs().stream().map(v -> v.name().toString()).toList();
     }
 
     // -----------------------------------------------------------------------
@@ -149,12 +149,12 @@ class RestRouteFormTest {
                 case FIELD_WRITE -> "PATCH ITEM";
                 case ITEM_TRANSITION -> "POST ITEM :call";
                 case COLLECTION_COMPOUND -> "POST COLLECTION :call";
-                case GRAPH_ADD_OR_REMOVE -> verb.name().name().startsWith("un")
+                case GRAPH_ADD_OR_REMOVE -> verb.name().toString().startsWith("un")
                     ? "DELETE MEMBERSHIP" : "POST MEMBERSHIP";
             };
-            String served = forms.get(verb.name().name());
+            String served = forms.get(verb.name().toString());
             if (served != null && !served.equals(expected)) {
-                offences.add(verb.name().name() + " is declared " + verb.effectClass()
+                offences.add(verb.name().toString() + " is declared " + verb.effectClass()
                     + " and served as " + served);
             }
         }

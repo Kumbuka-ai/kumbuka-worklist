@@ -319,7 +319,7 @@ class SurfaceCoverageIT {
         call("POST", collection(Selector.ITEM) + ":close", null, null)
             .statusCode(405)
             .header("Allow", org.hamcrest.Matchers.is("GET, POST"))
-            .body("reason", org.hamcrest.Matchers.is("WRITE_ON_TRUNCATED_ADDRESS"));
+            .body("reason", org.hamcrest.Matchers.is("ADDRESS_TRUNCATED"));
 
         // ---- the verbs that left the surface are no verbs here --------------
         //
@@ -329,11 +329,11 @@ class SurfaceCoverageIT {
             call("POST", item(Selector.ITEM, itemNumber) + ":" + retired, itemToken,
                     Map.of())
                 .statusCode(405)
-                .body("reason", org.hamcrest.Matchers.is("WRITE_ON_TRUNCATED_ADDRESS"));
+                .body("reason", org.hamcrest.Matchers.is("ADDRESS_TRUNCATED"));
         }
         call("POST", collection(Selector.ITEM) + ":claim_next", null, Map.of())
             .statusCode(405)
-            .body("reason", org.hamcrest.Matchers.is("WRITE_ON_TRUNCATED_ADDRESS"));
+            .body("reason", org.hamcrest.Matchers.is("ADDRESS_TRUNCATED"));
 
         // ---- a verb aimed at the wrong kind of thing ----------------------
         call("POST", item(Selector.MILESTONE, milestoneNumber) + ":relate", milestoneToken,
@@ -359,7 +359,7 @@ class SurfaceCoverageIT {
         call("PATCH", item(Selector.ITEM, itemNumber), "a token from nowhere",
             Map.of("title", "a stale write"))
             .statusCode(412)
-            .body("reason", org.hamcrest.Matchers.is("CONFLICT"));
+            .body("reason", org.hamcrest.Matchers.is("CONFLICT_TOKEN_STALE"));
 
         call("POST", collection(Selector.ITEM), null, null)
             .statusCode(400)
@@ -391,7 +391,7 @@ class SurfaceCoverageIT {
         call("POST", item(Selector.ITEM, itemNumber), null, null)
             .statusCode(405)
             .header("Allow", org.hamcrest.Matchers.is("GET, PATCH, POST"))
-            .body("reason", org.hamcrest.Matchers.is("WRITE_ON_TRUNCATED_ADDRESS"));
+            .body("reason", org.hamcrest.Matchers.is("ADDRESS_TRUNCATED"));
 
         // ===================================================================
         // The coverage assertion itself

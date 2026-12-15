@@ -97,7 +97,7 @@ class QueryFilterProbeIT {
         createItem("third done item", doneStatus);
 
         String openName = vocabulary.requireStatus(scope, openStatus).name;
-        Page narrowed = items.query(scope, new QuerySpec(Map.of("status", openName), 100)
+        Page<Map<String, Object>> narrowed = items.query(scope, new QuerySpec(Map.of("status", openName), 100)
             .pageFor(scope, Selector.ITEM));
 
         assertThat(narrowed.objects())
@@ -120,7 +120,7 @@ class QueryFilterProbeIT {
         // it, the assertion above would hold against a repository that
         // refused every query — the failure mode of a filter written one
         // predicate too broadly.
-        Page whole = items.query(scope, QuerySpec.all().pageFor(scope, Selector.ITEM));
+        Page<Map<String, Object>> whole = items.query(scope, QuerySpec.all().pageFor(scope, Selector.ITEM));
         assertThat(whole.objects())
             .as("the whole set is five items, so the narrow answer is genuinely a "
                 + "subset rather than the whole thing on a smaller scope")
@@ -248,7 +248,7 @@ class QueryFilterProbeIT {
             createItem("item " + i, openStatus);
         }
 
-        Page capped = items.query(scope, new QuerySpec(Map.of(), 3)
+        Page<Map<String, Object>> capped = items.query(scope, new QuerySpec(Map.of(), 3)
             .pageFor(scope, Selector.ITEM));
 
         assertThat(capped.objects())
@@ -256,17 +256,17 @@ class QueryFilterProbeIT {
                 + "would answer with more or fewer without saying, and the same "
                 + "sprint-169 defect against the read path")
             .hasSize(3);
-        assertThat(capped.next())
+        assertThat(capped.nextCursor().orElse(null))
             .as("and the answer hands out a cursor, which says that the store carried "
                 + "more than the caller asked to see. Without it, a full listing and a "
                 + "cut one look identical from the outside, and a caller relying on "
                 + "'answer size < page size means end' has no way to check")
             .isNotNull();
 
-        Page whole = items.query(scope, new QuerySpec(Map.of(), 100)
+        Page<Map<String, Object>> whole = items.query(scope, new QuerySpec(Map.of(), 100)
             .pageFor(scope, Selector.ITEM));
         assertThat(whole.objects()).hasSize(5);
-        assertThat(whole.next())
+        assertThat(whole.nextCursor().orElse(null))
             .as("a page size above the total size hands out no cursor — the store did "
                 + "not carry more than the caller asked to see")
             .isNull();

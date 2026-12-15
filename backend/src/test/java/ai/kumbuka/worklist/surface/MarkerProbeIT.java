@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -57,6 +58,15 @@ import static io.restassured.RestAssured.given;
  * protocol layer. What a call the caller made to read answers -- an object and
  * its fields -- is outside R18 and outside this probe; the {@code warnings} of a
  * planning answer are notices and inside it.
+ *
+ * <p>This is the marked test of C8.8: {@link
+ * #every_code_a_call_here_can_raise_is_raised_and_repeats_no_marked_value} raises
+ * each code of {@link RefusalCode} the staged scope can provoke on the wire,
+ * names it, and holds the refusal free of the marked values. The conformance
+ * kit's {@code RefusalCoverageProbe} reads the codes named there; a code that
+ * needs a state of its own -- a hundred open iterations, a withdrawn
+ * workstream, a session the platform did not bind -- is raised by the test the
+ * guard profile registers for it.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -72,6 +82,10 @@ class MarkerProbeIT {
 
     private static final String SCOPE = "marker-probe";
     private static final UUID SCOPE_ID = UUID.fromString("5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a");
+
+    /** A locked scope of the same tenant, staged like the first. */
+    private static final String LOCKED = "marker-probe-locked";
+    private static final UUID LOCKED_ID = UUID.fromString("5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1b");
 
     private static final String OPEN = TENANT + "-open";
     private static final String DONE = TENANT + "-done";
@@ -324,6 +338,100 @@ class MarkerProbeIT {
     }
 
     // ======================================================================
+    // Every code a call can raise here, named
+    // ======================================================================
+
+    /**
+     * Each code of the catalogue the staged scope can provoke on the wire,
+     * raised with a marked value where the call has a place for one, and its
+     * refusal held free of the marked values and of the tenant's vocabulary.
+     * The code is named in each case, so that the refusal is the one the case
+     * means and not merely some refusal.
+     */
+    @Test
+    void every_code_a_call_here_can_raise_is_raised_and_repeats_no_marked_value() {
+        SoftAssertions soft = new SoftAssertions();
+        String itemPath = "/api/" + SCOPE + "/" + Selector.ITEM;
+        String item = address(Selector.ITEM, 1);
+        String other = address(Selector.ITEM, 2);
+        String iteration = address(Selector.ITERATION, 1);
+        String membership = "worklist://" + SCOPE + "/iteration/1/1";
+
+        // The transport and the grammar of a call.
+        raised(soft, "PAYLOAD_MALFORMED", "a body that is no JSON",
+            post(itemPath, "{\"" + MARKER + "\": " + MARKER));
+        raised(soft, "HEADER_INVALID", "a surface header", given()
+            .header("Kumbuka-Surface", MARKER).when().get(itemPath).then().extract().asString());
+        raised(soft, "VERB_NOT_CARRIED", "a method the route does not carry", given()
+            .contentType(ContentType.JSON).body(Map.of("title", MARKER))
+            .when().put(itemPath + "/1").then().extract().asString());
+        raised(soft, "VERB_UNCARRIED", "a verb the scheme carries elsewhere",
+            post(itemPath + "/1:send", Map.of()));
+        raised(soft, "ADDRESS_TRUNCATED", "a verb of an object on a collection",
+            post(itemPath + ":close", Map.of()));
+        raised(soft, "SELECTOR_DECLARED_NOT_WRITTEN", "a create on the workstream view",
+            post("/api/" + SCOPE + "/" + Selector.WORKSTREAM,
+                Map.of("token", MARKER, "description", MARKER)));
+        raised(soft, "ADDRESS_READ_ONLY", "a write through the moving pointer", given()
+            .contentType(ContentType.JSON)
+            .header("If-Match", "\"" + tokenOf(iteration) + "\"")
+            .body(Map.of("motto", MARKER))
+            .when().patch("/api/" + SCOPE + "/" + Selector.ITERATION + "/" + AddressParser.CURRENT)
+            .then().extract().asString());
+        raised(soft, "CONFLICT_TOKEN_MISSING", "a write without its token", given()
+            .contentType(ContentType.JSON).body(Map.of("title", MARKER))
+            .when().patch(itemPath + "/1").then().extract().asString());
+        raised(soft, "ADDRESS_MALFORMED", "a scope that is no label", mcpRaw("query",
+            Map.of("scope", MARKER.toUpperCase(Locale.ROOT), "selector", Selector.ITEM)));
+        raised(soft, "NOT_FOUND", "a scope nobody published", mcpRaw("read",
+            Map.of("address", "worklist://" + MARKER + "/item/1")));
+        raised(soft, "ARGUMENT_UNKNOWN", "an invented argument", mcpRaw("read",
+            Map.of("address", item, MARKER, MARKER)));
+        raised(soft, "ARGUMENT_MISSING", "a query without its view", mcpRaw("query",
+            Map.of("scope", SCOPE)));
+        raised(soft, "ARGUMENT_INVALID", "entries that are no list", mcpRaw("book",
+            Map.of("address", item, "instance", "https://instances.example/run/1",
+                "entries", MARKER)));
+
+        // The fields of a write.
+        raised(soft, "FIELD_NOT_SETTABLE", "a create naming its creator",
+            post(itemPath, Map.of("title", "x", "status", OPEN, "creator", MARKER)));
+        raised(soft, "FIELD_RETRACTED", "the retracted workstream of a milestone",
+            post("/api/" + SCOPE + "/" + Selector.MILESTONE,
+                Map.of("title", "x", "workstream", MARKER)));
+        raised(soft, "VALUE_UNDECLARED", "a status the scope does not declare",
+            post(itemPath, Map.of("title", "x", "status", MARKER)));
+        raised(soft, "INVALID_VALUE", "a criterion the item never issued",
+            post(itemPath + "/1:book", Map.of("instance", "https://instances.example/run/1",
+                "entries", List.of(Map.of("criterion", 9999, "status", "met",
+                    "evidence", MARKER)))));
+
+        // The state of an object.
+        staleRaised(soft, "CONFLICT_TOKEN_STALE", "an update with a marked token", mcpRaw("update",
+            Map.of("address", item, "conflict_token", MARKER, "fields", Map.of("title", "y"))));
+        raised(soft, "MEMBERSHIP_PRESENT", "an item planned twice", mcpRaw("plan",
+            Map.of("address", membership, "conflict_token", tokenOf(iteration))));
+        raised(soft, "TRANSITION_REFUSED", "an open item submitted", mcpRaw("submit",
+            Map.of("address", other, "conflict_token", tokenOf(other))));
+
+        // The scope's state, and the caller's permissions in it.
+        raised(soft, "SCOPE_LOCKED", "a create in a locked scope", mcpRaw("create",
+            Map.of("scope", LOCKED, "selector", Selector.ITEM,
+                "fields", Map.of("title", MARKER, "status", OPEN))));
+        SurfaceFixture.asReader(identity);
+        raised(soft, "SCOPE_READ_ONLY", "a create by a reader", mcpRaw("create",
+            Map.of("scope", SCOPE, "selector", Selector.ITEM,
+                "fields", Map.of("title", MARKER, "status", OPEN))));
+        SurfaceFixture.as(identity, SurfaceFixture.MEMBER, SurfaceFixture.ITEM_AUTHOR);
+        raised(soft, "ROLE_INSUFFICIENT", "an iteration created by an item author",
+            mcpRaw("create", Map.of("scope", SCOPE, "selector", Selector.ITERATION,
+                "fields", Map.of("title", MARKER, "motto", "m", "description", "d"))));
+        SurfaceFixture.asMember(identity);
+
+        soft.assertAll();
+    }
+
+    // ======================================================================
     // Notices
     // ======================================================================
 
@@ -400,6 +508,21 @@ class MarkerProbeIT {
             .doesNotContainIgnoringCase(TENANT);
         soft.assertThat(answer).as("%s: the marked identity is absent from the answer", what)
             .doesNotContainIgnoringCase(MARKER_UUID);
+    }
+
+    /** The refusal of one case: the code it names, and none of the marked values. */
+    private static void raised(SoftAssertions soft, String code, String what, String answer) {
+        absent(soft, what, answer);
+        soft.assertThat(refusalOf(answer)).as("%s: refused as %s; answered %s", what, code,
+            answer).containsEntry("reason", code);
+    }
+
+    /** The refusal of a stale token: its code, and the marked values only where they may stand. */
+    private static void staleRaised(SoftAssertions soft, String code, String what,
+                                    String answer) {
+        staleAbsent(soft, what, answer);
+        soft.assertThat(refusalOf(answer)).as("%s: refused as %s; answered %s", what, code,
+            answer).containsEntry("reason", code);
     }
 
     /**
@@ -482,6 +605,14 @@ class MarkerProbeIT {
     // ======================================================================
 
     private void stage() {
+        SurfaceFixture.publishScope(LOCKED, LOCKED_ID, "project", true);
+        settings.create(LOCKED_ID, Map.of());
+        for (String view : Selector.VIEWS) {
+            selectors.open(LOCKED_ID, view);
+        }
+        vocabulary.declareStatus(LOCKED_ID, OPEN, 1, true, false, false, false);
+        workstreams.requireDefault(LOCKED_ID);
+
         SurfaceFixture.publishScope(SCOPE, SCOPE_ID, "project", false);
         settings.create(SCOPE_ID, Map.of());
         for (String view : Selector.VIEWS) {

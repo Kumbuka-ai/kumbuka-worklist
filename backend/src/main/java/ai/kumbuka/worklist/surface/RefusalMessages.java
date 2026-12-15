@@ -41,7 +41,7 @@ public interface RefusalMessages {
     String selectorDeclaredNotWritten(VerbName attempted);
 
     @Message
-    String writeOnTruncatedAddress();
+    String addressTruncated();
 
     @Message
     String addressReadOnly();
@@ -89,7 +89,7 @@ public interface RefusalMessages {
     String invalidValue();
 
     @Message
-    String conflict();
+    String conflictTokenStale();
 
     @Message
     String selectorUndeclared();

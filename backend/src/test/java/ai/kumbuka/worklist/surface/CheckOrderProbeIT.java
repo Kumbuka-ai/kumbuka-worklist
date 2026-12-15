@@ -262,7 +262,7 @@ class CheckOrderProbeIT {
             .then()
             .statusCode(405)
             .header("Allow", is("GET, POST"))
-            .body("reason", is("WRITE_ON_TRUNCATED_ADDRESS"));
+            .body("reason", is("ADDRESS_TRUNCATED"));
     }
 
     // =======================================================================

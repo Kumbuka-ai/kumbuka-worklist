@@ -127,14 +127,14 @@ class KeysetPagingIT {
         List<Long> before = createItems(scope, 5);
 
         List<Long> seen = new ArrayList<>();
-        Page page = items.query(scope, request(Selector.ITEM, SortKey.CREATED_AT,
+        Page<Map<String, Object>> page = items.query(scope, request(Selector.ITEM, SortKey.CREATED_AT,
             SortKey.Direction.DESC, null));
         seen.addAll(numbers(page));
         long added = createItems(scope, 1).getFirst();
         int pages = 1;
-        while (page.next() != null) {
+        while (page.nextCursor().orElse(null) != null) {
             page = items.query(scope, request(Selector.ITEM, SortKey.CREATED_AT,
-                SortKey.Direction.DESC, page.next()));
+                SortKey.Direction.DESC, page.nextCursor().orElse(null)));
             seen.addAll(numbers(page));
             assertThat(++pages).as("the pages end").isLessThanOrEqualTo(20);
         }
@@ -172,11 +172,11 @@ class KeysetPagingIT {
     }
 
     private void assertReadBound(SoftAssertions soft, Class<?> entity, String view,
-                                 BiFunction<UUID, PageRequest, Page> query) {
+                                 BiFunction<UUID, PageRequest, Page<Map<String, Object>>> query) {
         var stats = sessions.getStatistics();
         stats.setStatisticsEnabled(true);
         long before = stats.getEntityStatistics(entity.getName()).getLoadCount();
-        Page page = query.apply(scope, request(view, SortKey.ID, SortKey.Direction.ASC, null));
+        Page<Map<String, Object>> page = query.apply(scope, request(view, SortKey.ID, SortKey.Direction.ASC, null));
         long loaded = stats.getEntityStatistics(entity.getName()).getLoadCount() - before;
 
         soft.assertThat(page.objects()).as(view).hasSize(2);
@@ -200,7 +200,7 @@ class KeysetPagingIT {
         createItems(other, 3);
 
         String cursor = items.query(scope, request(Selector.ITEM, SortKey.ID,
-            SortKey.Direction.ASC, null)).next();
+            SortKey.Direction.ASC, null)).nextCursor().orElse(null);
         assertThat(cursor).isNotNull();
 
         assertForeign(() -> spec(Map.of(), SortKey.ID, SortKey.Direction.ASC, cursor)
@@ -265,15 +265,15 @@ class KeysetPagingIT {
     }
 
     private List<Long> walk(SortKey sort, SortKey.Direction direction, String view,
-                            BiFunction<UUID, PageRequest, Page> query) {
+                            BiFunction<UUID, PageRequest, Page<Map<String, Object>>> query) {
         List<Long> seen = new ArrayList<>();
         String after = null;
         int pages = 0;
         do {
-            Page page = query.apply(scope, request(view, sort, direction, after));
+            Page<Map<String, Object>> page = query.apply(scope, request(view, sort, direction, after));
             assertThat(page.objects()).hasSizeLessThanOrEqualTo(2);
             seen.addAll(numbers(page));
-            after = page.next();
+            after = page.nextCursor().orElse(null);
             assertThat(++pages).as("the pages end").isLessThanOrEqualTo(20);
         } while (after != null);
         return seen;
@@ -290,7 +290,7 @@ class KeysetPagingIT {
             List.of());
     }
 
-    private static List<Long> numbers(Page page) {
+    private static List<Long> numbers(Page<Map<String, Object>> page) {
         return page.objects().stream().map(o -> ((Number) o.get("number")).longValue()).toList();
     }
 }

@@ -1,3 +1,10 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
 package ai.kumbuka.worklist.tenancy;
 
 import java.util.UUID;
@@ -41,4 +48,18 @@ public interface TenantContext {
      * @return a handle that unbinds on close
      */
     AutoCloseable bind(UUID tenantId);
+
+    /**
+     * Drop every binding of the current thread, whatever its order: the end of
+     * a frame that owns the thread for its duration, such as a request.
+     *
+     * <p>Only the owner of such a frame calls this, after it has closed its
+     * own handle, and also where that close failed. An unbind out of order
+     * fails loudly and leaves the stack as it found it, so the bindings above
+     * the frame's own would otherwise stay on a pooled thread for the next
+     * frame to inherit. Afterwards {@link #current()} answers what the
+     * configured {@link TenantResolver} returns, and every handle still open
+     * on this thread fails loudly when it is closed.
+     */
+    void clearThread();
 }

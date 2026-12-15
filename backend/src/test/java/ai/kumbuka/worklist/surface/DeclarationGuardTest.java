@@ -31,9 +31,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * is checked the same way: the real one passes, and one whose projection lost a
  * text or doubled a call -- which the verbs cannot show -- is refused under that
  * call. That the served texts pass is observed wherever the service boots, since
- * the guard runs on every start.
+ * the guard runs on every start, and held against the declaration the build
+ * writes by the kit's {@code SurfaceDeclarationGuardProbe}; what stays here is
+ * the guard's own behaviour, each refusal observed.
  */
-class SurfaceDeclarationGuardTest {
+class DeclarationGuardTest {
 
     @Test
     void two_calls_under_one_name_refuse_the_start() {

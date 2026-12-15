@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The foreign keys of the migrated schema are named {@code fk_<table>_<target>}
  * (C18.3), read off the catalogue of the running database.
  *
- * <p>{@code MigrationNamingTest} reads the migration text and cannot tell a
+ * <p>The kit's {@code MigrationNamingProbe} reads the migration text and cannot tell a
  * name that still lives from one that went with its column. This case asks
  * the database: every foreign key of the schema, by the table it belongs to
  * and the table it references, and none named otherwise. The expectation is

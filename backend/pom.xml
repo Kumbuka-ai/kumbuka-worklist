@@ -78,7 +78,6 @@
         <failsafe-plugin.version>3.5.0</failsafe-plugin.version>
         <testcontainers.version>1.20.4</testcontainers.version>
         <assertj.version>3.27.7</assertj.version>
-        <archunit.version>1.4.1</archunit.version>
 
         <!-- null inside the service: NullAway on every main source (C7.5). -->
         <compiler-plugin.version>3.14.1</compiler-plugin.version>
@@ -92,6 +91,17 @@
 
         <!-- The permission check: contract and Quarkus binding, released together. -->
         <kumbuka-security.version>0.14.0</kumbuka-security.version>
+        <!-- The conformance kit, pinned per repository (ADR-0027): test scope only. -->
+        <kumbuka-guards.version>0.1.5</kumbuka-guards.version>
+        <!-- RFC 8785, for the canonical copy surface.CanonicalJson. -->
+        <java-json-canonicalization.version>1.1</java-json-canonicalization.version>
+        <exec-plugin.version>3.5.0</exec-plugin.version>
+        <!--
+            Skips the integration tests and, with them, what reads their output:
+            the declaration probes and the board entry. -DskipITs=true is the
+            build without a database.
+        -->
+        <skipITs>false</skipITs>
     </properties>
 
     <dependencyManagement>
@@ -212,17 +222,6 @@
             <version>${assertj.version}</version>
             <scope>test</scope>
         </dependency>
-        <!--
-            The log facade guard (DEC-0051, C4) reads the compiled main tree:
-            no class but the two facades holds or calls a logger, writes to the
-            console, or hands a logger an exception.
-        -->
-        <dependency>
-            <groupId>com.tngtech.archunit</groupId>
-            <artifactId>archunit-junit5</artifactId>
-            <version>${archunit.version}</version>
-            <scope>test</scope>
-        </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>postgresql</artifactId>
@@ -259,6 +258,29 @@
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-jacoco</artifactId>
             <scope>test</scope>
+        </dependency>
+        <!--
+            The conformance kit: one profile artefact, in test scope, and no
+            other artefact of the kit (ADR-0027 C9). Its static probes run in
+            the Surefire executions kumbuka-guards*, below, against the profile
+            src/test/resources/kumbuka-guards.yaml. Resolved from GitHub
+            Packages, see <repositories> below.
+        -->
+        <dependency>
+            <groupId>ai.kumbuka</groupId>
+            <artifactId>kumbuka-guards-service</artifactId>
+            <version>${kumbuka-guards.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!--
+            The canonical form of RFC 8785 that the copy surface.CanonicalJson,
+            written by the kit's TemplateSync, computes the declaration's
+            version with (C5.3).
+        -->
+        <dependency>
+            <groupId>io.github.erdtman</groupId>
+            <artifactId>java-json-canonicalization</artifactId>
+            <version>${java-json-canonicalization.version}</version>
         </dependency>
         <!-- The one annotation a value that may be absent carries (C7.5). -->
         <dependency>
@@ -366,6 +388,78 @@
                         <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
                     </systemPropertyVariables>
                 </configuration>
+                <!--
+                    The static probes of the conformance kit, found in the
+                    artefact kumbuka-guards-static by dependenciesToScan and run
+                    against the profile src/test/resources/kumbuka-guards.yaml
+                    (the kit's README, "Running the probes"). The service copies
+                    no probe; the include patterns name the kit's package, so no
+                    class of the service is taken for one.
+                -->
+                <executions>
+                    <!-- Every static probe but those that read the declaration and the packaged program. -->
+                    <execution>
+                        <id>kumbuka-guards</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <dependenciesToScan>
+                                <dependency>ai.kumbuka:kumbuka-guards-static</dependency>
+                            </dependenciesToScan>
+                            <includes>
+                                <include>ai/kumbuka/guards/statics/**/*Probe.class</include>
+                            </includes>
+                            <excludes>
+                                <exclude>ai/kumbuka/guards/statics/declaration/**</exclude>
+                                <exclude>ai/kumbuka/guards/statics/packaged/**</exclude>
+                            </excludes>
+                        </configuration>
+                    </execution>
+                    <!--
+                        The declaration probes read target/declaration.json and
+                        target/tools.json, which DeclarationFileIT writes from
+                        the running application: they run after the integration
+                        tests, and are skipped with them.
+                    -->
+                    <execution>
+                        <id>kumbuka-guards-declaration</id>
+                        <phase>post-integration-test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <skipTests>${skipITs}</skipTests>
+                            <dependenciesToScan>
+                                <dependency>ai.kumbuka:kumbuka-guards-static</dependency>
+                            </dependenciesToScan>
+                            <includes>
+                                <include>ai/kumbuka/guards/statics/declaration/*Probe.class</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                    <!--
+                        The probe of the packaged program reads what the build
+                        packed, target/quarkus-app: it runs after package.
+                    -->
+                    <execution>
+                        <id>kumbuka-guards-packaged</id>
+                        <phase>pre-integration-test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <dependenciesToScan>
+                                <dependency>ai.kumbuka:kumbuka-guards-static</dependency>
+                            </dependenciesToScan>
+                            <includes>
+                                <include>ai/kumbuka/guards/statics/packaged/*Probe.class</include>
+                            </includes>
+                            <failIfNoTests>true</failIfNoTests>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <!--
                 Failsafe runs the *IT classes on EVERY `mvn verify`, with no
@@ -389,10 +483,57 @@
                 <configuration>
                     <systemPropertyVariables>
                         <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
-                        <!-- Where DeclarationFileIT writes the declaration this build serves. -->
+                        <!--
+                            Where DeclarationFileIT writes the declaration this build
+                            serves and the answer of tools/list: the files the
+                            declaration probes of the conformance kit read
+                            (settings.SourceTree, by default these two paths).
+                        -->
                         <kumbuka.worklist.declaration>${project.build.directory}/declaration.json</kumbuka.worklist.declaration>
+                        <kumbuka.worklist.tools>${project.build.directory}/tools.json</kumbuka.worklist.tools>
                     </systemPropertyVariables>
                 </configuration>
+            </plugin>
+            <!--
+                The board entry of the conformance kit (the kit's README, "The
+                catalogue, the profiles and the board"): after the probes,
+                BoardReport writes target/kumbuka-guards/board-entry.json from
+                the Surefire and Failsafe reports, the profile and the version
+                of the kit on the test class path. Skipped with the integration
+                tests.
+
+                WITHOUT THE ARGUMENT check FOR NOW. The black-box probes of the
+                kit are not run by this build yet: their Failsafe execution and
+                the probe fixture come with the second part of the adoption,
+                and until then the entry lists them as failing because they
+                left no report. With check the build would fail on that alone;
+                check is added with the second part, when every probe the
+                profile binds runs here.
+            -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>kumbuka-guards-board</id>
+                        <phase>post-integration-test</phase>
+                        <goals>
+                            <goal>java</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipITs}</skip>
+                            <mainClass>ai.kumbuka.guards.board.BoardReport</mainClass>
+                            <classpathScope>test</classpathScope>
+                            <arguments>
+                                <argument>--repository</argument>
+                                <argument>Kumbuka-ai/kumbuka-worklist</argument>
+                                <argument>--base</argument>
+                                <argument>${project.basedir}</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <!--
                 Coverage for the static-analysis gate, collected by two agents
@@ -486,6 +627,17 @@
         packages: read, the release with packages: write. One id, so the
         release resolves the check with the credentials it already has for
         the deploy, and no secret is named here.
+
+        THE CONFORMANCE KIT COMES THROUGH THE SAME ENTRY. kumbuka-guards-service
+        is published to GitHub Packages of Kumbuka-ai/kumbuka-guards, and
+        ought to stand here as a repository of its own with the same id and
+        the same credentials. Maven refuses that: two repositories of one POM
+        may not share an id ("'repositories.repository.id' must be unique"),
+        and an entry under another id would have no credentials in either
+        workflow, which authenticate `github` alone. It needs none: GitHub
+        Packages serves the Maven packages of the whole organisation under
+        any of its repository paths, so the `github` entry below resolves the
+        kit with the token that already resolves the permission check.
     -->
     <repositories>
         <repository>

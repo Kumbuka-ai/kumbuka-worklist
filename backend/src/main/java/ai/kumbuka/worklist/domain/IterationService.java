@@ -97,8 +97,8 @@ public class IterationService extends PlanningService {
      * view declares, in the request's sort.
      */
     @Transactional
-    public Page query(UUID scopeId, PageRequest request) {
-        return Page.of(request, planning.iterationPage(scopeId, request),
+    public Page<Map<String, Object>> query(UUID scopeId, PageRequest request) {
+        return request.page(planning.iterationPage(scopeId, request),
             iteration -> PageCursor.Position.of(request.sort(), iteration.number,
                 iteration.createdAt, iteration.rank),
             iteration -> project(iteration, List.of()));
@@ -568,13 +568,7 @@ public class IterationService extends PlanningService {
      * agree on which string names the scope in the address.
      */
     private String slugOf(UUID scopeId) {
-        try {
-            return scopeAccess.findByScopeId(scopeId)
-                .map(ScopeAccessRepository.ScopeAccessRow::slug)
-                .orElse(String.valueOf(scopeId));
-        } catch (RuntimeException notReadable) {
-            return String.valueOf(scopeId);
-        }
+        return scopeAccess.slugOf(scopeId).orElse(String.valueOf(scopeId));
     }
 
     /**

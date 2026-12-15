@@ -242,7 +242,7 @@ public class McpAdapter {
      */
     private ToolResultPayload call(String verb, Map<String, Object> arguments) {
         VerbName called = VerbSurface.declaredVerb(verb);
-        String attempted = called.toolName();
+        String attempted = SurfaceDeclaration.toolName(called);
         try {
             return content(invoke(verb, arguments), false);
         } catch (SurfaceException e) {
@@ -307,7 +307,7 @@ public class McpAdapter {
      */
     private RefusalPayload domainRefusal(WorklistException e, String attempted,
                                          Map<String, Object> in) {
-        boolean stale = e.reason() == WorklistException.Reason.CONFLICT;
+        boolean stale = e.reason() == WorklistException.Reason.CONFLICT_TOKEN_STALE;
         boolean insufficient = e.reason() == WorklistException.Reason.ROLE_INSUFFICIENT;
         if (!(stale || insufficient || RefusalPayload.isByState(e))
                 || !(in.get(ARG_ADDRESS) instanceof String address)) {

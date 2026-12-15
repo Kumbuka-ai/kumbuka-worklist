@@ -87,6 +87,14 @@ public final class DeclarationSpecification {
     /** The form of a worklist address; the service has no technical one. */
     public static final String ADDRESS_FORM = "worklist://<scope>/<selector>/<number>";
 
+    /**
+     * The kinds of object that carry rules for their readers (C5.8): the
+     * contract names a memory entry of type constraint or convention, the
+     * memory digest and a dispatch process definition, and no kind of the
+     * worklist, so the worklist declares the empty list.
+     */
+    public static final List<String> RULE_CARRYING = List.of();
+
     /** Where every argument of this service travels: the top level. */
     public static final String PLACEMENT = "TOP";
 
@@ -137,7 +145,7 @@ public final class DeclarationSpecification {
 
     /** What a write carrying a conflict token can add. */
     private static final List<String> TOKENED = List.of(
-        "CONFLICT_TOKEN_MISSING", "CONFLICT", "ADDRESS_READ_ONLY");
+        "CONFLICT_TOKEN_MISSING", "CONFLICT_TOKEN_STALE", "ADDRESS_READ_ONLY");
 
     public static final List<Verb> VERBS = List.of(
         // submit (REA-0011 D12): the REST surface submits the draft in the
@@ -195,7 +203,7 @@ public final class DeclarationSpecification {
                 "VALUE_UNDECLARED", "INVALID_VALUE"))),
         new Verb("worklist_advance", "COLLECTION_COMPOUND", "OBJECT",
             List.of(SCOPE, ITERATION_VIEW, TOKEN),
-            reasons(WRITE, List.of("CONFLICT_TOKEN_MISSING", "CONFLICT", "VERB_UNCARRIED",
+            reasons(WRITE, List.of("CONFLICT_TOKEN_MISSING", "CONFLICT_TOKEN_STALE", "VERB_UNCARRIED",
                 "ITERATION_ABSENT", "SETTING_ABSENT"))),
         new Verb("worklist_plan", "GRAPH_ADD_OR_REMOVE", "OBJECT_CREATED",
             List.of(ADDRESS, TOKEN),

@@ -8,8 +8,8 @@
 package ai.kumbuka.worklist.tenancy;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.jspecify.annotations.Nullable;
+import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.Config;
 
 import java.util.UUID;
 
@@ -25,34 +25,27 @@ import java.util.UUID;
  * downstream — the ORM filter, the GUC, the policy — is indifferent to which
  * of the two produced the value, which is why the second can be added later
  * without touching any of them.
+ *
+ * <p>The value is judged by {@link TenancyConfigurationGuard#requireConfigured}
+ * on every call, the method the start-up observer and the migration callback
+ * call, and is not held here. Injected as a {@code UUID}, an empty or
+ * malformed value would fail in the container's own configuration validation,
+ * with a message that names the key and not the variable to set; and a copy
+ * held here would be a second place holding the axis. In a started
+ * application the value has already passed the guard, so the call answers.
  */
 @ApplicationScoped
 public class ConfiguredTenantResolver implements TenantResolver {
 
-    /**
-     * The configured tenant, as the RAW string.
-     *
-     * <p>Not injected as a {@code UUID}, and the reason is in
-     * {@link TenantConfigurationGuard}: the two unusable values this key can
-     * actually carry — the sentinel, and the empty string an empty
-     * environment variable produces — would both fail in Quarkus'
-     * configuration validation, with a conversion message that names the key
-     * and nothing else. Reading it raw is what lets the refusal say which
-     * variable to set and why there is no default.
-     *
-     * <p>Absent only before the container has injected it; the guard refuses
-     * an absent value as unconfigured.
-     */
-    @ConfigProperty(name = TenantConfigurationGuard.KEY)
-    @Nullable String tenantId;
+    private final Config config;
+
+    @Inject
+    ConfiguredTenantResolver(Config config) {
+        this.config = config;
+    }
 
     @Override
     public UUID currentTenant() {
-        // Judged and parsed by the same method the start-up guard calls, so
-        // the two cannot disagree. Reaching here with an unusable value is
-        // not possible in a started application — the guard refuses the start
-        // — and the call is kept rather than cached because a resolver that
-        // cached it would be a second place holding the axis.
-        return TenantConfigurationGuard.requireUsable(tenantId);
+        return TenancyConfigurationGuard.requireConfigured(config);
     }
 }

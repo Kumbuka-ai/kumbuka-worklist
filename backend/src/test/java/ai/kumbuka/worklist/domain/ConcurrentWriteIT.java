@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
  * Two writers present the same conflict token: exactly one writes, and the
- * other is refused with {@code CONFLICT} and the current token (C10.2).
+ * other is refused with {@code CONFLICT_TOKEN_STALE} and the current token (C10.2).
  *
  * <p>The comparison of the presented token and the write happen under the
  * row lock, refreshed under it (C11.1). Each case makes the two writers
@@ -186,7 +186,7 @@ class ConcurrentWriteIT {
                 .isInstanceOf(ExecutionException.class);
             assertThat(refused.getCause()).isInstanceOf(WorklistException.class);
             assertThat(((WorklistException) refused.getCause()).reason())
-                .isEqualTo(WorklistException.Reason.CONFLICT);
+                .isEqualTo(WorklistException.Reason.CONFLICT_TOKEN_STALE);
         } finally {
             second.shutdownNow();
         }

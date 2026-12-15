@@ -7,7 +7,7 @@
  */
 package ai.kumbuka.worklist.realm;
 
-import ai.kumbuka.worklist.architecture.DeclarationShapeTest;
+import ai.kumbuka.guards.statics.declaration.DeclarationShape;
 import ai.kumbuka.worklist.tenancy.SubstrateDatabaseResource;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -33,8 +33,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the declaration; no token reads nothing and meets the protocol's challenge;
  * and the declaration is served at {@code /api/declaration} and nowhere else.
  *
- * <p>The shape of what is served is checked against the schema in the test
- * tree, through {@link DeclarationShapeTest#violations}: the declaration
+ * <p>The shape of what is served is checked against the schema of the
+ * conformance kit, through its {@code DeclarationShape.violations}: the declaration
  * carries the texts of the message bundles, which only the running service
  * renders.
  *
@@ -113,9 +113,9 @@ class DeclarationAccessIT {
             .then().statusCode(200)
             .extract().jsonPath().getMap("$");
 
-        assertThat(DeclarationShapeTest.violations(declaration))
-            .as("the declaration, as served, against the schema of C5.3 to C5.5 held in the "
-                + "test tree")
+        assertThat(DeclarationShape.violations(declaration))
+            .as("the declaration, as served, against the schema of C5.3 to C5.5 the "
+                + "conformance kit holds")
             .isEmpty();
     }
 

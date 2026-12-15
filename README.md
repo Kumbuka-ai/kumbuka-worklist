@@ -407,7 +407,7 @@ and the release do; without it, the Dockerfile compiles in its own Maven
 stage.
 
 The suite has three kinds of test, told apart by the class name's suffix and
-enforced by `TestTaxonomyTest`:
+enforced by the conformance kit's `TestTaxonomyProbe`:
 
 | Suffix | Runs under | What it is |
 |---|---|---|
@@ -421,6 +421,27 @@ service makes is a statement about a running database or a running identity
 provider, and a gate that has to be switched on is one that will be found
 switched off. Coverage from both plugins is merged by JaCoCo into
 `target/site/jacoco`.
+
+The rules every Kumbuka service shares are checked by the conformance kit
+[kumbuka-guards](https://github.com/Kumbuka-ai/kumbuka-guards), pinned in
+`backend/pom.xml` in test scope and never part of the image. Surefire finds its
+static probes in the kit's artefact and runs them against the guard profile
+`backend/src/test/resources/kumbuka-guards.yaml`, which names every departure
+the service declares with its reason; the probes that read the declaration run
+after the integration tests, and the probe of the packaged program after
+`package`. The code that has to be the same in every service -- the tenancy
+template, the types of the log facades, the page, the canonical JSON of the
+declaration's version -- is a copy the kit's sync tool writes and the kit's
+drift probe holds to its source:
+
+```bash
+cd backend
+mvn org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+    -Dexec.mainClass=ai.kumbuka.guards.templates.TemplateSync \
+    -Dexec.classpathScope=test
+```
+
+Such a copy is never changed by hand.
 
 ### CI and releases
 

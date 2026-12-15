@@ -49,7 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * of the chain for the run ({@code @Provider} removed): a create with {@code
  * Kumbuka-Surface: mcp}, and one with the header sent twice, came through and
  * wrote an item (201), and a colon verb not carried answered {@code
- * WRITE_ON_TRUNCATED_ADDRESS} 405 where the header is decided first: {@link
+ * ADDRESS_TRUNCATED} 405 where the header is decided first: {@link
  * #an_unknown_value_is_header_invalid_and_writes_nothing}, {@link
  * #the_header_twice_is_header_invalid_and_writes_nothing} and {@link
  * #the_header_is_decided_before_anything_else} turned red.

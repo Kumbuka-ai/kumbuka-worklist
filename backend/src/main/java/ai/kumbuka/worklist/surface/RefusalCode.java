@@ -50,7 +50,7 @@ public enum RefusalCode {
     /** A write aimed at the workstream view, which is written by declaration. */
     SELECTOR_DECLARED_NOT_WRITTEN(422),
     /** A writing verb on a truncated address. 405 with {@code Allow}. */
-    WRITE_ON_TRUNCATED_ADDRESS(405),
+    ADDRESS_TRUNCATED(405),
     /** A write through {@code iteration/current}. 405 with {@code Allow: GET}. */
     ADDRESS_READ_ONLY(405),
     /** A field write arrived without the conflict token it declares. */
@@ -106,7 +106,7 @@ public enum RefusalCode {
     // --- the state of an object ------------------------------------------------
 
     /** The caller's copy is stale; it travels as If-Match, so 412. */
-    CONFLICT(412),
+    CONFLICT_TOKEN_STALE(412),
     MARK_REGRESSION(409),
     MEMBERSHIP_PRESENT(409),
     /**
@@ -171,7 +171,7 @@ public enum RefusalCode {
             case FIELD_RETRACTED -> FIELD_RETRACTED;
             case FIELD_NOT_SETTABLE -> FIELD_NOT_SETTABLE;
             case INVALID_VALUE -> INVALID_VALUE;
-            case CONFLICT -> CONFLICT;
+            case CONFLICT_TOKEN_STALE -> CONFLICT_TOKEN_STALE;
             case SELECTOR_UNDECLARED -> SELECTOR_UNDECLARED;
             case SELECTOR_WITHDRAWN -> SELECTOR_WITHDRAWN;
             case VIEW_UNKNOWN -> VIEW_UNKNOWN;

@@ -35,14 +35,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * record the wrong name: a caller whose principal changes loses the scopes it
  * may enter.
  *
- * <h2>Why the shipped file is read as well</h2>
- *
- * The test profile disables the bearer tenant, so the guard stands down when
- * most of the suite boots and the shipped values are not exercised by it.
- * Reading the artefact closes that gap: the running configuration cannot
- * answer a question about the file a deployment ships.
+ * <p>That the shipped file pins the subject and names the audience's
+ * variable, and that the guard observes the start, is the kit's
+ * {@code IdentityConfigurationGuardProbe}; what stays here is the guard's own
+ * behaviour, each refusal observed against a configuration the test
+ * assembles.
  */
-class IdentityConfigurationGuardTest {
+class IdentityStartRefusalTest {
 
     private static final Path SHIPPED = Path.of("src/main/resources/application.properties");
     private static final String AUDIENCE = "https://platform.kumbuka.ai/mcp";
@@ -55,23 +54,6 @@ class IdentityConfigurationGuardTest {
     private static final String PRINCIPAL_CLAIM_KEY = "quarkus.oidc.token.principal-claim";
     private static final String SUBJECT = "sub";
     private static final String AUDIENCE_KEY = "quarkus.oidc.token.audience";
-
-    @Test
-    void the_shipped_configuration_pins_the_principal_and_names_an_audience()
-            throws IOException {
-        String shipped = Files.readString(SHIPPED);
-
-        assertThat(shipped)
-            .as("RED STATE, observed: the acting identity is derived from the token's "
-                + "stable subject: Quarkus falls through upn -> preferred_username -> sub "
-                + "for a service application unless it is pinned; a guard and a file moved "
-                + "together to another claim turn this red")
-            .contains(PRINCIPAL_CLAIM_KEY + "=" + SUBJECT);
-        assertThat(shipped)
-            .as("and the platform's one audience (ADR-0034) is configured, with the "
-                + "environment variable a deployment overrides it with")
-            .contains(AUDIENCE_KEY + "=${WORKLIST_OIDC_AUDIENCE:");
-    }
 
     @Test
     void the_refusal_stands_in_a_log_line_of_its_own() {

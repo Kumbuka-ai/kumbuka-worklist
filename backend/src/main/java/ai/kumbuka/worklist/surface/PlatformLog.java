@@ -19,7 +19,6 @@ import ai.kumbuka.worklist.domain.WorklistException;
 import ai.kumbuka.worklist.domain.Workstream;
 import org.jboss.logging.Logger;
 
-import java.util.Collection;
 import java.util.UUID;
 
 /**
@@ -43,15 +42,15 @@ import java.util.UUID;
  * <p>The request id travels through the MDC into the format, and the service
  * through the logger's category; neither is a parameter.
  *
- * <p>{@code LogFacadeAccessTest} holds that no other class of the service
- * holds or calls a logger, {@code LogFacadeTypeTest} that every parameter is
+ * <p>The kit's {@code LogFacadeAccessProbe} holds that no other class of the service
+ * holds or calls a logger, the kit's {@code LogFacadeTypeProbe} that every parameter is
  * one of the platform's types and that none of them can be built from a text.
  */
 public final class PlatformLog {
 
     /*
      * Each message is a literal inside its logger call: constant, written
-     * once, and where MessageBundleTest reads a sentence as a note for the
+     * once, and where the kit's MessageBundleProbe reads a sentence as a note for the
      * log rather than a text for a caller.
      */
     private static final Logger LOG = Logger.getLogger(PlatformLog.class);
@@ -559,25 +558,6 @@ public final class PlatformLog {
         @Override
         public String toString() {
             return Integer.toString(code);
-        }
-    }
-
-    /** How many members a collection the service holds has. */
-    public static final class Count {
-
-        private final int size;
-
-        private Count(int size) {
-            this.size = size;
-        }
-
-        public static Count of(Collection<?> members) {
-            return new Count(members.size());
-        }
-
-        @Override
-        public String toString() {
-            return Integer.toString(size);
         }
     }
 

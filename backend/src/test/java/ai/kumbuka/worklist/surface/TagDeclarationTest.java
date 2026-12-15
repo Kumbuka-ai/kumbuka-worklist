@@ -57,7 +57,7 @@ class TagDeclarationTest {
                 .as("%s names the refusals it can give", verb)
                 .contains(RefusalCode.TAG_ITEM_ONLY, RefusalCode.VALUE_UNDECLARED,
                     RefusalCode.SCOPE_READ_ONLY, RefusalCode.NOT_FOUND)
-                .doesNotContain(RefusalCode.CONFLICT_TOKEN_MISSING, RefusalCode.CONFLICT);
+                .doesNotContain(RefusalCode.CONFLICT_TOKEN_MISSING, RefusalCode.CONFLICT_TOKEN_STALE);
         }
         assertThat(SurfaceDeclaration.verb("tag_attach").orElseThrow().reasons())
             .contains(RefusalCode.TAG_WITHDRAWN);
