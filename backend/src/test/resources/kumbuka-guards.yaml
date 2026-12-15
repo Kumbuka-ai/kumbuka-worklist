@@ -83,6 +83,18 @@ exceptions:
     target: ACTOR_DELEGATED not carried
     reason: No call of the worklist is reserved for a person acting directly; the community edition knows no delegated actor (platform.CommunityCallFacts).
 
+  # --- Declared codes no call raises (C8.8): the set of codes is part of the
+  # --- published declaration and changes only with the contract.
+  - guard: RefusalCoverageProbe
+    target: VERB_UNBUILT
+    reason: The scheme gives the worklist no verb this service has yet to build, so no route answers 501 today; the code stays declared for the next verb the scheme adds before it is built (adapter.rest.CustomMethod, Kind.UNBUILT).
+  - guard: RefusalCoverageProbe
+    target: SELECTOR_WITHDRAWN
+    reason: No call withdraws a view of a scope, so no view is ever withdrawn and every call on an absent view answers SELECTOR_UNDECLARED; the code stays declared beside it as the shared table names it (C8.7).
+  - guard: RefusalCoverageProbe
+    target: WORKSTREAM_MILESTONE_MISMATCH
+    reason: A milestone belongs to no workstream since its workstream edge was retracted (V12, V17), so an item and its milestone can no longer lie in different workstreams; the declared code has no condition left that raises it.
+
   # --- The service's guards a black-box probe of the kit replaces. They run
   # --- against a database or a realm and stay until the second part of the
   # --- adoption runs the kit's black-box probes in their place.
@@ -170,7 +182,12 @@ settings:
     roleSource: platform.SystemRoles
     roles: owner=worklist.view.read worklist.item.create worklist.item.update worklist.item.withdraw worklist.item.claim worklist.item.accept worklist.item.tag worklist.plan.create worklist.plan.update worklist.plan.close worklist.vocabulary.manage; worklist-reader=worklist.view.read; worklist-item-author=worklist.item.create worklist.item.update worklist.item.tag; worklist-planner=worklist.item.update worklist.item.withdraw worklist.item.claim worklist.item.accept worklist.plan.create worklist.plan.update worklist.plan.close
     rolesWithoutPermission: administration, admin, member, memory-reader, memory-author, memory-curator, memory-personal, dispatch-reader, dispatch-commissioner, dispatch-decider, dispatch-executor, platform-tag-steward
+  # The marked test of C8.8 raises every code the staged scope can provoke on
+  # the wire and names it; a code that needs a state of its own is raised by
+  # the test registered for it. The codes of the query stand in the marker
+  # probe of the query, which raises them with a marked value as well.
   RefusalCoverageProbe:
     marked: surface/MarkerProbeIT.java
     marker: MARKER
-    raised: '\.contains\("([A-Z][A-Z_]+)"\)'
+    raised: '[rR]aised\(soft, "([A-Z][A-Z_]+)"'
+    elsewhere: SELECTOR_UNDECLARED=surface/QueryRefusalWordingIT.java, PREDICATE_UNKNOWN=surface/QueryRefusalWordingIT.java, PAGE_SIZE_REJECTED=surface/QueryRefusalWordingIT.java, CURSOR_MALFORMED=surface/QueryRefusalWordingIT.java, CURSOR_FOREIGN=surface/QueryRefusalWordingIT.java, SORT_UNDECLARED=surface/QueryRefusalWordingIT.java, UNEXPECTED_FAILURE=contract/NullIsAbsentIT.java, IDEMPOTENCY_KEY_REUSED=contract/IdempotencyIT.java, SESSION_NOT_BOUND=platform/ScopeDirectoryIT.java, SCOPE_KIND_UNSUPPORTED=platform/ScopeDirectoryIT.java, VIEW_UNKNOWN=domain/SelectorViewProbeIT.java, MARK_REGRESSION=domain/ItemDomainIT.java, ITERATION_INCOMPLETE=domain/PlanningRefusalIT.java, ITERATION_ABSENT=domain/PlanningRefusalIT.java, SETTING_ABSENT=domain/PlanningRefusalIT.java, SETTING_PRESENT=domain/PlanningRefusalIT.java, ITEM_UNPLANNABLE=domain/PlanningDomainIT.java, CARDINALITY_EXCEEDED=domain/PlanningDomainIT.java, WORKSTREAM_WITHDRAWN=domain/WorkstreamAxisIT.java, WORKSTREAM_HAS_REFERENCES=domain/WorkstreamAxisIT.java, WORKSTREAM_DEFAULT_LOCKED=domain/WorkstreamAxisIT.java, ITEM_WORKSTREAM_MISSING=domain/ItemWorkstreamInvariantIT.java, ITERATION_PRODUCED_MISSING=domain/IterationProducedCloseIT.java, TAG_WITHDRAWN=surface/TaggingIT.java, TAG_ITEM_ONLY=surface/TaggingIT.java
