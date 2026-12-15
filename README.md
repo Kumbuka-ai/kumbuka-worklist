@@ -453,7 +453,7 @@ scripts/          SQL helpers (a read-only reporting view)
 | Repository | What it is |
 |---|---|
 | [kumbuka](https://github.com/Kumbuka-ai/kumbuka) | Start here: what Kumbuka is, its concepts and documentation |
-| [kumbuka-server](https://github.com/Kumbuka-ai/kumbuka-server) | The core server and its MCP surface |
+| [kumbuka-server](https://github.com/Kumbuka-ai/kumbuka-server) | The core management service: scopes, members, settings and the tenancy directory |
 | [kumbuka-memory](https://github.com/Kumbuka-ai/kumbuka-memory) | Memory service: curated rules, decisions and conventions |
 | [kumbuka-dispatch](https://github.com/Kumbuka-ai/kumbuka-dispatch) | Dispatch service: commissioned work and its returns |
 | [kumbuka-worklist](https://github.com/Kumbuka-ai/kumbuka-worklist) **(this repository)** | Worklist service: the inventory of what is to be done |
