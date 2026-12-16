@@ -32,7 +32,7 @@ import java.util.UUID;
  * the value it was given is another estate's. A default therefore does not
  * make the service tolerant of a missing setting, it makes it read and write
  * somebody else's tenant confidently, and the deployment reports a clean
- * start. One installation serves one tenant, and which one is the
+ * start. One installation serves one tenant (ADR-0035), and which one is the
  * installation's to say. A sentinel standing in for an unset variable is a
  * default by another name, and is refused as what it is: not a uuid.
  *
