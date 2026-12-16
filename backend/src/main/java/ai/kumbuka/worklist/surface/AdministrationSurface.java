@@ -33,8 +33,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The administration surface: where a scope's vocabulary is kept (TAR-0002
- * B13, REA-0011 S4) -- its statuses with their phase and predicates, what it
+ * The administration surface: where a scope's vocabulary is kept
+ * -- its statuses with their phase and predicates, what it
  * uses of the optional predicates and properties, its attribute definitions
  * with their options (the type of an item among them), its relation types,
  * its workstreams and its default column set -- and the read of that model.
@@ -46,14 +46,14 @@ import java.util.UUID;
  * {@link WorkstreamService}, {@link ScopeSettingService} -- and adds no write
  * logic of its own: a rule a declared value must satisfy lives in the domain
  * service, so the rows written here are the rows the registry writes for any
- * other caller (REA-0011 S4, rollback).
+ * other caller.
  *
  * <p><strong>It is not part of the work surface.</strong> No verb names its
  * calls, no tool of {@code tools/list} reaches it (C4.8) and the declaration
  * of {@code GET /api/declaration} does not carry it (C5.7); its calls are
  * declared in {@code administration-surface.tsv} beside the verb
  * specification. An agent working a scope cannot change the scope's model
- * through the surface it works on (B13, D5).
+ * through the surface it works on.
  *
  * <h2>The check order</h2>
  *
@@ -89,7 +89,7 @@ public class AdministrationSurface {
     /*
      * Every line a call of this surface leaves is written here, through
      * PlatformLog, by the technical address of what it wrote and the scope id,
-     * never by a name, a key, a token or a description (DEC-0051, C13.3). The
+     * never by a name, a key, a token or a description. The
      * domain logs nothing.
      */
 
@@ -126,8 +126,8 @@ public class AdministrationSurface {
 
     /**
      * Declares a status with its rank and predicates. The registry refuses
-     * predicates that contradict each other before it writes anything
-     * (TAR-0002 B3); the answer names the phase the status is bound to.
+     * predicates that contradict each other before it writes anything;
+     * the answer names the phase the status is bound to.
      */
     @Transactional
     public Entry declareStatus(String subject, String rawScope, StatusDeclaration declared) {
@@ -245,7 +245,7 @@ public class AdministrationSurface {
 
     /**
      * Declares a relation type, whether it blocks, and for {@code duplicate_of}
-     * its target status (REA-0011 D18), which the registry holds to its rule.
+     * its target status, which the registry holds to its rule.
      */
     @Transactional
     public Entry declareRelationType(String subject, String rawScope,
@@ -269,7 +269,7 @@ public class AdministrationSurface {
     }
 
     // ======================================================================
-    // Workstreams (D5: read and query are verbs; the rest is here)
+    // Workstreams (read and query are verbs; the rest is here)
     // ======================================================================
 
     /** Declares a workstream by its token and description. */

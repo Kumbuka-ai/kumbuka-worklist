@@ -1,3 +1,10 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
 package ai.kumbuka.worklist.tenancy;
 
 import org.eclipse.microprofile.config.ConfigProvider;
@@ -145,7 +152,7 @@ public final class Db {
      *
      * <p>The address is the next free number in the scope, set with the
      * insert: an item's number is unique within its scope and is the target
-     * of every key onto it (ADR-0042), so a fixture that reused one would be
+     * of every key onto it, so a fixture that reused one would be
      * planting a row the service could not have written.
      */
     static UUID insertItem(Connection c, UUID tenant, String title) throws SQLException {

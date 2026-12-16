@@ -18,13 +18,13 @@ import java.util.Map;
  * it: one mapping per kind of declared value (C7.1), under the names a caller
  * declares it with.
  *
- * <p>A status names its phase beside its predicates (REA-0011 D11): the phase
+ * <p>A status names its phase beside its predicates: the phase
  * is read off {@code closed} and {@code in_progress} by
  * {@link ItemStatus#phase()}, the same binding the column of V33 stores, and
  * it is answered so that a caller reads which phase a status belongs to
  * without deriving it.
  *
- * <p>The surrogate keys stay out of every map (ADR-0042): a declared value is
+ * <p>The surrogate keys stay out of every map: a declared value is
  * named by its name, an attribute by its key, as the work surface names them.
  */
 public final class VocabularyFields {

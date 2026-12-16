@@ -17,8 +17,8 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /**
  * The decisions that bound planning, without a database: the two platform
- * constants of REA-0011 D9, the count a membership bound is held against, and
- * whether an item may enter an iteration at all (TAR-0002 B9).
+ * constants, the count a membership bound is held against, and
+ * whether an item may enter an iteration at all.
  *
  * <p>Every expectation is written here from those nodes: one hundred open
  * iterations, one thousand memberships, a dropped membership not counted, a
@@ -31,10 +31,10 @@ class PlanningBoundsTest {
     @Test
     void the_platform_constants_are_those_of_d9() {
         assertThat(PlanningService.OPEN_ITERATIONS_PER_SCOPE)
-            .as("at most one hundred open iterations per scope (D9)")
+            .as("at most one hundred open iterations per scope")
             .isEqualTo(100);
         assertThat(PlanningService.MEMBERSHIPS_PER_ITERATION)
-            .as("at most one thousand memberships per iteration (D9)")
+            .as("at most one thousand memberships per iteration")
             .isEqualTo(1000);
     }
 
@@ -65,7 +65,7 @@ class PlanningBoundsTest {
     }
 
     /**
-     * TAR-0002 B9 and REA-0011 Annex A1: an item in the phase open or in
+     * An item in the phase open or in
      * progress is planned, a draft and a closed item are refused.
      */
     @Test

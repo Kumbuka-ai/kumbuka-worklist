@@ -31,8 +31,8 @@ import java.util.UUID;
 import static io.restassured.RestAssured.given;
 
 /**
- * A stale conflict token is answered with the object as it stands (DEC-0041,
- * C8.7): {@code data} carries its complete {@code address}, its current
+ * A stale conflict token is answered with the object as it stands:
+ * {@code data} carries its complete {@code address}, its current
  * {@code fields} and {@code conflict_token}, and the {@code service} that
  * holds it, so that the caller can redo its change without a read of its own.
  * On both surfaces, and on a membership as on an object.
@@ -113,7 +113,7 @@ class StaleTokenIT {
         assertStale(refusal, now, "worklist_relate");
     }
 
-    /** A transition of an item presents the item's token as well (REA-0011 D1). */
+    /** A transition of an item presents the item's token as well. */
     @Test
     void a_stale_token_on_a_transition_carries_the_object_too() {
         String address = String.valueOf(created("stale on submit").get("address"));

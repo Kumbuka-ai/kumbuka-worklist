@@ -42,7 +42,7 @@ import java.util.Optional;
  * audience is not validated. A deployment that lost the value would accept a
  * token minted for anything at all, with a clean start and no error -- the
  * same failure shape as the principal claim, so it belongs in the same guard.
- * ADR-0034 gives the platform one audience and makes every recipient validate
+ * The platform has one audience and makes every recipient validate
  * it; what the value IS is a deployment's to configure, and what this asserts
  * is that there is one.
  *
@@ -102,8 +102,8 @@ public class IdentityConfigurationGuard {
             throw refused(PlatformLog.StartProblem.AUDIENCE_NOT_SET,
                 new IllegalStateException(
                     "'" + AUDIENCE_KEY + "' is not set, so no audience would be validated and a "
-                    + "token minted for any other resource would be accepted here. ADR-0034 "
-                    + "gives the platform one audience and has every recipient validate it "
+                    + "token minted for any other resource would be accepted here. The platform "
+                    + "has one audience and every recipient validates it "
                     + "against the identifier its own installation configures. Set "
                     + "WORKLIST_OIDC_AUDIENCE."));
         }
@@ -115,7 +115,7 @@ public class IdentityConfigurationGuard {
      * configuration anomaly is (C13.3), and not only in the trace of whatever
      * the boot reports the failed start under. The line names the problem by
      * its constant; the setting's value and the exception's text, which names
-     * it, stay in the exception (DEC-0051, C13.2).
+     * it, stay in the exception.
      */
     private static IllegalStateException refused(PlatformLog.StartProblem problem,
                                                  IllegalStateException refusal) {

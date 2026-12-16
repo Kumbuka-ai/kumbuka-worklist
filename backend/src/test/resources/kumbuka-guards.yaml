@@ -81,7 +81,7 @@ exceptions:
     reason: The worklist carries no process rule; the transitions of an item are refused by its lifecycle (TRANSITION_REFUSED).
   - guard: SharedCodeTableProbe
     target: ACTOR_DELEGATED not carried
-    reason: No call of the worklist is reserved for a person acting directly; the community edition knows no delegated actor (platform.CommunityCallFacts).
+    reason: No call of the worklist is reserved for a person acting directly; the service on its own knows no delegated actor (platform.CommunityCallFacts).
 
   # --- Declared codes no call raises (C8.8): the set of codes is part of the
   # --- published declaration and changes only with the contract.

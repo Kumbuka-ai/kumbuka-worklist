@@ -178,7 +178,7 @@ class SurfaceHeaderIT {
 
     /**
      * Under the header a create answers as the assistant surface, where
-     * creating and submitting are two acts (TAR-0002 B12, REA-0011 D12): the
+     * creating and submitting are two acts: the
      * submit of the REST create is an argument that surface does not declare,
      * and nothing is written.
      */

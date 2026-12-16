@@ -21,7 +21,7 @@ package ai.kumbuka.worklist.domain;
  * all the same, as the catalogue does.
  *
  * <p>The transitions of an item have no permission of their own until the
- * catalogue gives each one (REA-0011 S15). Until then {@code discard}, which
+ * catalogue gives each one. Until then {@code discard}, which
  * deletes a draft, declares {@link #ITEM_WITHDRAW}, and {@code submit},
  * {@code start}, {@code return}, {@code close} of an item and {@code addendum}
  * declare {@link #ITEM_UPDATE}.

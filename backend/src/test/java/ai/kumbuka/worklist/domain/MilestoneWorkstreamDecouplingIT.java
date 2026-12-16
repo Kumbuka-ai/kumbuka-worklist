@@ -27,8 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>V12 retracts the milestone-workstream edge. An item's milestone
  * is unconstrained by the item's workstream, and a milestone's
  * workstream is unconstrained by anything. Several workstreams reach
- * one milestone together, and that is the normal case
- * (TAR-0002 section 4, REQ-0148 obsolete).
+ * one milestone together, and that is the normal case.
  *
  * <h2>The probe runs the other way</h2>
  *

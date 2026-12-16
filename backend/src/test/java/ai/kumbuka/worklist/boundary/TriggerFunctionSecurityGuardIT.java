@@ -40,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TriggerFunctionSecurityGuardIT {
 
     /**
-     * The functions ADR-0042 leaves in the schema, named here rather than read
+     * The functions the key rule leaves in the schema, named here rather than read
      * from it. The sync functions of V18 were scaffolding and went with V20;
      * the immutability guard of a primary object's address stays. V24 adds the
      * trigger that fills a counter's view or selector from the other, until the

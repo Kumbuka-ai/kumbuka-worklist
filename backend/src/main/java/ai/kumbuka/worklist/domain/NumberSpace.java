@@ -42,8 +42,8 @@ import java.time.Instant;
  * carried forward during an import.
  *
  * <p>A row that vanishes -- a draft {@code discard} deletes -- takes its
- * number nowhere: the mark is never moved back, so the number stays spent
- * (TAR-0002 B1). That closes one way of losing the difference
+ * number nowhere: the mark is never moved back, so the number stays spent.
+ * That closes one way of losing the difference
  * and not the other, and the other is enough: a burnt number handed out twice
  * means two items answer to one address, and every reference to that address
  * silently becomes ambiguous. So the mark is a row, moved forward in the same
@@ -64,7 +64,7 @@ public class NumberSpace extends TenantScoped {
 
     /**
      * The row's identity inside this service: the surrogate every key onto it
-     * targets (ADR-0042), allocated by the store, never part of an answer.
+     * targets, allocated by the store, never part of an answer.
      */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

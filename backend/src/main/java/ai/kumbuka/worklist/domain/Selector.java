@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * The head of an address — the {@code item} of
- * {@code worklist://kumbuka/item/562} — and the four values it can take.
+ * {@code worklist://acme/item/562} — and the four values it can take.
  *
  * <h2>The selector is the view, and the views are constants</h2>
  *
@@ -77,7 +77,7 @@ public final class Selector {
      * hyphens, <strong>lower case throughout</strong>.
      *
      * <p><strong>The case is a decision made here and not a discovery.</strong>
-     * ADR-0009 fixes the four address parts and says nothing about the case of
+     * The address form fixes four address parts and says nothing about the case of
      * the selector; the constraint this pattern mirrors admitted upper case,
      * because the families it was written for were spelled {@code FEAT} and
      * {@code CHORE}. With the selector reduced to a closed set of platform

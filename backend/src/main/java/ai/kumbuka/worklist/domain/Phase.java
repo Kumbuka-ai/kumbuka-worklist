@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The four phases of an item's lifecycle (TAR-0002 B20, REA-0011 D11): kept
+ * The four phases of an item's lifecycle: kept
  * by the platform in code and the same for every tenant.
  *
  * <p>An item holds its phase in a column of its own, {@code item.phase}, and
@@ -20,14 +20,14 @@ import java.util.Optional;
  * moves it to open, {@code start} to in progress, {@code return} back to
  * open, {@code close} to closed, and {@code discard} deletes a draft. Nothing
  * leaves {@link #CLOSED}. A status word changes within a phase through
- * {@code update}; a phase is never moved by a status write (REA-0011 D1).
+ * {@code update}; a phase is never moved by a status write.
  *
  * <p>Every declared status is bound to one phase ({@link ItemStatus#phase()}),
  * and no status is bound to {@link #DRAFT}: a draft carries a status of the
  * phase {@link #OPEN}, which it keeps when it is submitted.
  *
  * <p>The predicates {@code closed} and {@code in_progress} of an item are a
- * projection of its phase (TAR-0002 B3); the other predicates stay on the
+ * projection of its phase; the other predicates stay on the
  * status word.
  */
 public enum Phase {

@@ -52,7 +52,7 @@ import java.time.Instant;
  * exempt. A withdrawn row keeps whatever ordinal it had and is never consulted
  * for order.
  *
- * <p><strong>Cancellation rather than deletion</strong> (REA-0011 D15): an
+ * <p><strong>Cancellation rather than deletion</strong>: an
  * entry a list leaves out is cancelled and left standing, its status moved to
  * {@link #WITHDRAWN}, the stored word of the cancelled state, with when it
  * ended and who ended it (V35). Its label and its target are never
@@ -71,7 +71,7 @@ public class ItemReference extends TenantScoped {
 
     /**
      * The row's identity inside this service: the surrogate every key onto it
-     * targets (ADR-0042), allocated by the store, never part of an answer.
+     * targets, allocated by the store, never part of an answer.
      */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

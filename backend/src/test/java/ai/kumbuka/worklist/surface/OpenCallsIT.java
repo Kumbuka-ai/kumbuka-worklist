@@ -36,13 +36,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Every object of the work surface, driven through every state it has, names
  * in {@code next} exactly the calls open to the caller in that state -- and
- * every call it names is carried out and accepted (C6.1, DEC-0043: a named
- * call is never refused because of the state).
+ * every call it names is carried out and accepted (C6.1: a named call is
+ * never refused because of the state).
  *
  * <p>The open calls per object and state are written here from the target
- * cut and REA-0011 Annex A1, never read from the service:
+ * cut and the model's phase table, never read from the service:
  * <ul>
- *   <li>an item, by its phase (REA-0011 D6, acceptance K8): a draft
+ *   <li>an item, by its phase: a draft
  *       {@code read}, {@code update}, {@code relate}, {@code unrelate},
  *       {@code tag_attach}, {@code tag_detach}, {@code submit},
  *       {@code discard}; an open item {@code read}, {@code update},
@@ -50,10 +50,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       {@code tag_detach}, {@code addendum}, {@code book}, {@code start}
  *       where its status answers {@code actionable} and it carries a type,
  *       {@code close}, and {@code plan} into each open iteration it is no
- *       member of, whatever its milestone (TAR-0002 B9); an item in progress
+ *       member of, whatever its milestone; an item in progress
  *       the same with {@code return} in place of {@code start} and without
  *       {@code unrelate}, since in progress references and relations are only
- *       appended (REA-0011 D15); a closed item
+ *       appended; a closed item
  *       {@code read} alone. A closed item
  *       still takes {@code book}, which it does not name (Annex A1). A draft
  *       and a closed item are named no {@code plan}, which they are refused;</li>
@@ -84,7 +84,7 @@ class OpenCallsIT {
     private static final String RELATION = "oc-relates";
     private static final String TAG = "oc-tag";
 
-    /** The attribute an item's type is stored under (TAR-0002 B18). */
+    /** The attribute an item's type is stored under. */
     private static final String TYPE = "type";
 
     /** The calls that move an item's phase, carried out last in a state. */
@@ -199,7 +199,7 @@ class OpenCallsIT {
         check(offences, "item closed, never planned", at.read(d), at.closedItem(d));
         check(offences, "item draft, never planned", at.read(e), at.draft(e));
         assertThat(planRefusals(at, i1, List.of(d, e)))
-            .as("a draft and a closed item enter no iteration (TAR-0002 B9)")
+            .as("a draft and a closed item enter no iteration")
             .containsExactly("ITEM_UNPLANNABLE", "ITEM_UNPLANNABLE");
 
         // Every call the plannable item names is carried out, in this order:
@@ -512,7 +512,7 @@ class OpenCallsIT {
                     arguments.put("to_item", target);
                     arguments.put("type", RELATION);
                     if ("worklist_unrelate".equals(tool)) {
-                        // Mandatory: the edge is cancelled with a reason (D15).
+                        // Mandatory: the edge is cancelled with a reason.
                         arguments.put("reason", "the probe cancels the edge");
                     }
                 }
@@ -554,8 +554,7 @@ class OpenCallsIT {
                 return Map.of("title", "updated");
             }
             // A planning field: an item takes it in every phase that names
-            // update, where its title is frozen once it is submitted
-            // (REA-0011 D13, Annex A2).
+            // update, where its title is frozen once it is submitted.
             return Map.of("contributor", List.of("subject-of-a-contributor"));
         }
 
@@ -600,7 +599,7 @@ class OpenCallsIT {
 
         /**
          * An item in progress (Annex A1): its writes without unrelate, since
-         * in progress references and relations are only appended (D15),
+         * in progress references and relations are only appended,
          * addendum, book, return, close, and plan as an open item has it.
          */
         List<String> inProgress(String address, String... plans) {
@@ -617,7 +616,7 @@ class OpenCallsIT {
             return calls;
         }
 
-        /** A closed item (D6): read alone. */
+        /** A closed item: read alone. */
         List<String> closedItem(String address) {
             return List.of("worklist_read " + address);
         }

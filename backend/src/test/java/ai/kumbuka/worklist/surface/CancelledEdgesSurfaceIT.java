@@ -31,8 +31,8 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Cancelled references and relations on both surfaces (REA-0011 S11, D15,
- * D8, Annex A1): {@code unrelate} takes a mandatory reason, cancels the edge
+ * Cancelled references and relations on both surfaces:
+ * {@code unrelate} takes a mandatory reason, cancels the edge
  * with its end, and is refused by state in progress; {@code read} answers the
  * active edges with a count of the cancelled ones, and its option answers the
  * cancelled entries.

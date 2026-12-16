@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
  * The acceptance criteria of an item, against the running database under the
- * service's own role (REA-0011 S12, D14; TAR-0002 B17).
+ * service's own role.
  *
  * <p>Each case names the acceptance criterion of the order it covers, K1 to
  * K6. The expectations are written here from D14: the address form
@@ -162,7 +162,7 @@ class AcceptanceCriteriaIT {
 
     // ====================================================================
     // K3: closing the item keeps the identifiers; a closed item takes no
-    // further criterion (REA-0011 D6)
+    // further criterion
     // ====================================================================
 
     @Test
@@ -170,7 +170,7 @@ class AcceptanceCriteriaIT {
         UUID item = create("closed with its criteria", List.of(
             Map.of("text", "one"), Map.of("text", "two")));
         // The criteria are content: written while the item is a draft, and
-        // frozen once it is submitted (REA-0011 D13, Annex A2).
+        // frozen once it is submitted.
         update(item, Map.of("criteria", List.of(
             Map.of("address", address(item, 1), "text", "one"))));
         Map<String, Object> appended = update(item, Map.of("criteria", List.of(

@@ -26,7 +26,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The form of {@code item.attributes} under ADR-0042, since stage R3.
+ * The form of {@code item.attributes} under the key rule, since V20.
  *
  * <p>The column keys an attribute by its definition's surrogate and holds an
  * option as the option's surrogate; outward, an option travels by its name in
@@ -70,7 +70,7 @@ class AttributeFormsIT {
                 definitionPk("size"), optionPk("size", "S"),
                 definitionPk("tags"), optionPk("tags", "blue"), optionPk("tags", "red"), item))
             .as("the column keys by the definition's surrogate and holds each option as its "
-                + "surrogate (ADR-0042); the multi_choice set is held sorted by name")
+                + "surrogate; the multi_choice set is held sorted by name")
             .isEqualTo("true");
 
         Map<String, Object> attributes = attributesOf(items.read(scope, item));

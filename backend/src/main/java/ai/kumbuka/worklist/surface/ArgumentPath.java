@@ -18,7 +18,7 @@ import java.util.Optional;
  * <p>One of the five placeholder types. An instance comes only from
  * {@link SurfaceDeclaration}, which holds every path a call can concern; a
  * path assembled from what a call sent is answered with an empty
- * {@link Optional} and never becomes one (DEC-0043 R18, R19).
+ * {@link Optional} and never becomes one.
  */
 public final class ArgumentPath {
 

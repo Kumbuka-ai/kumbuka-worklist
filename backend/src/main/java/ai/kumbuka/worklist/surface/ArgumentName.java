@@ -15,7 +15,7 @@ package ai.kumbuka.worklist.surface;
  * rule 2). An instance comes only from {@link SurfaceDeclaration}: the
  * constructor is private, and {@link #declared(String)} answers a name only
  * when the declaration holds it. A name that arrived with a call and is no
- * declared name cannot become one, so a text cannot repeat it (DEC-0043 R18).
+ * declared name cannot become one, so a text cannot repeat it.
  */
 public final class ArgumentName {
 

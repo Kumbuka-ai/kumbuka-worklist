@@ -69,13 +69,13 @@ class VerbVocabularyGuardTest {
 
     /**
      * The platform verb set, transcribed from section 2 of the catalogue, and
-     * the two tag verbs sprint/210 adds to it for worklist, dispatch and
+     * the two tag verbs the tagging adds to it for worklist, dispatch and
      * memory alike, {@code book}, the call on an item that records in its
      * fulfilment ledger what an instance reported against its criteria, the
-     * transitions of an item beside {@code close} (REA-0011 D1):
+     * transitions of an item beside {@code close}:
      * {@code submit}, {@code discard}, {@code start} and {@code return}, and
      * {@code addendum}, the append-only text on an item whose content is
-     * frozen, from the same line of the same decision (REA-0011 D1, D13).
+     * frozen, from the same line of the same decision.
      *
      * <p>Thirty-two, grouped as the catalogue groups them. Its purpose here
      * is narrow and it is not the main assertion: it catches a name that was
@@ -98,14 +98,14 @@ class VerbVocabularyGuardTest {
         "plan", "unplan", "advance",
         // Scheme-specific and platform
         "digest", "scopes", "validate",
-        // Tags (sprint/210): a scope's vocabulary, attached to an object
+        // Tags: a scope's vocabulary, attached to an object
         "tag_attach", "tag_detach",
         // The fulfilment ledger: a new transition gets a verb of its own
         "book",
-        // The lifecycle of an item (REA-0011 D1, TAR-0002 B20): the
+        // The lifecycle of an item: the
         // transitions beside close, each a verb of its own
         "submit", "discard", "start", "return",
-        // The addendum of an item (REA-0011 D1, D13): an append-only text
+        // The addendum of an item: an append-only text
         // beside its frozen content, a verb of its own
         "addendum");
 
@@ -124,8 +124,8 @@ class VerbVocabularyGuardTest {
      *
      * <p>{@code close} sits on {@link ItemService} as on the two planning
      * objects: an item's phase moves through the transitions {@code submit},
-     * {@code discard}, {@code start}, {@code return} and {@code close}
-     * (REA-0011 D1), and its status within a phase through {@code update}.
+     * {@code discard}, {@code start}, {@code return} and {@code close},
+     * and its status within a phase through {@code update}.
      *
      * <p>The claim family -- {@code claim}, {@code release}, {@code claim_next}
      * -- and the item verbs {@code accept} and {@code withdraw} left this
@@ -275,7 +275,7 @@ class VerbVocabularyGuardTest {
      * they are the surface's own vocabulary for saying no, not acts of their
      * own. {@code require_visible} is the scope stage alone, which an adapter
      * runs before it refuses an argument so that a stranger still meets
-     * NOT_FOUND first (DEC-0042); it acts on nothing either.
+     * NOT_FOUND first; it acts on nothing either.
      */
     @Test
     void the_public_methods_of_the_verb_surface_are_the_carried_verbs() {
@@ -397,16 +397,16 @@ class VerbVocabularyGuardTest {
      * failure verbs folded into {@code abandon}. Sprint/210 adds the two tag
      * verbs, which three services carry with one semantics, the fulfilment
      * ledger adds {@code book}, the lifecycle of an item adds
-     * {@code submit}, {@code discard}, {@code start} and {@code return}
-     * (REA-0011 D1), and the addendum of an item adds {@code addendum}
-     * (REA-0011 D1, D13), so thirty-two. A transcription that had quietly
+     * {@code submit}, {@code discard}, {@code start} and {@code return},
+     * and the addendum of an item adds {@code addendum},
+     * so thirty-two. A transcription that had quietly
      * picked up a thirty-third would be a transcription of something else.
      */
     @Test
     void the_transcribed_vocabulary_is_the_thirty_two_the_catalogue_settled_on() {
         assertThat(PLATFORM_VOCABULARY)
             .as("the catalogue settles on twenty-four verbs after two reductions, "
-                + "sprint/210 adds tag_attach and tag_detach, the fulfilment ledger adds "
+                + "the tagging adds tag_attach and tag_detach, the fulfilment ledger adds "
                 + "book, the lifecycle of an item adds submit, discard, start and return, and "
                 + "the addendum of an item adds addendum. A different count here means this "
                 + "transcription is of a different revision than the one that was ratified")

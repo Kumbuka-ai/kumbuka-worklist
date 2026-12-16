@@ -10,7 +10,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, wave-2]
+    branches: [main]
   # On the schedule security.yml's image job ran on, so the image of an
   # unchanged tree is still scanned against newly published CVEs. That job
   # built the image a second time; the scan now runs here, on the image built
@@ -124,8 +124,8 @@ jobs:
           echo "built image: kumbuka-worklist:ci $IMAGE_ID"
 
       # AN IMAGE WITHOUT ITS APPLICATION IS NEVER GREEN. Checked on the image id
-      # the build step printed, before any gate, scan or push reads the image: a
-      # .dockerignore or an empty build context that left the application out
+      # the build step printed, before any gate, scan or push reads the image: a.
+      # dockerignore or an empty build context that left the application out
       # stops here, by name.
       - name: start file check (the application is in the image)
         uses: Kumbuka-ai/workflows/.github/actions/image-startfile-check@c15f2c30db0c607be7c6ebb9f940f02ebd35182e # main

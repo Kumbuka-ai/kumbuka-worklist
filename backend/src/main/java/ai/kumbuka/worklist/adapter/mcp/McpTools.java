@@ -32,10 +32,10 @@ import java.util.Optional;
  * {@link SurfaceDeclaration}: its name, its arguments with their JSON types,
  * which are required, the fixed value sets, and the texts the message bundles
  * hold for the verb, each argument and each value. Nothing here says anything
- * of its own, so the tool list and the declaration cannot drift apart (ADR-0039).
+ * of its own, so the tool list and the declaration cannot drift apart.
  *
  * <p><strong>A tool is named {@code worklist_<verb>}</strong>, the identity the
- * declaration publishes for the call (C4.2, DEC-0043 R1). The bare verb a tool
+ * declaration publishes for the call. The bare verb a tool
  * was named by before is still taken on {@code tools/call} and never listed;
  * it goes in the breaking step of the service, with the other old forms.
  *
@@ -100,7 +100,7 @@ public final class McpTools {
      *
      * <p>Closed rather than open, deliberately: an argument this surface does not
      * know is one a caller believes in, and it is refused by name rather than
-     * accepted and ignored (DEC-0043 R4). A fixed value set is closed with
+     * accepted and ignored. A fixed value set is closed with
      * {@code enum}, every declared value in it (C4.7), and {@code oneOf} carries
      * a description per value; an argument the declaration leaves open in the
      * tool list -- the view -- carries none. A bound travels as JSON Schema

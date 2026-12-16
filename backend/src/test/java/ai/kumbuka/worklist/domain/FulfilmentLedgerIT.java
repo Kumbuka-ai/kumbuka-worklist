@@ -211,7 +211,7 @@ class FulfilmentLedgerIT {
 
         WorklistException reopen = refusalFrom(() -> update(item, Map.of("status", "open")));
         assertThat(reopen.reason())
-            .as("nothing reopens a closed item (TAR-0002 B20), so its close date stands")
+            .as("nothing reopens a closed item, so its close date stands")
             .isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
         assertThat(items.read(scope, item).get("close_date")).isNotNull();
 
@@ -280,7 +280,7 @@ class FulfilmentLedgerIT {
     @Test
     void k4_a_booking_on_a_withdrawn_identifier_is_taken() throws SQLException {
         // The criteria are content, written while the item is a draft and
-        // frozen at submit (REA-0011 D13): criterion 2 is withdrawn before.
+        // frozen at submit: criterion 2 is withdrawn before.
         UUID item = (UUID) items.create(scope, CALLER, Map.of(
                 "title", "a criterion withdrawn", "status", "open",
                 "criteria", List.of(Map.of("text", "criterion 1"), Map.of("text", "criterion 2"))))
@@ -365,7 +365,7 @@ class FulfilmentLedgerIT {
     }
 
     // ====================================================================
-    // A draft takes no booking (REA-0011 Annex A1)
+    // A draft takes no booking
     // ====================================================================
 
     @Test

@@ -54,7 +54,7 @@ public record ArgumentsPayload(Map<String, Object> values) {
                 : Optional.of(new ArgumentsPayload(Collections.unmodifiableMap(read)));
         } catch (JsonProcessingException e) {
             // The parser's own message quotes the body back, so it stays in
-            // here (DEC-0043 R18).
+            // here.
             throw new SurfaceException(RefusalCode.PAYLOAD_MALFORMED);
         }
     }
@@ -63,10 +63,10 @@ public record ArgumentsPayload(Map<String, Object> values) {
      * The arguments of a body, under the names the verb declares.
      *
      * <p>A name the verb does not declare is refused as {@code
-     * ARGUMENT_UNKNOWN} with the declared names under {@code accepts}
-     * (DEC-0043 R4, R19), so nothing is accepted and dropped. A name that
+     * ARGUMENT_UNKNOWN} with the declared names under {@code accepts},
+     * so nothing is accepted and dropped. A name that
      * arrived as JSON {@code null} is left out, which makes it the same call
-     * as one that never sent it (R17). An absent body is an empty one.
+     * as one that never sent it. An absent body is an empty one.
      */
     public static ArgumentsPayload declared(ObjectMapper json, @Nullable String body,
                                             String... declared) {

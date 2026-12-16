@@ -188,12 +188,12 @@ class ScopeOpeningProbeIT {
     /**
      * A scope opened without a number reads back its settings: the pointer
      * empty and the default column set empty, and none of the four
-     * cardinality numbers of the running service (TAR-0002 B11).
+     * cardinality numbers of the running service.
      *
      * <p>The row in the store carries the defaults V32 gives the four
-     * columns, which are the constants of REA-0011 D9 — the values the
+     * columns, which are the platform's planning constants — the values the
      * previous image, which still reads the columns, finds at a row this
-     * release writes. The four numbers below are written here from D9.
+     * release writes. The four numbers below are written here from those constants.
      */
     @Test
     void a_scope_opened_without_a_number_reads_back_its_settings() throws SQLException {

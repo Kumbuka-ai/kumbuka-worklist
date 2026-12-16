@@ -42,8 +42,8 @@ import java.util.UUID;
  * write of the criteria decide one after the other. An item in the phase
  * open, in progress or closed takes a booking in any status: the ledger
  * records the contract an instance entered, and the contract outlives the
- * item (REA-0011 S13). A draft takes none, since no instance works on what
- * was never submitted (REA-0011 Annex A1), and is refused by state.
+ * item. A draft takes none, since no instance works on what
+ * was never submitted, and is refused by state.
  *
  * <h2>Append only</h2>
  *
@@ -70,7 +70,7 @@ import java.util.UUID;
 public class FulfilmentService {
 
     /*
-     * Nothing here logs (DEC-0051, C4). A booking answers a Written carrying
+     * Nothing here logs. A booking answers a Written carrying
      * the entries it stored, and the surface that called it writes the line:
      * never the instance address, the evidence or the actor.
      */

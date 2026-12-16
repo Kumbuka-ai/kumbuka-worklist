@@ -75,7 +75,7 @@ class ItemFieldsTest {
      * enum, so a further axis was a code change. They travel inside
      * {@code attributes} now, under the key they were declared with, and a
      * further one of them is a row. {@code priority} is a field again since the
-     * property core (DEC-0037 C3), with the standard's value set; a scope's
+     * property core, with the standard's value set; a scope's
      * own attribute of that key stays inside {@code attributes}.
      */
     @Test
@@ -209,8 +209,8 @@ class ItemFieldsTest {
     @Test
     void relations_are_normalised_to_a_sorted_distinct_set_of_typed_edges() {
         String type = "blocks";
-        String one = "worklist://kumbuka/item/10";
-        String two = "worklist://kumbuka/item/20";
+        String one = "worklist://acme/item/10";
+        String two = "worklist://acme/item/20";
 
         List<Map<String, Object>> normalised = ItemFields.relations(List.of(
             Map.of("type", type, "item", two),
@@ -247,7 +247,7 @@ class ItemFieldsTest {
     }
 
     /**
-     * An option travels by its name, not by an identity (ADR-0042 stage R3):
+     * An option travels by its name, not by an identity:
      * a uuid where an option's name is expected is a form refusal, as it is
      * for a status, a workstream or a relation type. This case replaces the
      * one that accepted an option's identity in either shape, which went with
@@ -271,7 +271,7 @@ class ItemFieldsTest {
     }
 
     // ------------------------------------------------------------------
-    // The property core (DEC-0037 C3, TAR-0002 Annex A2).
+    // The property core.
     // ------------------------------------------------------------------
 
     /**
@@ -352,7 +352,7 @@ class ItemFieldsTest {
             assertThat(Field.byCanonicalName(Addressed.ITEM, name)).isPresent();
             assertThat(Field.byCanonicalName(Addressed.ITEM, name).orElseThrow()
                 .settableOn(Addressed.ITEM))
-                .as("%s is set by the service (TAR-0002 B4)", name)
+                .as("%s is set by the service", name)
                 .isFalse();
         }
     }
@@ -380,14 +380,14 @@ class ItemFieldsTest {
     /**
      * The predicates are an object of the read answer, set by the service
      * from the status: read-only, and an echo with its members in another
-     * order is still the value held (REA-0011 S3).
+     * order is still the value held.
      */
     @Test
     void the_predicates_are_read_only_and_compare_as_an_object() {
         assertThat(Field.byCanonicalName(Addressed.ITEM, "predicates"))
             .contains(Field.PREDICATES);
         assertThat(Field.PREDICATES.settableOn(Addressed.ITEM))
-            .as("a predicate holds because the status declares it (REA-0011 D1)")
+            .as("a predicate holds because the status declares it")
             .isFalse();
 
         Map<String, Object> held = new java.util.LinkedHashMap<>();
@@ -421,7 +421,7 @@ class ItemFieldsTest {
 
         assertThat(Selector.TOKEN_PATTERN.matcher("FEAT").matches())
             .as("upper case is REJECTED and never folded. That is a decision taken with "
-                + "the view model, not a discovery: ADR-0009 fixes the four address parts "
+                + "the view model, not a discovery: the address form fixes four address parts "
                 + "and says nothing about the case of the selector, and the rest of the "
                 + "address settles it the same way — the scope is a DNS label, and folding "
                 + "would make two strings resolve to one selector")
@@ -571,7 +571,7 @@ class ItemFieldsTest {
     }
 
     // ------------------------------------------------------------------
-    // The acceptance criteria (REA-0011 S12, D14).
+    // The acceptance criteria.
     // ------------------------------------------------------------------
 
     /** The item the criteria below are written to, as its complete address. */
@@ -625,7 +625,7 @@ class ItemFieldsTest {
     }
 
     /**
-     * The next identifier counts withdrawn criteria (D14: never reissued).
+     * The next identifier counts withdrawn criteria (never reissued).
      * RED PROBE: an allocation over the living criteria alone answers 2 here.
      */
     @Test
@@ -787,7 +787,7 @@ class ItemFieldsTest {
     }
 
     // ------------------------------------------------------------------
-    // Cancelled references (REA-0011 D15): matched by content, never by place
+    // Cancelled references: matched by content, never by place
     // ------------------------------------------------------------------
 
     /**

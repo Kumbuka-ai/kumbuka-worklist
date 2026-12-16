@@ -17,8 +17,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>{@link #blocks} is the property of a type the platform reasons about,
  * and one type more carries a meaning of the platform: the type named
- * {@link #DUPLICATE_OF}, which closes the item that carries it (TAR-0002 B5,
- * REA-0011 D18). Everything else a type means belongs to the scope, and the
+ * {@link #DUPLICATE_OF}, which closes the item that carries it.
+ * Everything else a type means belongs to the scope, and the
  * platform never asks.
  *
  * <p>That single boolean is what makes readiness answerable at all. The
@@ -40,8 +40,8 @@ import org.jspecify.annotations.Nullable;
 public class RelationType extends DeclaredValue {
 
     /**
-     * The name under which the platform recognises the duplicate relation
-     * (DEC-0037 C6, REA-0011 D18): setting it closes the source item into the
+     * The name under which the platform recognises the duplicate relation:
+     * setting it closes the source item into the
      * type's {@link #targetStatusPk}, as closed and not successful.
      */
     public static final String DUPLICATE_OF = "duplicate_of";

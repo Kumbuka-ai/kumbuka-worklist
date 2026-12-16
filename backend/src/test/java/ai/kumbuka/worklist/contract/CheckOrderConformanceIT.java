@@ -32,8 +32,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The check order at the entrance of the surface: grammar and argument form,
  * then the scope's visibility and the permission, then the object rules of the
- * scope, then the vocabulary, then the object (C1.3, C8.7, DEC-0042,
- * DEC-0054), and before all of it the routes the framework does not carry
+ * scope, then the vocabulary, then the object,
+ * and before all of it the routes the framework does not carry
  * (C3.3, C8.3) and the names no scope may carry (C3.2).
  *
  * <p>A scope the caller cannot see answers {@code NOT_FOUND} whatever else that
@@ -86,7 +86,7 @@ class CheckOrderConformanceIT {
         calls.put("worklist_relate", Map.of("address", ADDRESS, "conflict_token", "stale",
             "to_item", ADDRESS, "type", "never-declared"));
         calls.put("worklist_send", Map.of("address", ADDRESS));
-        // The transitions of an item (REA-0011 D1): an undeclared status and a
+        // The transitions of an item: an undeclared status and a
         // missing reason are scope-dependent defects too.
         calls.put("worklist_submit", Map.of("address", ADDRESS, "conflict_token", "stale"));
         calls.put("worklist_start", Map.of("address", ADDRESS, "conflict_token", "stale",
@@ -181,7 +181,7 @@ class CheckOrderConformanceIT {
     }
 
     /**
-     * The permission before the object rules (C8.7, DEC-0054): the lock of a
+     * The permission before the object rules: the lock of a
      * scope is decided after the permission the door declares. A write into a
      * locked scope by a caller whose permissions are to read only is answered
      * with the permission refusal, and by a caller holding the write
@@ -217,7 +217,7 @@ class CheckOrderConformanceIT {
      * the framework's 404 as {@code NOT_FOUND} without {@code data}, its 405 as
      * {@code VERB_NOT_CARRIED} with {@code Allow} and {@code data.accepts}. The
      * security layer's 401 is handed back as it is: the authentication
-     * exception of DEC-0042.
+     * exception of the service contract.
      */
     @Test
     void a_route_the_framework_does_not_carry_answers_in_the_envelope() {

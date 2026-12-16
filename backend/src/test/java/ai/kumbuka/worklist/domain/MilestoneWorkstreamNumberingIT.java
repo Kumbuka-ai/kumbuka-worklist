@@ -22,8 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
- * The milestone counter runs scope-wide again after V12 (2026-09-09,
- * TAR-0002 section 4, REQ-0148 obsolete). This suite keeps the checks
+ * The milestone counter runs scope-wide again after V12. This suite keeps the checks
  * that survive the rollback:
  *
  * <ul>

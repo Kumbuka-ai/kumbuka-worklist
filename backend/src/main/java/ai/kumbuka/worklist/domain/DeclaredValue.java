@@ -73,7 +73,7 @@ public abstract class DeclaredValue extends TenantScoped {
 
     /**
      * The row's identity inside this service: the surrogate every key onto it
-     * targets (ADR-0042), allocated by the store, never part of an answer.
+     * targets, allocated by the store, never part of an answer.
      */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

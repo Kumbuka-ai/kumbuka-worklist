@@ -59,7 +59,7 @@ import java.util.function.Consumer;
 public class MilestoneService extends PlanningService {
 
     /*
-     * Nothing here logs (DEC-0051, C4). A write answers a Written, and the
+     * Nothing here logs. A write answers a Written, and the
      * surface that called it writes the line exactly when it stored something.
      */
 
@@ -77,7 +77,7 @@ public class MilestoneService extends PlanningService {
     /** Matching {@code ck_milestone_mission_length} from V7. */
     static final int MISSION_MAX = 1500;
 
-    /** The argument a refusal about the addressed milestone names (DEC-0043 R18). */
+    /** The argument a refusal about the addressed milestone names. */
     private static final String ADDRESS = "address";
 
     /**
@@ -327,7 +327,7 @@ public class MilestoneService extends PlanningService {
     /**
      * A closed milestone takes no further write: an update, a reopening
      * through its status, and a second close are transitions its state
-     * refuses, and {@code read} is the call it keeps open (DEC-0043). The
+     * refuses, and {@code read} is the call it keeps open. The
      * same decision names the open calls ({@link Milestone#open}).
      */
     private static void refuseClosed(Milestone milestone) {

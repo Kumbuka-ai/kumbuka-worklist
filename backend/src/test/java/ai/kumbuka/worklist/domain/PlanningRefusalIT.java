@@ -72,8 +72,8 @@ class PlanningRefusalIT {
 
     /**
      * No planning write is refused because the settings row is missing
-     * (TAR-0002, the running service's deviation "refuses a write to a scope
-     * without a settings row"), and none of them writes the row: a scope whose
+     * (an earlier deviation of the running service "refused a write to a
+     * scope without a settings row"), and none of them writes the row: a scope whose
      * views are open and whose settings were never written creates a
      * milestone and an iteration, plans an item and closes the iteration, and
      * its settings still read as absent afterwards. A read writes nothing.
@@ -130,7 +130,7 @@ class PlanningRefusalIT {
 
     /**
      * A scope opens without a number, and reads back its settings: the pointer
-     * empty and the column set it was opened with (TAR-0002 B11). The four
+     * empty and the column set it was opened with. The four
      * cardinality numbers of the running service are gone from the settings:
      * the answer carries none of them, and a write naming one is refused as a
      * write naming any other field the settings do not carry ({@code motto},
@@ -454,8 +454,7 @@ class PlanningRefusalIT {
     /**
      * A closed milestone takes no further write: {@code update} and a second
      * {@code close} are transitions its state refuses, answered as
-     * {@code TRANSITION_REFUSED} (DEC-0043; the commissioner's decision of
-     * 2026-11-18). The code is compared by its name, written here from the
+     * {@code TRANSITION_REFUSED}. The code is compared by its name, written here from the
      * contract. Read stays open.
      */
     @Test

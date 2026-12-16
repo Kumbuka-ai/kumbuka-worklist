@@ -29,8 +29,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The acceptance criteria at the surface, over REST and MCP (REA-0011 S12,
- * D14).
+ * The acceptance criteria at the surface, over REST and MCP.
  *
  * <p>What the domain cases in {@code AcceptanceCriteriaIT} cannot show: that
  * the entries travel as JSON in the form a read answers and come back in it,

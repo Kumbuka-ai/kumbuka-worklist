@@ -55,7 +55,7 @@ import java.util.UUID;
 public class ScopeDirectory {
 
     /*
-     * Nothing here logs (DEC-0051, C4). The two anomalies this class finds --
+     * Nothing here logs. The two anomalies this class finds --
      * a scope that does not resolve, a session that is not bound -- are
      * written at WARN by the surface where their refusal arrives, by the
      * reason code, and never with the slug, which is the caller's.
@@ -90,7 +90,7 @@ public class ScopeDirectory {
      * <p>Two and three cannot be swapped with one: everything after the first
      * question is said only about a scope the read contract has already
      * published to this subject, which is what keeps a distinguishable answer
-     * from becoming an enumeration oracle (ADR-0011).
+     * from becoming an enumeration oracle.
      *
      * <p>Whether the subject may read or write at all is not among them. That
      * is the permission the calling door declares, and the permission check

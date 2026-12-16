@@ -16,10 +16,10 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * The community edition's mapping from the platform's system roles to this
- * service's permissions: code, not configuration.
+ * This service's own mapping from the platform's system roles to its
+ * permissions: code, not configuration.
  *
- * <p>The community edition knows the fixed system roles and nothing else: no
+ * <p>The service on its own knows the fixed system roles and nothing else: no
  * role of a tenant's own, no role per scope, no personal role. A role it maps
  * grants its permissions tenant-wide; which scopes a call may address is the
  * other half of the facts, read from the platform's scope view. Every role this

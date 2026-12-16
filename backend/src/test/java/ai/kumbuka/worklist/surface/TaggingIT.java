@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The two tag verbs, the field {@code tags} and the filter {@code tag}, end to
- * end over REST and MCP (sprint/210).
+ * end over REST and MCP.
  *
  * <p>The vocabulary is staged in {@code platform.tag} of the substrate, the way
  * the platform holds it, and read by the service through
@@ -174,7 +174,7 @@ class TaggingIT {
 
     /**
      * A draft and an open item take tags; a closed item takes no write, the
-     * tag verbs included, and refuses them by its state (REA-0011 D6, D8).
+     * tag verbs included, and refuses them by its state.
      */
     @Test
     void a_draft_takes_tags_and_a_closed_item_refuses_them_by_its_state() {
@@ -372,7 +372,7 @@ class TaggingIT {
     // Fixtures
     // =======================================================================
 
-    /** A draft, as every create makes one (REA-0011 D12). */
+    /** A draft, as every create makes one. */
     private static long createItem(String title) {
         Response created = given().contentType(ContentType.JSON)
             .body(Map.of("title", title, "status", OPEN))

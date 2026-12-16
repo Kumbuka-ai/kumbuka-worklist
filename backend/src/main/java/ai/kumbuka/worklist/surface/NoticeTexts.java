@@ -22,7 +22,7 @@ import java.util.Map;
  * write, a finding of {@code validate} -- and never a sentence. This class
  * replaces each one with the text of the {@link Notices} bundle method named
  * after the constant in lower camel case, so the words are the bundle's and the
- * answer carries nothing a call sent (DEC-0043 R18).
+ * answer carries nothing a call sent.
  */
 public final class NoticeTexts {
 

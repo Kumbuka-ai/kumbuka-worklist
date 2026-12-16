@@ -256,17 +256,17 @@ class PlanningDomainIT {
     }
 
     // ==================================================================
-    // Probe 3 — the platform constants of planning (REA-0011 D9).
+    // Probe 3 — the platform constants of planning.
     // ==================================================================
 
     /**
      * The hundred-and-first OPEN iteration of a scope is refused with the
-     * cardinality code; a closed iteration does not count (D9, D8).
+     * cardinality code; a closed iteration does not count.
      *
      * <p>The numbers are written here from D9 and from nowhere in the code.
      * The scope's settings carry no number: the scope was opened with none.
-     * No write below the constant carries a warning (TAR-0002 B11: the
-     * constants surface only as a refusal).
+     * No write below the constant carries a warning (the constants surface
+     * only as a refusal).
      */
     @Test
     void the_hundred_and_first_open_iteration_is_refused_and_a_closed_one_does_not_count() {
@@ -285,7 +285,7 @@ class PlanningDomainIT {
             .as("the hundred-and-first open iteration, with one closed one beside the hundred")
             .isEqualTo(WorklistException.Reason.CARDINALITY_EXCEEDED);
         assertThat(refusal.offenders())
-            .as("the constant travels in no refusal member (DEC-0043 R18)")
+            .as("the constant travels in no refusal member")
             .isEmpty();
 
         assertThat(Pages.all(scope, Selector.ITERATION, iterations::query))
@@ -296,7 +296,7 @@ class PlanningDomainIT {
 
     /**
      * The thousand-and-first membership of an iteration is refused with the
-     * same code; a dropped membership does not count (D9, D8).
+     * same code; a dropped membership does not count.
      *
      * <p>A thousand items are planned, the next is refused, one membership is
      * dropped through {@code unplan}, and then the refused item goes through:
@@ -387,7 +387,7 @@ class PlanningDomainIT {
 
     /**
      * Planning sets no condition on an item but its phase, open or in
-     * progress (TAR-0002 B9, REA-0011 Annex A1): an open item without a
+     * progress: an open item without a
      * milestone, an item whose status is not actionable, and an item whose
      * milestone is off the product path all enter an open iteration. A closed
      * item is refused as before, and a draft as well, each naming the address
@@ -420,7 +420,7 @@ class PlanningDomainIT {
             .isEqualTo(WorklistException.Reason.ITEM_UNPLANNABLE);
         assertThat(refusal.offenders())
             .as("the refusal names the address, never the status it found: a status name "
-                + "is the tenant's vocabulary (DEC-0043 R18)")
+                + "is the tenant's vocabulary")
             .containsExactly("address");
         assertThat(memberships.query(scope)).doesNotContain(closed);
 
@@ -754,7 +754,7 @@ class PlanningDomainIT {
     /**
      * An item in the status given: submitted, so that it stands in the phase
      * open, and closed into the status where the status is bound to the phase
-     * closed (REA-0011 D11, D12).
+     * closed.
      */
     private UUID item(String title, Long statusId) {
         // The item view, declared before anything is created under it: an item

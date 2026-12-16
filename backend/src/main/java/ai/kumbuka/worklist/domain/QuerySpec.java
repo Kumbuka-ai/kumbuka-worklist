@@ -29,7 +29,7 @@ import java.util.UUID;
  * of the construction: an MCP client that sends the filter as a JSON string, or
  * a page size as {@code "10"}, reaches the same reading a REST query string
  * does, rather than an {@code instanceof} that falls through to "no filter" and
- * answers the whole set (REQ-0156).
+ * answers the whole set.
  *
  * <p>Nothing differs between the transports: both offer every sort a view
  * declares, because the tool schema is a projection of the declaration and
@@ -39,7 +39,7 @@ import java.util.UUID;
  *
  * Every refusal raised here names the argument under its offenders and in its
  * message, says which form the argument takes, and ends on the act that
- * corrects the call, stated as what to do (DEC-0042). None repeats the value
+ * corrects the call, stated as what to do. None repeats the value
  * the caller sent: a refusal is logged, a value can be content, and the caller
  * still holds what it sent. Each message is built in one place per refusal, so
  * it can move to a catalogue of the service's messages as it stands.
@@ -134,7 +134,7 @@ public record QuerySpec(@Nullable Object filter, @Nullable Object pageSize, @Nul
 
     /**
      * Refuses a name that is no argument of {@code query}. The names that
-     * arrived are the caller's and never come back (DEC-0043 R19); the answer
+     * arrived are the caller's and never come back; the answer
      * lists the arguments {@code query} declares.
      */
     private static void refuseUntaken(List<String> untaken) {
@@ -160,7 +160,7 @@ public record QuerySpec(@Nullable Object filter, @Nullable Object pageSize, @Nul
             String name = String.valueOf(entry.getKey());
             Object value = entry.getValue();
             if (value == null) {
-                // DEC-0043 R17: a filter sent as null is a filter left out.
+                // A filter sent as null is a filter left out.
                 continue;
             }
             if (value instanceof Map || value instanceof Collection) {

@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A refusal by state names the state and the calls open on the refused
- * object (service contract C8.7, DEC-0043): {@code data.state} as the
+ * object (service contract C8.7): {@code data.state} as the
  * object's own read would answer it, and {@code data.next} as an answer
  * names it, in the names of the caller's surface.
  *
@@ -179,8 +179,8 @@ class StateRefusalIT {
     }
 
     /**
-     * A closed item takes no write, and its one open call is {@code read}
-     * (REA-0011 D6, D8): the refusal names the phase {@code closed}. A draft
+     * A closed item takes no write, and its one open call is {@code read}:
+     * the refusal names the phase {@code closed}. A draft
      * refuses a status of the phase closed, and names its own phase and the
      * calls open on a draft.
      */

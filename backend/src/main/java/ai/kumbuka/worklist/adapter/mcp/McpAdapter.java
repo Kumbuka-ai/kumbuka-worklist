@@ -194,8 +194,8 @@ public class McpAdapter {
             case "ping" -> result(id, new EmptyPayload());
             case "tools/list" -> result(id, new ToolListPayload(McpTools.declared()));
             case "tools/call" -> call(id, arguments(request, "params"));
-            // The method that arrived is the caller's and never comes back
-            // (DEC-0043 R19); the answer names the methods this server speaks.
+            // The method that arrived is the caller's and never comes back;
+            // the answer names the methods this server speaks.
             default -> error(id, METHOD_NOT_FOUND, protocol().methodUnknown(),
                 null);
         };
@@ -219,8 +219,8 @@ public class McpAdapter {
     private Response call(Object id, Map<String, Object> params) {
         Optional<String> verb = string(params, KEY_NAME).flatMap(McpTools::verbOf);
         if (verb.isEmpty()) {
-            // The tool name that arrived is the caller's and never comes back
-            // (DEC-0043 R19); the answer names the tools this server declares.
+            // The tool name that arrived is the caller's and never comes back;
+            // the answer names the tools this server declares.
             return error(id, INVALID_PARAMS, protocol().toolUnknown(),
                 new RpcErrorDataPayload(McpTools.names()));
         }
@@ -272,7 +272,7 @@ public class McpAdapter {
             PlatformLog.assistantDomainRefused(PlatformLog.Reason.of(absent.reason()));
             return content(RefusalPayload.of(absent, attempted), true);
         } catch (RuntimeException e) {
-            // DEC-0043 R13: a defect answers as one, with a reference the log
+            // A defect answers as one, with a reference the log
             // line shares, and nothing the exception said.
             return content(RefusalPayload.unexpected(UnexpectedFailures.logged(called, e),
                 attempted), true);
@@ -282,7 +282,7 @@ public class McpAdapter {
     /**
      * The WARN line of a refusal that is a statement about the deployment
      * rather than about the call (C13.3), in the words the REST surface writes
-     * it in: the directory that finds the anomaly logs nothing (DEC-0051, C4),
+     * it in: the directory that finds the anomaly logs nothing,
      * so it is written where its refusal arrives, by the code alone.
      */
     private static void warnOnTheDeployment(WorklistException.Reason reason,
@@ -298,7 +298,7 @@ public class McpAdapter {
 
     /**
      * A domain refusal in the envelope. A stale token carries the object as it
-     * stands (DEC-0041), a refusal by state the object's state and the calls
+     * stands, a refusal by state the object's state and the calls
      * open on it (C8.7), and a refusal of the caller's role the calls open to
      * it on the object (C8.7), each read again at the address the call named,
      * now that the refused write has rolled back. A call that names no address
@@ -367,7 +367,7 @@ public class McpAdapter {
     /**
      * The arguments that arrived with a value.
      *
-     * <p>DEC-0043 R17: JSON {@code null} on an argument means the argument is
+     * <p>JSON {@code null} on an argument means the argument is
      * absent. Dropping the null-valued names here, once, before any verb reads
      * them, makes "null and absent answer alike" a property of the
      * construction: an optional argument then takes its default and a
@@ -385,8 +385,8 @@ public class McpAdapter {
 
     /**
      * Refuses a name the tool does not declare, at the top level of its
-     * arguments (DEC-0043 R4). The answer names the arguments the tool
-     * declares and never the name that arrived (R19); nothing is accepted and
+     * arguments. The answer names the arguments the tool
+     * declares and never the name that arrived; nothing is accepted and
      * discarded. A form fault, decided before any scope is resolved (C1.3).
      */
     private static void requireDeclared(List<String> declared, Map<String, Object> in) {
@@ -419,7 +419,7 @@ public class McpAdapter {
             case "plan" -> plan(in);
             case "unplan" -> unplan(in);
 
-            // Built by SPRINT_171.2, addressed at the item view.
+            // Addressed at the item view.
             case "relate" -> relate(in);
             case "unrelate" -> unrelate(in);
             case "validate" -> validate(in);
@@ -445,7 +445,7 @@ public class McpAdapter {
 
     /**
      * A create, always of a draft where it creates an item: the assistant
-     * surface creates and submits in two acts (TAR-0002 B12), so the tool
+     * surface creates and submits in two acts, so the tool
      * declares no {@code submit} and an argument of that name is refused as
      * one the tool does not declare.
      */

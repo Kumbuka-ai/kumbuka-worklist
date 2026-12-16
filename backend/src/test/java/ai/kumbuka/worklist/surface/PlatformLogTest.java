@@ -24,8 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The lines of a milestone demotion and of an edge, as the platform facade
- * writes them: by the numbers the service allocated and the scope's id
- * (DEC-0051, C13.2).
+ * writes them: by the numbers the service allocated and the scope's id.
  *
  * <p>The expected texts are written here from the order that brought the
  * lines back, not read off the facade.

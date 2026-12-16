@@ -266,7 +266,7 @@ class FulfilmentSurfaceIT {
 
     /**
      * A draft takes no booking: no instance works on what was never
-     * submitted (REA-0011 Annex A1). It is named no book, and a booking is
+     * submitted. It is named no book, and a booking is
      * refused by its state.
      */
     @Test
@@ -296,7 +296,7 @@ class FulfilmentSurfaceIT {
 
     /**
      * An open item with criteria 1 to {@code count}: created over REST and
-     * submitted in the same act (REA-0011 D12).
+     * submitted in the same act.
      */
     private static long createItem(int count) {
         List<Map<String, Object>> criteria = new java.util.ArrayList<>();

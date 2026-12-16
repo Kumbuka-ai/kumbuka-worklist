@@ -75,8 +75,8 @@ public enum CustomMethod {
 
     // ---- Carried, at item depth: the transitions of an item --------------
     //
-    // Each presents the item's conflict token and moves its phase
-    // (REA-0011 D1); only the item view answers to them.
+    // Each presents the item's conflict token and moves its phase;
+    // only the item view answers to them.
 
     SUBMIT("submit", Depth.ITEM, Kind.CARRIED),
     DISCARD("discard", Depth.ITEM, Kind.CARRIED),
@@ -96,7 +96,7 @@ public enum CustomMethod {
      */
     ADVANCE("advance", Depth.COLLECTION, Kind.CARRIED),
 
-    // ---- Carried, at item depth (built by SPRINT_171.2) -----------------
+    // ---- Carried, at item depth ----------------------------------------
     //
     // Each answers by acting. The graph verbs sit at item depth with the
     // source as the address; their ratified form is a sub-collection, and this
@@ -125,7 +125,7 @@ public enum CustomMethod {
     // ---- Carried, at item depth: the addenda -----------------------------
     //
     // An append-only text beside the item's frozen content that presents no
-    // conflict token, as the tags and the ledger (REA-0011 D1, D13). Only the
+    // conflict token, as the tags and the ledger. Only the
     // item view answers to it.
 
     ADDENDUM("addendum", Depth.ITEM, Kind.CARRIED),

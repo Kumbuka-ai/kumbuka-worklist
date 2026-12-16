@@ -12,8 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * What a listing answers: one page of objects, and where the listing goes on
- * (ADR-0049, C9.2).
+ * What a listing answers: one page of objects, and where the listing goes on.
  *
  * @param objects    the objects of this page, in the order asked for
  * @param nextCursor the cursor of the next page; empty on the last page, which

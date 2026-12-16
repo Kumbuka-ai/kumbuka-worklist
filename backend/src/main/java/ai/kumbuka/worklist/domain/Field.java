@@ -103,7 +103,7 @@ public enum Field {
     /**
      * The row's identity, from the insert onward. Never set by a caller.
      *
-     * <p>Carried by the primary objects only (ADR-0042): a membership is named
+     * <p>Carried by the primary objects only: a membership is named
      * by its iteration and item, the settings by their scope, and neither has
      * an identity of its own to show.
      */
@@ -180,7 +180,7 @@ public enum Field {
     DESCRIPTION("description", Set.of(ITEM, ITERATION), Set.of(ITEM, ITERATION)),
 
     /**
-     * The acceptance criteria of an item (REA-0011 S12, D14), as a list of
+     * The acceptance criteria of an item, as a list of
      * entries carrying the criterion's {@code address}
      * {@code worklist://<scope>/item/<n>/criterion/<k>} and its {@code text},
      * and nothing else; answered by identifier, living criteria only, and an
@@ -212,7 +212,7 @@ public enum Field {
     STATUS("status", Set.of(ITEM, MILESTONE), Set.of(ITEM, MILESTONE)),
 
     /**
-     * The phase of an item, one of {@link Phase#tokens()} (REA-0011 D11).
+     * The phase of an item, one of {@link Phase#tokens()}.
      *
      * <p>Read-only: a phase moves through a transition alone -- {@code submit},
      * {@code start}, {@code return}, {@code close} -- and never through
@@ -222,7 +222,7 @@ public enum Field {
     PHASE("phase", Set.of(ITEM), Set.of()),
 
     /**
-     * The predicates an item answers (TAR-0002 B3, Annex A1), as one object:
+     * The predicates an item answers, as one object:
      * {@code closed}, {@code actionable} and {@code in_progress} always;
      * {@code successful} only where {@code closed} holds; {@code reviewed},
      * {@code approved} and {@code verified} only where the item's scope uses
@@ -232,7 +232,7 @@ public enum Field {
      * <p>Read-only: {@code closed} and {@code in_progress} are a projection
      * of the item's {@link #PHASE}, which a transition moves, and the others
      * hold because the status declares them, and the status changes through
-     * {@code update} (REA-0011 D1). A read answer sent back with it unchanged
+     * {@code update}. A read answer sent back with it unchanged
      * is accepted, as every read-only field is.
      */
     PREDICATES("predicates", Set.of(ITEM), Set.of()),
@@ -250,8 +250,7 @@ public enum Field {
 
     /**
      * The external pointers, as an ordered list of entries carrying an
-     * optional {@code label} and a {@code target}; the active ones alone
-     * (REA-0011 D15).
+     * optional {@code label} and a {@code target}; the active ones alone.
      *
      * <p>Written as a whole and matched by content: an entry the list leaves
      * out is cancelled, a new one gets a row of its own, and no entry is ever
@@ -271,14 +270,14 @@ public enum Field {
      *
      * <p>Set as a whole. An edge that leaves the set is cancelled and never
      * deleted, and one that re-enters is asserted again on the row that was
-     * already there. Only active edges are answered here (REA-0011 D15).
+     * already there. Only active edges are answered here.
      */
     RELATIONS("relations", Set.of(ITEM), Set.of(ITEM)),
 
     /**
      * How many references of the item are cancelled: answered on every read,
-     * beside {@link #REFERENCES}, which holds the active ones alone
-     * (REA-0011 D15). Read-only; sent back unchanged it is accepted, as every
+     * beside {@link #REFERENCES}, which holds the active ones alone.
+     * Read-only; sent back unchanged it is accepted, as every
      * read-only field is.
      */
     CANCELLED_REFERENCES_COUNT("cancelled_references_count", Set.of(ITEM), Set.of()),
@@ -349,7 +348,7 @@ public enum Field {
      * The addenda of an item, in the order they were written, each with
      * {@code text}, {@code author}, {@code delegated_identity} where the call
      * that wrote it carried one, and {@code written_at}; an empty list where
-     * there are none (REA-0011 D13).
+     * there are none.
      *
      * <p>Read-only: an addendum stands beside the item and is not its
      * content. It is written by {@code addendum} alone, append only, on an
@@ -381,9 +380,8 @@ public enum Field {
      * default, and V10 turns the column NOT NULL.
      *
      * <p><strong>A milestone carries none.</strong> It did between
-     * 2026-09-08 and V12, and the edge was retracted — TAR-0002 section 4
-     * (accepted) states that a milestone belongs to no workstream, and
-     * REQ-0148 is obsolete for the same reason. The name is therefore in
+     * 2026-09-08 and V12, and the edge was retracted: a milestone belongs to
+     * no workstream. The name is therefore in
      * {@link #RETRACTED} for a milestone rather than merely absent from
      * this declaration: a caller who still sends it gets the sentence that
      * says what happened, which is not what an unknown name would tell
@@ -398,11 +396,11 @@ public enum Field {
      */
     WORKSTREAM_ID("workstream", Set.of(ITEM), Set.of(ITEM)),
 
-    // --- the item's property core (DEC-0037 C3, TAR-0002 Annex A2) -------
+    // --- the item's property core -------
 
     /**
      * The identity that created the item. Read-only: the service writes the
-     * calling subject at the create (TAR-0002 B4), and a caller who names one
+     * calling subject at the create, and a caller who names one
      * is refused as for any field of the service.
      */
     CREATOR("creator", Set.of(ITEM), Set.of()),
@@ -422,7 +420,7 @@ public enum Field {
 
     /**
      * One of {@code high}, {@code medium}, {@code low}, {@code unassigned}.
-     * Carried only by an item of a scope that uses it (DEC-0037 C5); in any
+     * Carried only by an item of a scope that uses it; in any
      * other scope the answer names none, a value is refused, and a value
      * stored before stays in the column.
      */
@@ -543,7 +541,7 @@ public enum Field {
     /**
      * What a write admitted and wants noticed. No planning write produces a
      * warning today: the platform constants of planning surface only as a
-     * refusal (TAR-0002 B11), so the list is empty on every answer that
+     * refusal, so the list is empty on every answer that
      * carries it.
      *
      * <p>Always present and usually empty, rather than present only when
@@ -599,7 +597,7 @@ public enum Field {
      * the name has been gone long enough to be a typo again.
      */
     // A milestone belongs to no workstream, and several workstreams reach one
-    // milestone together (TAR-0002 section 4). The edge was retracted in the
+    // milestone together. The edge was retracted in the
     // database by V12 and is off the surface too; the edge that stands is the
     // item's. The sentence a caller reads is the catalogue's FIELD_RETRACTED.
     private static final Map<Addressed, Set<String>> RETRACTED = Map.of(
@@ -721,7 +719,7 @@ public enum Field {
 
         if (!unknown.isEmpty()) {
             // The names that arrived are the caller's input and never come
-            // back (DEC-0043 R19): the answer is the fields this object
+            // back: the answer is the fields this object
             // declares, as their argument paths.
             throw new WorklistException(
                 WorklistException.Reason.ARGUMENT_UNKNOWN,

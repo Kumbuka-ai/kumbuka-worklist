@@ -41,11 +41,11 @@ class VerbSurfaceVocabularyTest {
 
     /**
      * The verb set is thirty-two: the catalogue's twenty-four, after its two
-     * reductions, the two tag verbs of sprint/210, {@code book}, the call of
+     * reductions, the two tag verbs, {@code book}, the call of
      * the fulfilment ledger, the four transitions of an item beside
-     * {@code close} (REA-0011 D1): {@code submit}, {@code discard},
-     * {@code start} and {@code return}, and {@code addendum} (REA-0011 D1,
-     * D13). Five of them left this scheme's surface with its target cut, so
+     * {@code close}: {@code submit}, {@code discard},
+     * {@code start} and {@code return}, and {@code addendum}.
+     * Five of them left this scheme's surface with its target cut, so
      * the specification places twenty-seven.
      */
     private static final int PLACED = 27;
@@ -150,7 +150,7 @@ class VerbSurfaceVocabularyTest {
             .toList();
 
         assertThat(named)
-            .as("the catalogue settles on twenty-four verbs after two reductions, sprint/210 "
+            .as("the catalogue settles on twenty-four verbs after two reductions, the tagging "
                 + "adds the two tag verbs, the fulfilment ledger adds book, the lifecycle of "
                 + "an item adds submit, discard, start and return, the addendum adds addendum, "
                 + "and of the thirty-two the twenty-seven that stay are either carried, refused "
@@ -192,8 +192,8 @@ class VerbSurfaceVocabularyTest {
     }
 
     /**
-     * The tool list carries no call of the administration surface (C4.8,
-     * REA-0011 S4 acceptance): no tool is named after one of its calls, and
+     * The tool list carries no call of the administration surface (C4.8): no
+     * tool is named after one of its calls, and
      * the tool list is the carried verb set exactly, as before the surface
      * existed (the assertion above).
      */
@@ -205,7 +205,7 @@ class VerbSurfaceVocabularyTest {
 
         assertThat(administrationTools(declared))
             .as("an agent working a scope cannot change the scope's model through the "
-                + "surface it works on (TAR-0002 B13, D5): a tool named after a call of the "
+                + "surface it works on: a tool named after a call of the "
                 + "administration surface is that change")
             .isEmpty();
     }

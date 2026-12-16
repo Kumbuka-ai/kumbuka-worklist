@@ -37,7 +37,7 @@ import java.util.UUID;
  * model fixes for every item. Title and description are core because every
  * listing and every reader needs them. Status is core because the
  * predicates hang on it. References are core because their form is
- * validated. The property core of DEC-0037 — {@link #creator},
+ * validated. The property core — {@link #creator},
  * {@link #contributor}, {@link #parentNumber}, {@link #priority},
  * {@link #severity} and {@link #closeDate} — is core because the model
  * carries it on every item, under one name and with the value sets of the
@@ -56,10 +56,10 @@ import java.util.UUID;
  * <h2>The phase is a column, the status a reference</h2>
  *
  * {@link #phase()} is the item's place in its lifecycle ({@link Phase}), held
- * here and written by the transitions alone (REA-0011 D11): a status write
+ * here and written by the transitions alone: a status write
  * never moves it, so a change to a scope's vocabulary moves no item between
  * phases. The predicates {@code closed} and {@code in_progress} are a
- * projection of it (TAR-0002 B3).
+ * projection of it.
  *
  * <p>{@link #statusPk} points at a declared {@link ItemStatus} of the phase
  * the item's phase binds it to ({@link Phase#statusPhase()}), carrying
@@ -68,7 +68,7 @@ import java.util.UUID;
  *
  * <h2>The address, and why half of it may be absent</h2>
  *
- * An item is addressed by {@code (scope, selector, number)} — {@code FEAT-51}
+ * An item is addressed by {@code (scope, selector, number)} — {@code item/51}
  * in a scope. Both halves of the selector-and-number pair are null on a raw
  * call-in and are set together when the item is accepted into an address
  * space. That is the intake state rather than a weakened invariant:
@@ -197,7 +197,7 @@ public class Item extends AggregateRoot {
 
     /**
      * Every declared attribute of this item, keyed by the DEFINITION'S
-     * SURROGATE, with an option stored as the option's surrogate (ADR-0042).
+     * SURROGATE, with an option stored as the option's surrogate.
      *
      * <p>Not by its key: a rename of a declaration would otherwise be a data
      * migration, which the separation of identity from name exists to
@@ -213,7 +213,7 @@ public class Item extends AggregateRoot {
     @Column(name = "attributes", nullable = false, columnDefinition = "jsonb")
     public Map<String, Object> attributes = new LinkedHashMap<>();
 
-    // --- the property core (DEC-0037 C3) ----------------------------------
+    // --- the property core ----------------------------------
 
     /**
      * The identity that created the item: the calling subject, written by the

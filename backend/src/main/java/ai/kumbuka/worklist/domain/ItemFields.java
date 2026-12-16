@@ -62,7 +62,7 @@ final class ItemFields {
     static final String ADDRESS = "address";
     /** The key of a criterion entry's text. */
     static final String CRITERION_TEXT = "text";
-    /** The segment of a criterion's address beneath its item (D14). */
+    /** The segment of a criterion's address beneath its item. */
     static final String CRITERION = "criterion";
 
     /** The arguments of {@code book}, as a refusal of it names them. */
@@ -88,14 +88,14 @@ final class ItemFields {
     static final String ADDENDUM_WRITTEN_AT = "written_at";
 
     /**
-     * The members a cancelled reference or relation carries beside its own
-     * (REA-0011 D15): when it ended, who ended it, and why.
+     * The members a cancelled reference or relation carries beside its own:
+     * when it ended, who ended it, and why.
      */
     static final String ENDED_AT = "ended_at";
     static final String ENDED_BY = "ended_by";
     static final String END_REASON = "end_reason";
 
-    /** The keys of the predicates every scope answers (TAR-0002 Annex A1). */
+    /** The keys of the predicates every scope answers. */
     static final String CLOSED = "closed";
     static final String SUCCESSFUL = "successful";
     static final String ACTIONABLE = "actionable";
@@ -129,7 +129,7 @@ final class ItemFields {
      * named by its name, number or token.
      *
      * @param argument the declared argument path the value arrived on, which
-     *                 the refusal names in place of the value (DEC-0043 R18)
+     *                 the refusal names in place of the value
      * @param value    the value, already normalised to text
      */
     static void refuseUuidShape(String argument, Object value) {
@@ -141,10 +141,10 @@ final class ItemFields {
             List.of(argument));
     }
 
-    /** The value set of {@code priority}, from the standard (DEC-0037 C3). */
+    /** The value set of {@code priority}, from the standard. */
     static final List<String> PRIORITIES = List.of("high", "medium", "low", "unassigned");
 
-    /** The value set of {@code severity}, from the standard (DEC-0037 C3). */
+    /** The value set of {@code severity}, from the standard. */
     static final List<String> SEVERITIES =
         List.of("blocker", "critical", "major", "normal", "minor", "unassigned");
 
@@ -287,8 +287,7 @@ final class ItemFields {
     }
 
     /**
-     * How a wanted reference list meets the living one, matched by content
-     * (REA-0011 D15).
+     * How a wanted reference list meets the living one, matched by content.
      *
      * @param kept      per position of the wanted list, the index of the
      *                  living entry that stands there, or {@code -1} where
@@ -369,7 +368,7 @@ final class ItemFields {
      *
      * <p>An entry is the form a read answers: {@code address} and
      * {@code text}, and no other member, because a criterion carries its text
-     * and nothing else (D14). The text is required and is not blank. The
+     * and nothing else. The text is required and is not blank. The
      * address is optional; where it is given it is the complete address of a
      * criterion of THIS item, {@code <item address>/criterion/<k>} with
      * {@code k} a positive number spelled as the service spells it, and no
@@ -436,7 +435,7 @@ final class ItemFields {
     /**
      * The identifier the next new criterion of an item gets: one after the
      * highest the item ever issued, withdrawn criteria counted, so that no
-     * identifier is issued twice (D14). The first is 1.
+     * identifier is issued twice. The first is 1.
      *
      * @param every every criterion the item holds, asserted and withdrawn
      */
@@ -448,7 +447,7 @@ final class ItemFields {
         return highest + 1;
     }
 
-    /** The complete address of criterion {@code k} beneath an item's address (D14). */
+    /** The complete address of criterion {@code k} beneath an item's address. */
     static String criterionAddress(String itemAddress, long number) {
         return itemAddress + "/" + CRITERION + "/" + number;
     }

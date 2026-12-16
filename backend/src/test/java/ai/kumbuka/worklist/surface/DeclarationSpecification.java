@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The counter-probe's own transcription of the worklist declaration (ADR-0039).
+ * The counter-probe's own transcription of the worklist declaration.
  *
  * <p>Written by hand from the verb surface specification, the router's verb
  * catalogue and the refusal model, and importing nothing from the production
@@ -148,7 +148,7 @@ public final class DeclarationSpecification {
         "CONFLICT_TOKEN_MISSING", "CONFLICT_TOKEN_STALE", "ADDRESS_READ_ONLY");
 
     public static final List<Verb> VERBS = List.of(
-        // submit (REA-0011 D12): the REST surface submits the draft in the
+        // submit: the REST surface submits the draft in the
         // same act; a boolean, false by default. TRANSITION_REFUSED: the
         // guard of submit refuses the draft.
         new Verb("worklist_create", "CREATE", "OBJECT_CREATED",
@@ -161,7 +161,7 @@ public final class DeclarationSpecification {
                 "CARDINALITY_EXCEEDED", "IDEMPOTENCY_KEY_REUSED", "TRANSITION_REFUSED"))),
         // fulfilment: the latest entry per criterion and instance, or the
         // whole ledger in booking order. cancelled: a count of the cancelled
-        // references and relations, or with them the entries (REA-0011 D15).
+        // references and relations, or with them the entries.
         new Verb("worklist_read", "ITEM_READ", "OBJECT", List.of(ADDRESS,
                 new Arg("fulfilment", "string", false, "latest", List.of("latest", "all")),
                 new Arg("cancelled", "string", false, "count", List.of("count", "all"))),
@@ -181,14 +181,14 @@ public final class DeclarationSpecification {
             reasons(List.of("SELECTOR_UNDECLARED", "SELECTOR_WITHDRAWN", "PREDICATE_UNKNOWN",
                 "VALUE_UNDECLARED", "PAGE_SIZE_REJECTED", "CURSOR_MALFORMED", "CURSOR_FOREIGN",
                 "SORT_UNDECLARED"))),
-        // close acts on an item too (REA-0011 D1): a reason, mandatory where
+        // close acts on an item too: a reason, mandatory where
         // the item leaves in_progress, and the status of the phase closed.
         new Verb("worklist_close", "ITEM_TRANSITION", "OBJECT",
             List.of(ADDRESS, TOKEN, Arg.opt("produced", "string", null), REASON_OPT, STATUS),
             reasons(WRITE, TOKENED, List.of("VERB_UNCARRIED", "TRANSITION_REFUSED",
                 "ITERATION_INCOMPLETE", "ITERATION_PRODUCED_MISSING", "VALUE_UNDECLARED",
                 "INVALID_VALUE"))),
-        // The transitions of an item (REA-0011 D1), each refused by state
+        // The transitions of an item, each refused by state
         // where the item's phase does not open it.
         new Verb("worklist_submit", "ITEM_TRANSITION", "OBJECT", List.of(ADDRESS, TOKEN),
             reasons(WRITE, TOKENED, List.of("VERB_UNCARRIED", "TRANSITION_REFUSED"))),
@@ -212,13 +212,13 @@ public final class DeclarationSpecification {
         new Verb("worklist_unplan", "GRAPH_ADD_OR_REMOVE", "OBJECT", List.of(ADDRESS, TOKEN),
             reasons(WRITE, TOKENED, List.of("TRANSITION_REFUSED"))),
         // TRANSITION_REFUSED: duplicate_of closes the item and is open only
-        // where closing is (REA-0011 D18).
+        // where closing is.
         new Verb("worklist_relate", "ITEM_TRANSITION", "OBJECT",
             List.of(ADDRESS, TOKEN, TO_ITEM, TYPE),
             reasons(WRITE, TOKENED, List.of("VERB_UNCARRIED", "INVALID_VALUE",
                 "VALUE_UNDECLARED", "TRANSITION_REFUSED"))),
         // unrelate cancels the edge with a mandatory reason, and is refused by
-        // state on an item in progress (REA-0011 D15, D8).
+        // state on an item in progress.
         new Verb("worklist_unrelate", "ITEM_TRANSITION", "OBJECT",
             List.of(ADDRESS, TOKEN, TO_ITEM, TYPE, Arg.req("reason", "string")),
             reasons(WRITE, TOKENED, List.of("VERB_UNCARRIED", "INVALID_VALUE",
@@ -226,7 +226,7 @@ public final class DeclarationSpecification {
         new Verb("worklist_validate", "COLLECTION_COMPOUND", "OBJECT",
             List.of(SCOPE, ITEM_VIEW),
             reasons(List.of("SELECTOR_UNDECLARED", "SELECTOR_WITHDRAWN", "VERB_UNCARRIED"))),
-        // The tags (sprint/210): a write on an addressed object that presents
+        // The tags: a write on an addressed object that presents
         // no conflict token, classed as an item transition.
         new Verb("worklist_tag_attach", "ITEM_TRANSITION", "OBJECT", List.of(ADDRESS, TAG),
             reasons(WRITE, List.of("TAG_ITEM_ONLY", "VALUE_UNDECLARED", "TAG_WITHDRAWN",
@@ -239,7 +239,7 @@ public final class DeclarationSpecification {
         new Verb("worklist_book", "ITEM_TRANSITION", "OBJECT",
             List.of(ADDRESS, Arg.req("instance", "string"), Arg.req("entries", "array")),
             reasons(WRITE, List.of("VERB_UNCARRIED", "INVALID_VALUE", "TRANSITION_REFUSED"))),
-        // The addenda (REA-0011 D1, D13): an append-only text beside the
+        // The addenda: an append-only text beside the
         // item that presents no conflict token, as the tags and the ledger.
         // Open on an item that is open or in progress; a draft and a closed
         // item refuse it by state.

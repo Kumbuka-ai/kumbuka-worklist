@@ -53,7 +53,7 @@ import java.util.Optional;
  *
  * <h2>This is a front door, not an inner leg</h2>
  *
- * The community edition has no facade and addresses the services directly, so
+ * The service as published here has no facade and is addressed directly, so
  * this surface is the published contract of a copyleft-licensed product from its
  * first day. That is the reason for the strictness about form and closure: a
  * route added here casually is a route somebody depends on.
@@ -136,10 +136,10 @@ public class WorklistResource {
      * thing entirely.
      *
      * <p>{@code create} takes the query parameter {@code submit}, which
-     * submits a new item in the same act (REA-0011 D12): {@code true} or
+     * submits a new item in the same act: {@code true} or
      * {@code false}, any other value a fault of form decided before the scope.
-     * A call that names the assistant surface creates and submits in two acts
-     * (TAR-0002 B12), so there the parameter is refused as an argument the
+     * A call that names the assistant surface creates and submits in two acts,
+     * so there the parameter is refused as an argument the
      * tool does not declare, as the MCP adapter refuses it.
      */
     @POST

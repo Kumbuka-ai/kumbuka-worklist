@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  *
  * <p><strong>An item's milestone is no longer bound to its workstream.</strong>
  * V12 (2026-09-09) retracts the edge — several workstreams reach one
- * milestone together (TAR-0002 section 4, REQ-0148 obsolete). The
+ * milestone together. The
  * decoupling probe is in {@link MilestoneWorkstreamDecouplingIT}, and the
  * field's removal from the milestone surface in
  * {@code MilestoneWorkstreamRetractionIT}. Nothing about a milestone is

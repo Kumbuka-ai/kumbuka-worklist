@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * {@code book} and the option of {@code read} in the declaration the router
- * builds its forms from, and the texts that say what holds (K10).
+ * builds its forms from, and the texts that say what holds.
  *
  * <p>The served document is compared field by field with its transcription in
  * {@code DeclarationConformanceIT}; this asks the declaration itself, and the
@@ -70,7 +70,7 @@ class BookDeclarationTest {
      * K10: the description says what holds -- append-only, the three
      * statuses of the platform, the actor from the caller's identity, the
      * item unwritten, open on an item that is open, in progress or closed
-     * and so on a closed item too (REA-0011 Annex A1, S13), and the
+     * and so on a closed item too, and the
      * narrowing to the identity concluding an instance a later step's.
      */
     @Test

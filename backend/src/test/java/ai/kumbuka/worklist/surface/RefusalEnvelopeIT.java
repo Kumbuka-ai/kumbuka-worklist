@@ -28,12 +28,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
 
 /**
- * The refusal envelope of DEC-0042, on this service's own adapter.
+ * The refusal envelope of the service contract, on this service's own adapter.
  *
- * <p>This is the case TST-9004 describes: the per-service protocol surface is
- * the community-edition entry, and a probe that only ever reaches the service
- * through the router leaves it as an assertion. It runs against the service
- * standalone, which is how a community-edition deployment is reached.
+ * <p>The per-service protocol surface is the entry of a standalone
+ * deployment, and a probe that only ever reaches the service through the
+ * router leaves it as an assertion. It runs against the service standalone,
+ * which is how such a deployment is reached.
  *
  * <h2>Two obligations, and the second is why the first is testable</h2>
  *
@@ -47,7 +47,7 @@ import static org.hamcrest.Matchers.is;
  * <h2>Expectations come from the node, never from a recorded answer</h2>
  *
  * Every literal is read from {@link RefusalSpecification}, which transcribes
- * DEC-0042 by hand. The comparisons that matter are between LIVE answers —
+ * the contract by hand. The comparisons that matter are between LIVE answers —
  * three refusals of the not-found class, compared with each other byte for
  * byte, which is the node's own clause and holds whatever the message says.
  */
@@ -90,7 +90,7 @@ class RefusalEnvelopeIT {
      * scheme — which no service can produce and which TST-9001 covers at the
      * seam.
      *
-     * <p>RED PROBE (dispatch 187.4, probe 4): take one of the seven reasons
+     * <p>RED PROBE (probe 4): take one of the seven reasons
      * out of {@code RefusalPayload.NOT_FOUND_REASONS} — {@code ITEM_UNKNOWN}
      * is the one the first call below raises — and this case goes red on the
      * first comparison: the answer then carries its own code, its own message
@@ -114,9 +114,9 @@ class RefusalEnvelopeIT {
             .then().statusCode(404));
 
         assertThat(absentScope)
-            .as("an object that is not there and a scope that is not there: DEC-0042 "
-                + "gives them one code and one message, and a difference of any kind "
-                + "is the enumeration oracle ADR-0011 exists against")
+            .as("an object that is not there and a scope that is not there: the "
+                + "contract gives them one code and one message, and a difference of any kind "
+                + "is the enumeration oracle the disclosure rule exists against")
             .isEqualTo(absentObject);
         assertThat(invisibleScope)
             .as("and a scope the caller may not see is the third of the three. This is "
@@ -196,7 +196,7 @@ class RefusalEnvelopeIT {
     /**
      * A refusal that names what offended carries it under {@code data}.
      *
-     * <p>RED PROBE (dispatch 187.4, probe 5): put {@code offenders} back at
+     * <p>RED PROBE (probe 5): put {@code offenders} back at
      * the top level of the envelope — the shape this service answered with
      * until this pass — and this case goes red on the forbidden member.
      * Observed on 2026-09-21.
@@ -218,7 +218,7 @@ class RefusalEnvelopeIT {
             .extract().body().jsonPath().getMap("$");
 
         assertThat(envelope)
-            .as("DEC-0042 puts machine-readable detail 'under data', and a top-level "
+            .as("the contract puts machine-readable detail 'under data', and a top-level "
                 + "member of the envelope's own is a second shape a caller has to learn")
             .doesNotContainKey(RefusalSpecification.FORBIDDEN_TOP_LEVEL_MEMBER)
             .containsOnlyKeys(RefusalSpecification.PERMITTED_MEMBERS);
@@ -227,7 +227,7 @@ class RefusalEnvelopeIT {
             .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
             .as("and the detail is there rather than merely relocated out of sight: the "
                 + "declared fields under accepts, so the caller compares them with the call "
-                + "it holds, and never the name that arrived (DEC-0043 R19)")
+                + "it holds, and never the name that arrived")
             .containsKey("accepts")
             .doesNotContainKey(RefusalSpecification.FORBIDDEN_TOP_LEVEL_MEMBER);
         assertThat(String.valueOf(envelope.get(RefusalSpecification.DATA)))

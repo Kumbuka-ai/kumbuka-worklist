@@ -17,7 +17,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * One acceptance criterion of an item (REA-0011 S12, D14; TAR-0002 B17).
+ * One acceptance criterion of an item.
  *
  * <p><strong>A criterion carries its text and nothing else.</strong> No
  * status of fulfilment, no evidence, no author: what is booked against a
@@ -46,7 +46,7 @@ import java.time.Instant;
  * {@code discard} deletes it (V33).
  *
  * <p>Criteria are as writable as the description until the field classes per
- * phase arrive with a later step (REA-0011 S10, Annex A2); freezing them at
+ * phase arrive with a later step; freezing them at
  * submit belongs to that step and is not built here.
  */
 @Entity
@@ -59,7 +59,7 @@ public class ItemCriterion extends TenantScoped {
     public static final String WITHDRAWN = "withdrawn";
 
     /**
-     * The row's identity inside this service: the surrogate (ADR-0042),
+     * The row's identity inside this service: the surrogate,
      * allocated by the store, never part of an answer.
      */
     @Id

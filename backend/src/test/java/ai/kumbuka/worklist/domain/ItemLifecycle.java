@@ -15,9 +15,9 @@ import java.util.UUID;
 
 /**
  * The lifecycle of an item as the probes drive it through the service: create
- * makes a draft (REA-0011 D12), and an item that a probe needs open, in
- * progress or closed is moved there by the transitions, as a caller moves it
- * (REA-0011 D1). Nothing here writes a phase around the service.
+ * makes a draft, and an item that a probe needs open, in
+ * progress or closed is moved there by the transitions, as a caller moves it.
+ * Nothing here writes a phase around the service.
  *
  * <p>Each step reads the item's current token, so a probe calls one line per
  * transition. The answers are the service's own; nothing is asserted here.
@@ -27,7 +27,7 @@ public final class ItemLifecycle {
     /** The subject every item of these probes is created by. */
     public static final String CALLER = "subject-of-the-caller";
 
-    /** The key of the attribute an item's type is stored under (TAR-0002 B18). */
+    /** The key of the attribute an item's type is stored under. */
     public static final String TYPE = "type";
 
     private ItemLifecycle() {

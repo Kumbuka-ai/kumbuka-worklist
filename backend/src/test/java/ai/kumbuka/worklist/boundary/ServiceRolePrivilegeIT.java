@@ -83,8 +83,8 @@ class ServiceRolePrivilegeIT {
      * DELETE -- nothing in it is ever changed or removed. From V33:
      * {@code discard} deletes a draft and what stands beside it that does not
      * cascade -- its references, its relations in both directions and its
-     * criteria (REA-0011 D12) -- so those four tables grant DELETE. From V34:
-     * the addenda of an item are append-only as the ledger is (REA-0011 D13),
+     * criteria -- so those four tables grant DELETE. From V34:
+     * the addenda of an item are append-only as the ledger is,
      * SELECT and INSERT and nothing else. Named table by table, so DELETE on
      * any other table is still a defect, and UPDATE on the ledger or on the
      * addenda is one.
@@ -481,7 +481,7 @@ class ServiceRolePrivilegeIT {
 
     /**
      * The addenda's own red state: UPDATE and DELETE on the append-only table
-     * are defects (K6). A separate case for the reason the ledger has one: the
+     * are defects. A separate case for the reason the ledger has one: the
      * table is checked against a set narrower than every other domain table's.
      */
     @Test

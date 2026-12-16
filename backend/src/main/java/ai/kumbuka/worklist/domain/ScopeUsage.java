@@ -22,7 +22,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * One optional thing a scope declared it uses (DEC-0037 C5).
+ * One optional thing a scope declared it uses.
  *
  * <p>A scope uses the four predicates every scope answers without saying so.
  * What it uses beyond them it declares here, one row per {@link Property}:
@@ -32,7 +32,7 @@ import java.util.UUID;
  * answer names none, and a write that gives one a value is refused.
  *
  * <p>Rows rather than columns of the scope's settings, because the
- * declarations are additive rows (REA-0011 S3) and a scope need not have
+ * declarations are additive rows and a scope need not have
  * settings at all. A row is never withdrawn: no verb takes a usage back.
  */
 @Entity

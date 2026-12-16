@@ -25,8 +25,7 @@ import java.util.TreeSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The door each call of the administration surface opens (REA-0011 S4
- * acceptance K5, C1.6): a read of the model {@link ScopeEntrance#readVocabulary},
+ * The door each call of the administration surface opens (C1.6): a read of the model {@link ScopeEntrance#readVocabulary},
  * every call that writes {@link ScopeEntrance#keepVocabulary}. Both declare
  * {@code worklist.vocabulary.manage}, which the kit's {@code PermissionConformanceProbe}
  * holds; the write door also refuses a locked scope, the read door does not.
@@ -95,7 +94,7 @@ class AdministrationSurfaceTest {
     void every_call_opens_the_door_its_row_declares() {
         assertThat(accessOffences(askedAccess()))
             .as("a read of the model opens the read door of the vocabulary, and every call "
-                + "that writes the door that keeps it (K5)")
+                + "that writes the door that keeps it")
             .isEmpty();
     }
 

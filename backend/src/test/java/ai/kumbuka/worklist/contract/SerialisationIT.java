@@ -109,7 +109,7 @@ class SerialisationIT {
         JsonPath item = created.jsonPath();
         String address = item.getString("result.structuredContent.address");
         String number = item.getString("result.structuredContent.fields.number");
-        // A create makes a draft (REA-0011 D12); it is planned once submitted.
+        // A create makes a draft; it is planned once submitted.
         answers.put("submit over MCP", call("submit", Map.of("address", address,
             "conflict_token", tokenOf(address))).asString());
         answers.put("read over MCP", call("read", Map.of("address", address)).asString());

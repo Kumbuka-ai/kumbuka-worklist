@@ -563,7 +563,7 @@ class ItemDomainIsolationIT {
 
     /**
      * An item, with the status its tenant declared and its number, which is
-     * its address (ADR-0042).
+     * its address.
      *
      * <p>Planted after {@link #insertStatus}, because the status reference is
      * mandatory: a status is a declared value and there is no literal to fall

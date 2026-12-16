@@ -23,7 +23,7 @@ import java.util.UUID;
 
 /**
  * Every log line of the packages that serve a caller, and the only logger
- * they hold (DEC-0051, C4; C13.1, C13.2).
+ * they hold.
  *
  * <p>A line carries the platform's vocabulary and nothing else: the verb, the
  * technical address, the scope id, the reason code, the status, a count, the
@@ -368,7 +368,7 @@ public final class PlatformLog {
 
     /**
      * WARN: a throw site named an argument path the declaration lacks; the
-     * spelling stays out of the answer and out of this line (DEC-0043 R18).
+     * spelling stays out of the answer and out of this line.
      */
     public static void undeclaredPathsLeftOut(Reason code, Count paths) {
         LOG.warnf("refusal %s named %s undeclared path(s); they were left out", code, paths);

@@ -21,7 +21,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The facts of a call as the community edition establishes them, from a token's
+ * The facts of a call as this service establishes them on its own, from a token's
  * claims and a scope set held in memory: the subject, the realm roles and what
  * they grant here, the scopes with id and slug, the tenant, no actor, and the
  * channel and authentication context as far as the token carries them. That
@@ -46,7 +46,7 @@ class CommunityCallFactsTest {
             .orElseThrow();
 
         assertThat(facts.subject()).isEqualTo("a-subject");
-        assertThat(facts.actor()).as("the community edition knows no delegated identity")
+        assertThat(facts.actor()).as("the service on its own knows no delegated identity")
             .isEmpty();
         assertThat(facts.roleAnchors()).containsExactlyInAnyOrder("worklist-reader",
             "memory-reader");

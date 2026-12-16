@@ -28,7 +28,7 @@ import java.util.UUID;
  *
  * The line carries the reference, the call where a declared one was reached,
  * and the class names of the exception chain -- never the exception object
- * and never its message (DEC-0051, C13.2). A stack trace and an exception's
+ * and never its message. A stack trace and an exception's
  * message carry whatever the failing code held, a caller's value included,
  * and a log shipper carries them out of the container past a boundary built
  * as a missing grant. The class names say what failed; the reference finds

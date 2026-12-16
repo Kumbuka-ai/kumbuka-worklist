@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  *
  * The runtime role holds SELECT and INSERT on {@code worklist.item_fulfilment}
  * and nothing else, so an UPDATE or a DELETE of an entry fails at the store
- * for want of the privilege, whatever the service would do (K6).
+ * for want of the privilege, whatever the service would do.
  *
  * <p>RED PROBE: with a local copy of V30 granting UPDATE to the runtime role,
  * {@link #the_service_role_can_neither_change_nor_remove_an_entry} turns red
@@ -203,7 +203,7 @@ class ItemFulfilmentIsolationIT {
 
     /**
      * The probe tenant's item, submitted -- a draft takes no booking
-     * (REA-0011 Annex A1) -- with one criterion and one booked entry.
+     * -- with one criterion and one booked entry.
      */
     private UUID bookedItem() {
         UUID item = ItemLifecycle.open(items, scope, Map.of(

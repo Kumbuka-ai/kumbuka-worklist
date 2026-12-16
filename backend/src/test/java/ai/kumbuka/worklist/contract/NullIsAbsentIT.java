@@ -38,7 +38,7 @@ import java.util.UUID;
 import static io.restassured.RestAssured.given;
 
 /**
- * The probe of DEC-0043 R17: JSON {@code null} on an argument is the argument
+ * The probe of the null rule: JSON {@code null} on an argument is the argument
  * left out, on every path.
  *
  * <p>Every declared argument of every tool is sent once as {@code null} and once
@@ -118,7 +118,7 @@ class NullIsAbsentIT {
             "sort", "id", "direction", "asc"));
         calls.put("close", args("address", iteration, "conflict_token", "stale",
             "produced", "a release"));
-        // The transitions of an item (REA-0011 D1), each with a stale token:
+        // The transitions of an item, each with a stale token:
         // refused, so the item stays in its phase.
         calls.put("submit", args("address", item, "conflict_token", "stale"));
         calls.put("discard", args("address", item, "conflict_token", "stale"));
@@ -469,7 +469,7 @@ class NullIsAbsentIT {
         vocabulary.declareAttribute(SCOPE_ID, "size", "Size", "text", 2, false);
         workstreams.requireDefault(SCOPE_ID);
         // Open items, so that a booking on them meets the ledger and not the
-        // phase draft, which takes none (REA-0011 Annex A1).
+        // phase draft, which takes none.
         for (int i = 0; i < 2; i++) {
             ItemLifecycle.open(items, SCOPE_ID, Map.of("title", "null probe " + i, "status", "open"));
         }

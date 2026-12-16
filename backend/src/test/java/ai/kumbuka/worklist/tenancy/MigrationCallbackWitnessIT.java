@@ -175,7 +175,7 @@ class MigrationCallbackWitnessIT {
     /**
      * The callback says that it fired: one INFO line on the tenancy facade per
      * migration it bound, starting with its marker and naming the tenant
-     * (DEC-0051; the line of the memory service's template).
+     * (the line of the memory service's template).
      *
      * <p>The expected text is written here, not composed from the marker
      * constant: a line built from the constant it is checked against would

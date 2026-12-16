@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Properties;
 
 /**
- * The declaration as the REST surface offers it (ADR-0039), in shape 3 of the
+ * The declaration as the REST surface offers it, in shape 3 of the
  * service contract (C5.3 to C5.5): one document, read from
  * {@link SurfaceDeclaration} and worded by the message bundles, with a version
  * that is a hash over its own content.

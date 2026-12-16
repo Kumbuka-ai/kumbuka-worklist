@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * The answer of a write, and what it wrote.
  *
- * <p>The domain logs nothing (DEC-0051, C4): the line a completed write
+ * <p>The domain logs nothing: the line a completed write
  * leaves (C13.3) is written by the surface that called it, and this is what
  * tells the surface whether there is one to write. The entity is the one the
  * write stored, and absent exactly where the call wrote nothing, so the

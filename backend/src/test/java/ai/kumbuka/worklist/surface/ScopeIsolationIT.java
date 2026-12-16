@@ -33,7 +33,7 @@ import static org.hamcrest.Matchers.is;
  *
  * <h2>What was measured, and what it cost</h2>
  *
- * Against the composed stack in sprint 186, with a real core and a second
+ * Against the composed stack, with a real core and a second
  * tenant: tenant B read tenant A's {@code private} content, and a write into a
  * scope with no write right went through. The first was possible because the
  * contract published only four columns and this service could not tell a
@@ -196,7 +196,7 @@ class ScopeIsolationIT {
     // =======================================================================
 
     /**
-     * RED PROBE (dispatch 187.4, probe 3, first half): delete the
+     * RED PROBE (probe 3, first half): delete the
      * {@code locked} check in {@code ScopeDirectory} and this case goes red —
      * the create is accepted (201) instead of refused. Observed on 2026-09-21.
      */
@@ -343,7 +343,7 @@ class ScopeIsolationIT {
      * <p>It gets past the scope stage and is answered by the vocabulary stage
      * instead — {@code VALUE_UNDECLARED}, because a draft carries a status of
      * the phase open, the call names none and this scope has declared none to
-     * fall back on (REA-0011 D12). That is the assertion: not that the write
+     * fall back on. That is the assertion: not that the write
      * succeeds (it cannot, in a scope with no vocabulary, and staging one here
      * would put the counter-probe's weight on machinery that has nothing to do
      * with the scope), but that the refusal it meets is a DIFFERENT one, from

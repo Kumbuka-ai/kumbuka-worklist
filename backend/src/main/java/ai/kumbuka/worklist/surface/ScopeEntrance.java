@@ -57,7 +57,7 @@ import java.util.UUID;
  *       {@code returnItem}, {@code closeItem} -- and {@code addendum}:
  *       {@code worklist.item.update}; {@code discard}:
  *       {@code worklist.item.withdraw}. Both until the catalogue gives each
- *       transition a permission of its own (REA-0011 S15);</li>
+ *       transition a permission of its own;</li>
  *   <li>{@code updateIteration}, {@code updateMilestone},
  *       {@code updateMembership}, {@code plan}, {@code unplan},
  *       {@code advance}: {@code worklist.plan.update};</li>

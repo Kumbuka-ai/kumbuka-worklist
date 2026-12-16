@@ -27,7 +27,7 @@ import java.time.temporal.ChronoUnit;
  *
  * <p><strong>A member with no value is absent</strong>, in a record and in a
  * map alike -- the content of {@code fields} included: {@code null} means
- * absent on the way in (DEC-0043 R17), and a member written as {@code null} on
+ * absent on the way in, and a member written as {@code null} on
  * the way out would be a second spelling of the same thing. A member that must
  * stand even where it is null -- the JSON-RPC id of an envelope that could not
  * be read -- says so on itself.

@@ -11,7 +11,7 @@ package ai.kumbuka.worklist.domain;
  * What a write of one edge stored: the source item, whose token it rotated,
  * and the target item the edge points at.
  *
- * <p>The domain logs nothing (DEC-0051, C4), so the surface writes the line
+ * <p>The domain logs nothing, so the surface writes the line
  * of the edge, and names both ends of it by their numbers.
  *
  * @param stored the source item, the aggregate the write stored

@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /**
- * The declared keys of ADR-0042, observed against a running database under
+ * The declared keys of the schema, observed against a running database under
  * the role the service writes as.
  *
  * <p>A key onto a primary object is {@code (tenant_id, scope_id, number)}, a

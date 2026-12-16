@@ -104,8 +104,8 @@ import java.util.regex.Pattern;
  * error naming the reason, never a not-found and never a silent absence.
  *
  * <p><strong>Unbuilt</strong> — none today. The graph verbs and
- * {@code validate} sat here in an earlier revision; they were built in
- * SPRINT_171.2 and moved up into the carried class. The section is kept in the
+ * {@code validate} sat here in an earlier revision; they were built since
+ * and moved up into the carried class. The section is kept in the
  * register so that a verb the scheme carries and this service has not built
  * again gets its own sentence — {@code VERB_UNBUILT} rather than the two
  * refusals a caller could act on incorrectly.
@@ -135,7 +135,7 @@ public class VerbSurface {
      * address and a scope id, never a title, a motto, a description, a token
      * or the subject. The operator boundary of this service is a missing GRANT,
      * and a log line carrying content walks around it by a different road. The
-     * domain logs nothing (DEC-0051, C4).
+     * domain logs nothing.
      */
 
     /**
@@ -208,8 +208,8 @@ public class VerbSurface {
 
     /**
      * {@link #create(String, String, String, VerbInput.Fields, String)}, and
-     * on the item view a draft that is submitted in the same act (REA-0011
-     * D12): the REST surface's alone, which the MCP adapter never passes. On
+     * on the item view a draft that is submitted in the same act:
+     * the REST surface's alone, which the MCP adapter never passes. On
      * another view it is a value the call does not take.
      *
      * <p>A key repeated with the same fields and another {@code submit} is
@@ -332,7 +332,7 @@ public class VerbSurface {
      * invisible scope still answers 404 however wrong the narrowing is.
      *
      * <p>Every refusal names the argument; nothing that fails a check is
-     * answered with the collection (REQ-0156).
+     * answered with the collection.
      */
     @Transactional
     public Listing query(String subject, String rawScope, String rawView, QuerySpec spec) {
@@ -392,7 +392,7 @@ public class VerbSurface {
      * <p>Both options are checked for form before the scope is resolved
      * (C1.3), each against its two declared values. {@code cancelled} with
      * {@code all} answers the cancelled entries of an item under keys of
-     * their own (REA-0011 D15); on another view, which carries none, it is
+     * their own; on another view, which carries none, it is
      * refused as a value outside the form of the call, as the ledger's
      * option is.
      *
@@ -522,7 +522,7 @@ public class VerbSurface {
      * Closes an iteration, a milestone or an item.
      *
      * <p>One verb over three views, chosen by the address. On an item it is
-     * the transition into the phase closed (REA-0011 D1), from the phase open
+     * the transition into the phase closed, from the phase open
      * or in progress; a workstream is declared and never closed here.
      *
      * @param conflictToken the token the transport carried; absent where it carried
@@ -605,7 +605,7 @@ public class VerbSurface {
     }
 
     // ======================================================================
-    // The transitions of an item (REA-0011 D1)
+    // The transitions of an item
     // ======================================================================
 
     /**
@@ -912,7 +912,7 @@ public class VerbSurface {
 
     /**
      * Cancel one active edge from this item to another, with its mandatory
-     * reason (REA-0011 D15). The one who cancels is the subject this surface
+     * reason. The one who cancels is the subject this surface
      * derived from the token; a caller never names it.
      *
      * @param conflictToken the token the transport carried; absent where it carried
@@ -1076,10 +1076,10 @@ public class VerbSurface {
 
     /**
      * Write one addendum on an item: an append-only text beside its frozen
-     * content (REA-0011 D1, D13).
+     * content.
      *
      * <p>A write through the door that declares {@code worklist.item.update}
-     * until permissions per transition arrive (REA-0011 S15), so a caller
+     * until permissions per transition arrive, so a caller
      * whose permissions are to read only meets {@code SCOPE_READ_ONLY}. An
      * item in the phase open or in progress takes
      * one, and a draft or a closed item is refused by state. No conflict
@@ -1197,8 +1197,8 @@ public class VerbSurface {
      * Stage 1 and stage 2 alone: the scope parses and this subject sees it.
      *
      * <p>Called by an adapter before it refuses an argument the call does not
-     * declare. That refusal is decidable from the verb alone, and DEC-0042
-     * still answers {@code NOT_FOUND} for a scope the caller cannot see
+     * declare. That refusal is decidable from the verb alone, and the service
+     * contract still answers {@code NOT_FOUND} for a scope the caller cannot see
      * "whatever else is wrong with the call": an unknown argument must not
      * tell a stranger that the scope exists.
      */
@@ -1333,7 +1333,7 @@ public class VerbSurface {
     /**
      * The answer of a write, after its lines: written exactly when the write
      * stored something (C13.3), by the technical address of what it stored.
-     * Written here and not in the domain, which logs nothing (DEC-0051, C4).
+     * Written here and not in the domain, which logs nothing.
      */
     private static <T, E> T logged(Written<T, E> written,
                                    Function<E, PlatformLog.TechnicalAddress> address,
@@ -1478,8 +1478,8 @@ public class VerbSurface {
 
     /**
      * The body a verb needs, refused by the names of its mandatory arguments
-     * when nothing arrived (DEC-0043 R17: an absent body and a body of nulls
-     * are the same call).
+     * when nothing arrived (an absent body and a body of nulls are the same
+     * call).
      */
     private static <T> T required(@Nullable T body, String... arguments) {
         if (body == null) {

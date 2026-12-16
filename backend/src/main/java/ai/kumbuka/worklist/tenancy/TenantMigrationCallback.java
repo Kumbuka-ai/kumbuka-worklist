@@ -110,7 +110,7 @@ public class TenantMigrationCallback extends BaseCallback {
         // can be shown to have bound its tenant rather than assumed to have.
         //
         // Through TenancyLog, and with the tenant only: the line carries the
-        // platform's vocabulary and nothing else (DEC-0051), and the
+        // platform's vocabulary and nothing else, and the
         // migration's script name is no type of it.
         TenancyLog.bindingApplied(TenancyLog.TenantId.of(tenant));
     }

@@ -38,7 +38,8 @@ import java.util.UUID;
 import static io.restassured.RestAssured.given;
 
 /**
- * The marker probe of DEC-0043 R18 and R19, over every verb on both paths.
+ * The marker probe, over every verb on both paths: a refusal repeats no
+ * value and no name the caller sent.
  *
  * <p>A marked value is put in every place a caller can put one -- the protocol
  * method, the tool name, an argument's name and its value, every part of an
@@ -437,7 +438,7 @@ class MarkerProbeIT {
 
     /**
      * A planning answer carries no notice: the platform constants of planning
-     * surface only as a refusal (TAR-0002 B11), so the warning that a planning
+     * surface only as a refusal, so the warning that a planning
      * write once carried is gone. The notice that remains, {@code validate}'s
      * finding of a blocking cycle, is provoked instead, over items whose
      * titles carry the caller's marker and a relation type that carries the
@@ -445,7 +446,7 @@ class MarkerProbeIT {
      */
     @Test
     void a_notice_repeats_nothing_the_caller_or_the_tenant_wrote() {
-        // Open, so that it may enter an iteration (REA-0011 Annex A1).
+        // Open, so that it may enter an iteration.
         Map<String, Object> created = items.read(SCOPE_ID, ItemLifecycle.open(items, SCOPE_ID,
             Map.of("title", MARKER, "status", OPEN, "milestone", 1)));
         Object number = created.get("number");
@@ -527,7 +528,7 @@ class MarkerProbeIT {
 
     /**
      * A stale token's refusal carries the object as it stands under
-     * {@code data.fields} (DEC-0041, C8.7): what a read of it answers, which
+     * {@code data.fields}: what a read of it answers, which
      * is outside R18 like any read. The tenant's vocabulary may stand there
      * and nowhere else; the caller's marker and the marked identity stand
      * nowhere, that object included.
@@ -631,7 +632,7 @@ class MarkerProbeIT {
             Map.of("title", "goal", "kind", "milestone")).answer();
         List<Object> numbers = new ArrayList<>();
         // Open items: the first is planned and both are booked on, which a
-        // draft refuses (REA-0011 Annex A1).
+        // draft refuses.
         for (int i = 0; i < 2; i++) {
             numbers.add(items.read(SCOPE_ID, ItemLifecycle.open(items, SCOPE_ID, Map.of(
                 "title", "marked " + i, "status", OPEN,

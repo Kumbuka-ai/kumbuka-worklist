@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
- * The tenant test of the tags (sprint/210, acceptance c and f).
+ * The tenant test of the tags.
  *
  * <p>A second tenant's assignment sits on the SAME scope id and the SAME item
  * number as the probe tenant's item, carrying a tag of the probe tenant's own

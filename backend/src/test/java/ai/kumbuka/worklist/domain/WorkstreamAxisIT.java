@@ -42,8 +42,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * observes the refusal.
  *
  * <p>The third class that used to sit here — "an item whose milestone
- * lies in another workstream" — is retracted by V12 (2026-09-09,
- * TAR-0002 section 4, REQ-0148 obsolete). Its reversal is asserted in
+ * lies in another workstream" — is retracted by V12. Its reversal is asserted in
  * {@link MilestoneWorkstreamDecouplingIT}.
  */
 @QuarkusTest

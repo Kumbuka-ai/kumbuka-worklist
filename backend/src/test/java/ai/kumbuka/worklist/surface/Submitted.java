@@ -12,7 +12,7 @@ import java.util.Map;
 
 /**
  * An item made open on the surface the probe speaks, as a caller makes one:
- * {@code create} makes a draft (REA-0011 D12). Over MCP the draft is submitted
+ * {@code create} makes a draft. Over MCP the draft is submitted
  * in a second act, {@code worklist_submit}; over REST the create carries
  * {@code ?submit=true} and the item is open from the first answer.
  */

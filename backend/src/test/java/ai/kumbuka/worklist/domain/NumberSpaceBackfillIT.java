@@ -222,7 +222,7 @@ class NumberSpaceBackfillIT {
      * with the carried-forward mark when missing.
      *
      * <p>The replay runs against the schema after V20, where a counter row
-     * names its selector by surrogate (ADR-0042) and V17 had already dropped
+     * names its selector by surrogate and V17 had already dropped
      * {@code number_space.workstream_id}. Every counter row is scope-wide
      * there, so "the scope-wide row" is simply the selector's row, and
      * V15's closing DELETE of per-workstream duplicates has no shape left to

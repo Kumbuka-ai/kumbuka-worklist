@@ -37,7 +37,7 @@ import static io.restassured.RestAssured.given;
 
 /**
  * Every refusal {@code query} can produce, on REST and on the service MCP, read
- * for what its message and its {@code data} say (DEC-0042).
+ * for what its message and its {@code data} say.
  *
  * <ul>
  * <li><strong>No value travels back.</strong> Each call carries a marked value
@@ -186,7 +186,7 @@ class QueryRefusalWordingIT {
             Map.of("foo", MARKER), MARKER));
         cases.add(new Case("undeclared filter", "PREDICATE_UNKNOWN", SCOPE, Selector.ITEM,
             Map.of("filter.foo", MARKER), MARKER));
-        // DEC-0043 R19: a name the call does not declare never comes back either.
+        // A name the call does not declare never comes back either.
         cases.add(new Case("marked argument name", "ARGUMENT_UNKNOWN", SCOPE, Selector.ITEM,
             Map.of(MARKER, "1"), MARKER));
         cases.add(new Case("marked filter name", "PREDICATE_UNKNOWN", SCOPE, Selector.ITEM,

@@ -202,12 +202,12 @@ class QueryFilterProbeIT {
     /**
      * An empty value is refused, not read as "no filter".
      *
-     * <p>This reverses what the class held until sprint 194.10, and the earlier
+     * <p>This reverses what the class held earlier, and the earlier
      * claim was wrong twice over. The test asserted only that nothing was
      * refused; what the read actually did with the normalised value was compare
      * the column to null, which matches no row — so an empty status answered
      * the empty set while the comment called it "no filter". Neither reading
-     * is one REQ-0156 admits: a value of a declared filter the read cannot
+     * is one the filter rule admits: a value of a declared filter the read cannot
      * interpret is refused with a typed refusal.
      */
     @Test
@@ -279,7 +279,7 @@ class QueryFilterProbeIT {
     /**
      * An item in the status given: created and submitted, and closed into the
      * status where it is bound to the phase closed, since a status write never
-     * moves a phase (REA-0011 D11).
+     * moves a phase.
      */
     private UUID createItem(String title, Long statusId) {
         ItemStatus status = vocabulary.requireStatus(scope, statusId);

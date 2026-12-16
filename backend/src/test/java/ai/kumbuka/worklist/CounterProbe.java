@@ -16,7 +16,7 @@ import java.lang.annotation.Target;
 /**
  * Marks a class of the test tree as a counter-probe: it holds an expectation
  * written by hand, or checks a production answer against one, and so imports
- * nothing from the production packages (C22.5, ADR-0039).
+ * nothing from the production packages.
  *
  * <p>The kit's {@code CounterProbeIndependenceProbe} holds every class so marked to that.
  * A probe whose expectation comes from the artefact it checks is consistent

@@ -23,9 +23,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
- * The rule of REA-0011 D18 at the declaration of {@code duplicate_of}, held by
+ * The closing rule of {@code duplicate_of} at the declaration of {@code duplicate_of}, held by
  * {@link VocabularyRegistry} for every entry that declares through it, the
- * administration surface among them (REA-0011 S4, K6): the type takes a
+ * administration surface among them: the type takes a
  * target status that is declared, not withdrawn, {@code closed} and not
  * {@code successful}, and a declaration that breaks it writes nothing.
  *

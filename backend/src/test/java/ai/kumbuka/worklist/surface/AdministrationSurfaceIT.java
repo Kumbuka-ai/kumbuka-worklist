@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The administration surface over REST against the running database, under
- * the service's own role (REA-0011 S4, TAR-0002 B13, C1.6, C3.5).
+ * the service's own role.
  *
  * <p>Each case names the acceptance criterion of the order it covers. Every
  * case works in a scope of its own, published to the tenant and holding no
@@ -116,7 +116,7 @@ class AdministrationSurfaceIT {
         Response closedAsDuplicate = transition(duplicate.jsonPath().getString("address"),
             "relate", duplicate, Map.of("to_item", second, "type", "duplicate_of"));
         assertThat(closedAsDuplicate.jsonPath().getString("fields.status"))
-            .as("duplicate_of closes into the target status declared on this surface (D18)")
+            .as("duplicate_of closes into the target status declared on this surface")
             .isEqualTo("obsolete");
         assertThat(closedAsDuplicate.jsonPath().getString("fields.phase")).isEqualTo("closed");
     }
@@ -135,7 +135,7 @@ class AdministrationSurfaceIT {
         assertThat(statuses.jsonPath().getList("objects.fields.name", String.class))
             .containsExactly("planned", "doing", "done", "obsolete");
         assertThat(statuses.jsonPath().getList("objects.fields.phase", String.class))
-            .as("each status names the phase it is bound to (D11)")
+            .as("each status names the phase it is bound to")
             .containsExactly("open", "in_progress", "closed", "closed");
         Map<String, Object> done = statuses.jsonPath().getMap("objects[2].fields");
         assertThat(done).containsEntry("closed", true).containsEntry("successful", true)
@@ -301,7 +301,7 @@ class AdministrationSurfaceIT {
     }
 
     /**
-     * No call renames a relation type, {@code duplicate_of} least of all (D18):
+     * No call renames a relation type, {@code duplicate_of} least of all:
      * a write aimed at a declared {@code duplicate_of} under the
      * administration path is refused -- as a method no route of the
      * administration surface takes (C3.3), or as an address whose selector

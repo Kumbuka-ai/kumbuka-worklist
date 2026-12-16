@@ -204,7 +204,7 @@ class NoUuidLabelsAtSurfaceIT {
         validated.then().statusCode(200);
         assertNoUuid("validate", validated);
 
-        // submit — the draft becomes open (REA-0011 D1).
+        // submit — the draft becomes open.
         Response submitted = restCall("POST",
             SurfaceFixture.item(Selector.ITEM, itemNumber) + ":submit", itemToken, null);
         submitted.then().statusCode(200);

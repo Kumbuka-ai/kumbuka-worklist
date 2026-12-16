@@ -19,7 +19,7 @@ import jakarta.ws.rs.core.Response;
 import java.util.Map;
 
 /**
- * The service's declaration, offered on its REST surface (ADR-0039).
+ * The service's declaration, offered on its REST surface.
  *
  * <p>{@code GET /api/declaration} answers the declaration in shape 3 of the
  * service contract (C5.3, C5.4): per call the identity and call name

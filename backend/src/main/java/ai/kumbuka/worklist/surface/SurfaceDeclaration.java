@@ -74,7 +74,7 @@ public final class SurfaceDeclaration {
 
     /**
      * The option of {@code read} on an item for its cancelled references and
-     * relations (REA-0011 D15), and its two values: a count of each kind,
+     * relations, and its two values: a count of each kind,
      * which every answer carries, or the counts and every cancelled entry
      * under keys of their own.
      */
@@ -83,10 +83,10 @@ public final class SurfaceDeclaration {
     public static final String CANCELLED_ALL = "all";
 
     /**
-     * The argument of {@code create} that submits the draft in the same act
-     * (REA-0011 D12): the REST surface's alone, a query parameter there, and
+     * The argument of {@code create} that submits the draft in the same act:
+     * the REST surface's alone, a query parameter there, and
      * refused on the assistant surface, where creating and submitting are
-     * always two acts (TAR-0002 B12).
+     * always two acts.
      */
     public static final String SUBMIT_ARGUMENT = "submit";
 
@@ -143,7 +143,7 @@ public final class SurfaceDeclaration {
      * One argument of a verb.
      *
      * @param defaultValue the value an optional argument takes when it is left
-     *                     out or sent as null (DEC-0043 R17), as the caller
+     *                     out or sent as null, as the caller
      *                     would write it; absent for a mandatory one and for an
      *                     optional one whose absence means "unset"
      * @param values       the fixed set the argument takes, empty where it is free
@@ -173,7 +173,7 @@ public final class SurfaceDeclaration {
          * Whether the assistant surface carries the argument: the tool list
          * declares it and the MCP adapter takes it. One argument is the REST
          * surface's alone, {@link #SUBMIT_ARGUMENT}; the MCP adapter refuses it
-         * as an argument the tool does not declare (TAR-0002 B12).
+         * as an argument the tool does not declare.
          */
         public boolean assistant() {
             return !REST_ONLY.contains(name.name());
@@ -185,8 +185,8 @@ public final class SurfaceDeclaration {
 
     /**
      * The closed set of effect classes, named exactly as the router's verb
-     * catalogue names them, so that the router reads them without a mapping
-     * (ADR-0039). Only the classes a worklist verb takes are listed; a class
+     * catalogue names them, so that the router reads them without a mapping.
+     * Only the classes a worklist verb takes are listed; a class
      * outside the router's set is a load error there.
      */
     public enum EffectClass {
@@ -336,9 +336,9 @@ public final class SurfaceDeclaration {
         optional("idempotency_key", ArgumentType.STRING, null,
             ArgumentDescriptions::idempotencyKey);
     /**
-     * The submit of a create (REA-0011 D12): a query parameter on REST, and
+     * The submit of a create: a query parameter on REST, and
      * carried by no tool, so that the assistant surface creates and submits
-     * in two acts (TAR-0002 B12).
+     * in two acts.
      */
     private static final Argument SUBMIT =
         optional(SUBMIT_ARGUMENT, ArgumentType.BOOLEAN, "false", ArgumentDescriptions::submit);
@@ -351,7 +351,7 @@ public final class SurfaceDeclaration {
     /** Why an item closes: mandatory where it leaves the phase in progress. */
     private static final Argument REASON_CLOSE =
         optional(REASON_ARGUMENT, ArgumentType.STRING, null, ArgumentDescriptions::reasonClose);
-    /** Why an edge is cancelled: mandatory (REA-0011 D15). */
+    /** Why an edge is cancelled: mandatory. */
     private static final Argument REASON_UNRELATE =
         required(REASON_ARGUMENT, ArgumentType.STRING, ArgumentDescriptions::reasonUnrelate);
 
@@ -460,7 +460,7 @@ public final class SurfaceDeclaration {
             ADDRESS, TOKEN,
             optional("produced", ArgumentType.STRING, null, ArgumentDescriptions::produced),
             REASON_CLOSE, STATUS),
-        // The transitions of an item (REA-0011 D1): each presents the item's
+        // The transitions of an item: each presents the item's
         // conflict token, and each is refused by state where the item's phase
         // does not open it. The argument that submits on a REST create
         // carries the name of this transition, so the two share one constant.
@@ -501,7 +501,7 @@ public final class SurfaceDeclaration {
             reasons(WRITE, TOKENED, codes(RefusalCode.VERB_UNCARRIED, RefusalCode.INVALID_VALUE,
                 RefusalCode.VALUE_UNDECLARED, RefusalCode.TRANSITION_REFUSED)),
             ADDRESS, TOKEN, TO_ITEM, TYPE),
-        // Cancels the edge (REA-0011 D15): open on a draft and an open item,
+        // Cancels the edge: open on a draft and an open item,
         // refused by state in progress, and the reason is mandatory.
         verb("unrelate", ToolDescriptions::unrelate, EffectClass.ITEM_TRANSITION, Answer.OBJECT,
             reasons(WRITE, TOKENED, codes(RefusalCode.VERB_UNCARRIED, RefusalCode.INVALID_VALUE,
@@ -534,7 +534,7 @@ public final class SurfaceDeclaration {
             reasons(WRITE, codes(RefusalCode.VERB_UNCARRIED, RefusalCode.INVALID_VALUE,
                 RefusalCode.TRANSITION_REFUSED)),
             ADDRESS, INSTANCE, ENTRIES),
-        // The addenda (REA-0011 D1, D13). A write beside the item that
+        // The addenda. A write beside the item that
         // presents no conflict token, as the tags and the ledger: an addendum
         // moves neither the item's timestamp nor its token. Open on an item
         // that is open or in progress; the answer is the item, its addenda
@@ -805,7 +805,7 @@ public final class SurfaceDeclaration {
      *
      * <p>A spelling the declaration lacks is left out, because it can only be
      * something a call sent: the detail of a refusal is made of the platform's
-     * vocabulary alone (DEC-0043 R18). That a spelling was left out is a
+     * vocabulary alone. That a spelling was left out is a
      * defect of the throw site and is reported by the caller of this method.
      */
     public static List<String> declaredNames(List<String> spellings) {

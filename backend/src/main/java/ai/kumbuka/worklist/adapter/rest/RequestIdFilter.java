@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
  * an answer and on a refusal alike.
  *
  * <p>A value that is no UUID names nothing the platform minted and is caller
- * input (DEC-0043 R18): it is replaced, never adopted and never echoed. The
+ * input: it is replaced, never adopted and never echoed. The
  * router mints the id it forwards (C14.1), so a call through the router
  * carries the router's.
  *

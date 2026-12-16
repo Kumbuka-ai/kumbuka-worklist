@@ -26,12 +26,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
- * References and relations are cancelled, never deleted (REA-0011 S11, D15),
+ * References and relations are cancelled, never deleted,
  * against the running database under the service's own role.
  *
  * <p>Each case names the acceptance criterion of the order it covers. The
- * expectations are written here from D15, D8, D18, Annex A1 and TAR-0002
- * Annex A4: which phase cancels, which only appends, which calls each phase
+ * expectations are written here from the model's phase table: which phase cancels, which only appends, which calls each phase
  * opens. Nothing is read from {@link FieldClass} or {@link OpenCallService}
  * to form an expectation, and the rows are read back through the repository,
  * so that "the row stays" is a statement about the store and not about the

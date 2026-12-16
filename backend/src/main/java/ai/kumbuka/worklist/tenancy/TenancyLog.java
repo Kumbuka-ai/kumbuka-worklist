@@ -12,8 +12,7 @@ import org.jboss.logging.Logger;
 import java.util.UUID;
 
 /**
- * Every log line of the tenancy aspect, and the only logger it holds
- * (DEC-0051, C4).
+ * Every log line of the tenancy aspect, and the only logger it holds.
  *
  * <p>Part of the tenancy set, and like it imports nothing of its own service:
  * every type a line takes is declared here. A line carries the tenant the

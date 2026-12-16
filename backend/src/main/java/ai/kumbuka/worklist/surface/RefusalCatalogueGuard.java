@@ -14,8 +14,7 @@ import jakarta.enterprise.event.Observes;
 import java.util.List;
 
 /**
- * Refuses to bring the service up on a refusal catalogue it cannot serve
- * (DEC-0043 R12).
+ * Refuses to bring the service up on a refusal catalogue it cannot serve.
  *
  * <p>Every {@link RefusalCode} must have a message and a remedy in the bundles,
  * every bundle method must belong to a code, and every code must render. A

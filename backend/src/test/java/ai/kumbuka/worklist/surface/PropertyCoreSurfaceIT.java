@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The property core and the duplicate relation at the surface, over REST and
- * MCP (REA-0011 S2, D18).
+ * MCP.
  *
  * <p>What the domain cases in {@code PropertyCoreIT} cannot show: that the
  * creator is the subject the token carries and nothing the call says, that a
@@ -95,7 +95,7 @@ class PropertyCoreSurfaceIT {
     }
 
     /**
-     * The predicates on the wire (REA-0011 S3): an object of the item's
+     * The predicates on the wire: an object of the item's
      * fields on both surfaces, with {@code successful} only where
      * {@code closed} holds, and no member at all for {@code reviewed},
      * {@code approved} and {@code verified} in a scope that does not use them.
@@ -152,10 +152,10 @@ class PropertyCoreSurfaceIT {
         refused.then().statusCode(409);
         assertThat(refused.jsonPath().getString("reason")).isEqualTo("TRANSITION_REFUSED");
         assertThat(refused.jsonPath().getString("data.state"))
-            .as("the refusal names the item's state: its phase, closed (REA-0011 D11)")
+            .as("the refusal names the item's state: its phase, closed")
             .isEqualTo("closed");
         assertThat(refused.jsonPath().getList("data.next.call", String.class))
-            .as("and the calls open on it: a closed item opens read alone (REA-0011 D6)")
+            .as("and the calls open on it: a closed item opens read alone")
             .containsExactly("read " + address(duplicate));
     }
 
@@ -184,7 +184,7 @@ class PropertyCoreSurfaceIT {
     // Fixtures
     // =======================================================================
 
-    /** An open item: created over REST and submitted in the same act (REA-0011 D12). */
+    /** An open item: created over REST and submitted in the same act. */
     private static long createItem(String title) {
         Response created = given().contentType(ContentType.JSON)
             .body(Map.of("title", title, "status", OPEN))

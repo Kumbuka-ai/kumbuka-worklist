@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * {@code addendum} in the declaration the router builds its forms from, and
- * the texts that say what holds (REA-0011 D1, D13).
+ * the texts that say what holds.
  *
  * <p>The served document is compared field by field with its transcription in
  * {@code DeclarationConformanceIT}; this asks the declaration itself, and the

@@ -64,8 +64,7 @@ class IdentityStartRefusalTest {
 
         assertThat(lines)
             .as("one WARN line, on the platform facade, says why the start was refused by "
-                + "the problem's constant; the setting and its value stay in the exception "
-                + "(DEC-0051)")
+                + "the problem's constant; the setting and its value stay in the exception")
             .singleElement()
             .satisfies(line -> {
                 assertThat(line.getLevel().intValue()).isEqualTo(Level.WARNING.intValue());
@@ -113,7 +112,7 @@ class IdentityStartRefusalTest {
     }
 
     /**
-     * F-0358: the shipped audience is the expression
+     * The shipped audience is the expression
      * {@code ${WORKLIST_OIDC_AUDIENCE:kumbuka-worklist}}, and {@code docker
      * compose} hands a variable the file names and the shell lacks to the
      * container as set and empty. The expression is read from the shipped file

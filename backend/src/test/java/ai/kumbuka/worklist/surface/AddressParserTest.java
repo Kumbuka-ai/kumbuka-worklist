@@ -31,19 +31,19 @@ class AddressParserTest {
     @Test
     void a_trailing_slash_is_tolerated_and_never_generated() {
         AddressParser.Parts parts = AddressParser.uri(
-            "worklist://kumbuka/" + Selector.ITEM + "/562/");
+            "worklist://acme/" + Selector.ITEM + "/562/");
 
         assertThat(parts.id())
             .as("a trailing slash changes nothing about which object is addressed, because "
                 + "the occupied parts decide that")
             .isEqualTo("562");
 
-        assertThat(AddressParser.render("kumbuka",
+        assertThat(AddressParser.render("acme",
                 new AddressParser.Target(Selector.ITEM, 562L, null)))
             .as("and the canonical form is generated rather than echoed, so a tolerated "
                 + "slash does not survive into a Location header other clients treat as an "
                 + "identity")
-            .isEqualTo("worklist://kumbuka/" + Selector.ITEM + "/562");
+            .isEqualTo("worklist://acme/" + Selector.ITEM + "/562");
     }
 
     @Test
@@ -115,7 +115,7 @@ class AddressParserTest {
     @Test
     void the_uri_form_takes_a_membership_whole() {
         AddressParser.Parts parts = AddressParser.uri(
-            "worklist://kumbuka/" + Selector.ITERATION + "/27/562");
+            "worklist://acme/" + Selector.ITERATION + "/27/562");
 
         assertThat(parts.view()).isEqualTo(Selector.ITERATION);
         assertThat(parts.id())
@@ -153,14 +153,14 @@ class AddressParserTest {
 
     @Test
     void an_address_of_another_scheme_is_not_an_address_of_this_one() {
-        assertThat(malformed(() -> AddressParser.uri("dispatch://kumbuka/sprint/171.1")))
+        assertThat(malformed(() -> AddressParser.uri("dispatch://example/task/1.1")))
             .isEqualTo("ADDRESS_MALFORMED")
-            .doesNotContain("dispatch://kumbuka/sprint/171.1");
+            .doesNotContain("dispatch://example/task/1.1");
     }
 
     @Test
     void a_truncated_address_is_refused_where_a_complete_one_is_required() {
-        assertThat(malformed(() -> AddressParser.uri("worklist://kumbuka/" + Selector.ITEM)))
+        assertThat(malformed(() -> AddressParser.uri("worklist://acme/" + Selector.ITEM)))
             .as("an address without an id part is reserved, which is what stops a "
                 + "three-part string meaning 'the objects of this scope'")
             .isEqualTo("ADDRESS_MALFORMED");

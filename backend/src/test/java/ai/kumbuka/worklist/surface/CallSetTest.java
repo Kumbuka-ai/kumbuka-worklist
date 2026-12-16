@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * and untagged, booked against in its fulfilment ledger, and given an
  * addendum, its status moves within a phase through {@code update}, and its
  * phase through the transitions {@code submit}, {@code discard},
- * {@code start}, {@code return} and {@code close} (REA-0011 D1); an iteration
+ * {@code start}, {@code return} and {@code close}; an iteration
  * is created, read, updated, queried, closed and advanced; a milestone is
  * created, read, updated, queried and closed; a membership is planned,
  * unplanned, read and updated; a workstream is read and queried. Their union

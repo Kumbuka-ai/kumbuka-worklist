@@ -31,12 +31,12 @@ import java.util.UUID;
  *
  * <h2>Opening a scope asks for nothing</h2>
  *
- * The settings exist from the moment the scope exists in this service
- * (TAR-0002 B11): {@code create} is the act that opens the scope, and it
+ * The settings exist from the moment the scope exists in this service:
+ * {@code create} is the act that opens the scope, and it
  * writes the row with an empty pointer and an empty default column set
  * unless the caller names one; no number is asked for. The settings carry no
- * cardinality numbers; planning is bounded by the platform constants of
- * REA-0011 D9. A write that
+ * cardinality numbers; planning is bounded by the platform constants. A
+ * write that
  * names one of the four retired numbers is refused like a write naming any
  * other field the settings do not carry.
  *
@@ -52,7 +52,7 @@ import java.util.UUID;
 public class ScopeSettingService extends PlanningService {
 
     /*
-     * Nothing here logs (DEC-0051, C4). The opening and the settings are
+     * Nothing here logs. The opening and the settings are
      * written by no verb; the administration surface calls them and writes
      * their lines.
      */
@@ -186,7 +186,7 @@ public class ScopeSettingService extends PlanningService {
 
     /**
      * The projection, with the current iteration's identity resolved from the
-     * number the settings row holds (ADR-0042). The answer still names the
+     * number the settings row holds. The answer still names the
      * iteration by its identity; only the stored reference changed form.
      */
     private Map<String, Object> projectOf(ScopeSetting setting, List<Notice> warnings) {

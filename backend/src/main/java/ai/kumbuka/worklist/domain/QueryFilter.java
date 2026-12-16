@@ -21,11 +21,11 @@ import java.util.regex.Pattern;
  * description is written from it, and the REST binding hands every
  * {@code filter.<name>} parameter to the same parse — so a filter added here is
  * reachable from both transports at once, and a name absent here is refused on
- * both (REQ-0156).
+ * both.
  *
  * <p>The parse here is the FORM: whether a value can be read as what the filter
  * takes at all. That is decidable from this declaration alone, without any
- * scope, so a value of the wrong form is {@code ARGUMENT_INVALID} (DEC-0042) —
+ * scope, so a value of the wrong form is {@code ARGUMENT_INVALID} —
  * and so is a value outside a fixed set of the platform's own, such as the
  * milestone statuses. Whether a well-formed name, number or token names
  * something the scope declared is the domain's question and is answered by the
@@ -52,13 +52,12 @@ public enum QueryFilter {
      */
     ITEM_TAG(Selector.ITEM, "tag", Form.TOKEN),
 
-    /** An item's phase, one of the platform's four (REA-0011 D12). */
+    /** An item's phase, one of the platform's four. */
     ITEM_PHASE(Selector.ITEM, "phase", Form.oneOf(Phase.tokens())),
 
     /**
      * The items created more than this many whole days ago, by the service's
-     * clock: with the phase {@code draft}, the drafts left standing
-     * (REA-0011 D12).
+     * clock: with the phase {@code draft}, the drafts left standing.
      */
     ITEM_OLDER_THAN_DAYS(Selector.ITEM, "older_than_days", Form.NUMBER),
 
@@ -130,8 +129,8 @@ public enum QueryFilter {
         return of(view).stream()
             .filter(f -> f.filterName.equals(name))
             .findFirst()
-            // The name that arrived is the caller's and never comes back
-            // (DEC-0043 R19): the answer names the filter argument and lists
+            // The name that arrived is the caller's and never comes back:
+            // the answer names the filter argument and lists
             // the filters this view declares, as their paths.
             .orElseThrow(() -> new WorklistException(
                 WorklistException.Reason.PREDICATE_UNKNOWN,

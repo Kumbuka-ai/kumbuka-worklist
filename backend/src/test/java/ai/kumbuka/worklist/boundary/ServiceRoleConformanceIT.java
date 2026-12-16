@@ -63,7 +63,7 @@ class ServiceRoleConformanceIT {
     /**
      * Everything the role may hold OUTSIDE its own schema, named object by
      * object. Two entries today: the published read contract of the scopes,
-     * and the one of the tag vocabulary (sprint/210). The table behind the
+     * and the one of the tag vocabulary. The table behind the
      * second, {@code platform.tag}, is not among them.
      */
     private static final Set<String> PERMITTED_FOREIGN_OBJECTS = Set.of(

@@ -109,7 +109,7 @@ class McpProjectionIT {
             .isEqualTo("string");
         assertThat(list.getMap("result.tools.find { it.name == 'worklist_create' }"
                 + ".inputSchema.properties"))
-            .as("the assistant surface creates and submits in two acts (TAR-0002 B12): the "
+            .as("the assistant surface creates and submits in two acts: the "
                 + "create tool carries no submit")
             .containsKey("fields")
             .doesNotContainKey("submit");
@@ -163,7 +163,7 @@ class McpProjectionIT {
         vocabulary.declareAttribute(SCOPE_ID, "type", "Type", "text", 1, false);
         openTheScope();
 
-        // create makes a draft (REA-0011 D12); submit is a second act on MCP.
+        // create makes a draft; submit is a second act on MCP.
         String item = created(Selector.ITEM, Map.of("title", "an mcp chain", "status", status));
         String itemToken = call("submit", Map.of("address", item,
                 "conflict_token", tokenOf(item)))
@@ -172,8 +172,8 @@ class McpProjectionIT {
             .extract().path("result.structuredContent.fields.conflict_token");
 
         // The item is open: its content is frozen, so update writes a planning
-        // field and the correction of its content is an addendum (REA-0011
-        // D13). The addendum presents no token and leaves the item's as it is.
+        // field and the correction of its content is an addendum.
+        // The addendum presents no token and leaves the item's as it is.
         itemToken = call("update", Map.of("address", item, "conflict_token", itemToken,
             "fields", Map.of("contributor", List.of("an mcp contributor"))))
             .body("result.structuredContent.fields.contributor[0]", is("an mcp contributor"))
@@ -228,7 +228,7 @@ class McpProjectionIT {
         call("close", Map.of("address", milestone, "conflict_token", tokenOf(milestone)))
             .body("result.structuredContent.fields.status", is("closed"));
 
-        // The item's phase moves through the transitions (REA-0011 D1): it
+        // The item's phase moves through the transitions: it
         // takes a type, starts, returns with a reason, and closes.
         itemToken = call("update", Map.of("address", item, "conflict_token", itemToken,
             "fields", Map.of("attributes", Map.of("type", "task"))))
@@ -309,7 +309,7 @@ class McpProjectionIT {
     }
 
     // The counter-probe against an unbuilt verb answered by name lived here
-    // before SPRINT_171.2 built the verbs that were then unbuilt and left the
+    // before the verbs that were then unbuilt were built, which left the
     // class empty — the TSV under test/resources says so plainly. A probe
     // against VERB_UNBUILT now has no verb to point at; it will come back
     // when the surface has a planned-but-not-yet-built verb again, and stays

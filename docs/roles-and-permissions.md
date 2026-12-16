@@ -6,9 +6,9 @@ General Public License v3.0 only. See the LICENSE file in the
 repository root for the full licence text.
 -->
 
-# Roles and permissions in the community edition
+# Roles and permissions
 
-This document is for whoever runs the community edition. It says which role an account needs to
+This document is for whoever runs the worklist service. It says which role an account needs to
 reach the worklist, what each role allows, and how a refused call is answered.
 
 **Before you update:** from this version on, an account reaches the worklist only with one of the
@@ -122,9 +122,9 @@ yields no facts, and is answered `NOT_FOUND` as above.
 
 The service logs a refusal by its code, never by who was refused.
 
-## 6. Known limits of the community edition
+## 6. Known limits
 
-These are limits of the community edition, by design:
+These are limits of the service as published here, by design:
 
 - **No roles per scope.** A role applies tenant-wide, in every shared scope the account sees. An
   account that may write in one shared scope may write in every shared scope it sees.
@@ -136,4 +136,4 @@ These are limits of the community edition, by design:
   maps, so an assistant connected through that client can do everything the account can.
 - **No rights per field.** Whoever holds `worklist.item.update` may change every field of an item.
 
-The enterprise edition carries roles per scope through groups.
+Roles per scope through groups are left to a downstream composition build.

@@ -90,7 +90,7 @@ class BootstrapScopeScriptIT {
             .containsExactly("new", "open", "done", "dropped", "obsolete");
         assertThat(declared.get("status_phases"))
             .as("every status the script declares is bound to one phase, by the projection "
-                + "TAR-0002 B3 fixes, and none to draft (REA-0011 S9)")
+                + "the model fixes, and none to draft")
             .containsExactly("new:open", "open:open", "done:closed", "dropped:closed",
                 "obsolete:closed");
         assertThat(declared.get("attributes"))
@@ -98,11 +98,10 @@ class BootstrapScopeScriptIT {
             .containsExactly("cluster:8", "type:5", "priority:3", "size:3", "component:0");
         assertThat(declared.get("relation_types"))
             .as("each relation type with its target status: duplicate_of closes into "
-                + "obsolete (REA-0011 D18), depends_on names none")
+                + "obsolete, depends_on names none")
             .containsExactly("depends_on:-", "duplicate_of:obsolete");
         assertThat(declared.get("usages"))
-            .as("the scope uses priority and severity and none of the optional predicates "
-                + "(DEC-0037 C5, REA-0011 S3)")
+            .as("the scope uses priority and severity and none of the optional predicates")
             .containsExactly("priority", "severity");
         assertThat(declared.get("workstreams")).containsExactly("1:default:true");
         assertThat(declared.get("counters"))
@@ -120,8 +119,7 @@ class BootstrapScopeScriptIT {
                 + "the script opened")
             .isEqualTo(1L);
         assertThat(item)
-            .as("a create makes a draft, in the status of the phase open it named "
-                + "(REA-0011 D12)")
+            .as("a create makes a draft, in the status of the phase open it named")
             .containsEntry("phase", "draft")
             .containsEntry(Field.STATUS.canonicalName(), "open");
 

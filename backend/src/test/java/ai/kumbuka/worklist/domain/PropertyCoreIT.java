@@ -28,8 +28,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
  * The property core of an item and the duplicate relation, against the
- * running database under the service's own role (REA-0011 S2 and D18,
- * DEC-0037 C3 to C6, TAR-0002 B4, B5 and Annex A2).
+ * running database under the service's own role.
  *
  * <p>Each case names the acceptance criterion of the order it covers, K1 to
  * K5, or the element of D18. The expectations are written here from those
@@ -65,7 +64,7 @@ class PropertyCoreIT {
         vocabulary.declareStatus(scope, "obsolete", 4, false, false, true, false);
         vocabulary.declareRelationType(scope, "carries", false, 1);
         // Since S3 a scope carries priority and severity only where it
-        // declares it uses them (DEC-0037 C5); the bootstrap scope does.
+        // declares it uses them; the bootstrap scope does.
         vocabulary.declareUsage(scope, ScopeUsage.Property.PRIORITY);
         vocabulary.declareUsage(scope, ScopeUsage.Property.SEVERITY);
     }
@@ -79,7 +78,7 @@ class PropertyCoreIT {
         UUID item = create("created by the caller");
 
         assertThat(items.read(scope, item).get("creator"))
-            .as("the service writes the calling subject at the create (TAR-0002 B4)")
+            .as("the service writes the calling subject at the create")
             .isEqualTo(CALLER);
     }
 
@@ -120,7 +119,7 @@ class PropertyCoreIT {
 
     // ====================================================================
     // K2: close_date is set by the transition into the phase closed, and
-    // nothing reopens an item (REA-0011 D11, TAR-0002 B20)
+    // nothing reopens an item
     // ====================================================================
 
     @Test
@@ -200,14 +199,14 @@ class PropertyCoreIT {
 
         assertThat(refusal.reason())
             .as("closing is not open on a closed item, so the relation that closes is not "
-                + "either (TAR-0002 B5)")
+                + "either")
             .isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
         assertNothingWritten(duplicate, before);
     }
 
     /**
      * The registry refuses {@code duplicate_of} without a target status since
-     * the administration surface (REA-0011 S4), so the row is planted as a
+     * the administration surface, so the row is planted as a
      * hand-edited one: declared with its target, the target then cleared by
      * SQL under the service role. {@code relate} still refuses it.
      */
@@ -265,7 +264,7 @@ class PropertyCoreIT {
     }
 
     /**
-     * The registry holds the rule of D18 at declaration (REA-0011 S4, K6):
+     * The registry holds the rule of D18 at declaration:
      * {@code duplicate_of} without a target status, with one the scope does
      * not declare, with a withdrawn one, with one that is not closed and with
      * a successful one is each refused naming {@code target_status}, and none
@@ -346,7 +345,7 @@ class PropertyCoreIT {
             String.valueOf(closed.get("conflict_token"))));
 
         assertThat(refusal.reason())
-            .as("a closed item takes no write: unrelate is refused by state (REA-0011 D6)")
+            .as("a closed item takes no write: unrelate is refused by state")
             .isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
         assertThat(items.read(scope, duplicate))
             .as("the edge stands and the item stays in the status the edge closed it into")
@@ -369,7 +368,7 @@ class PropertyCoreIT {
             addressOf(original), DUPLICATE_OF, String.valueOf(before.get("conflict_token"))));
 
         assertThat(refusal.reason())
-            .as("a draft closes nowhere: it is submitted first (TAR-0002 B20)")
+            .as("a draft closes nowhere: it is submitted first")
             .isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
         assertNothingWritten(duplicate, before);
     }
@@ -422,7 +421,7 @@ class PropertyCoreIT {
     /**
      * The duplicate is closed by its edge, and a closed item is final: its
      * read answer, edge included, goes back to no update, and an edge of
-     * another type beside it is refused the same way (REA-0011 D6).
+     * another type beside it is refused the same way.
      */
     @Test
     void d18_a_duplicate_closed_by_its_edge_takes_no_update_not_even_its_echo() {
@@ -572,8 +571,8 @@ class PropertyCoreIT {
 
     /**
      * The insert of the image before this step, which names none of the new
-     * columns, still succeeds against the new schema (K7), and the row reads
-     * back with every field it had and no value for the six properties (K5).
+     * columns, still succeeds against the new schema, and the row reads
+     * back with every field it had and no value for the six properties.
      */
     @Test
     void k5_an_item_inserted_as_the_previous_image_does_reads_back_without_the_properties()
