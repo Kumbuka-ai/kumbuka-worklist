@@ -27,7 +27,7 @@ import java.util.Optional;
  * no {@code attempted}.
  *
  * <p>Where the call names an object, the address it names is recorded too, so
- * that a stale token can be answered with the object as it stands (DEC-0041).
+ * that a stale token can be answered with the object as it stands.
  */
 @RequestScoped
 public class CallContext {

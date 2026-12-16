@@ -30,8 +30,8 @@ import java.util.UUID;
  * <h2>What the settings hold, and what they no longer hold</h2>
  *
  * The pointer to the current iteration and the default column set, and
- * nothing that bounds planning (TAR-0002 B11). Planning is bounded by the
- * platform constants of REA-0011 D9, held in {@link PlanningService} and
+ * nothing that bounds planning. Planning is bounded by the
+ * platform constants held in {@link PlanningService} and
  * configurable nowhere.
  *
  * <p>The four cardinality columns V4 created ({@code max_planned_iterations},

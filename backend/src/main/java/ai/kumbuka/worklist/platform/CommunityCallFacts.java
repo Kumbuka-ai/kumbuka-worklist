@@ -29,7 +29,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * The facts of a call, as the community edition establishes them: from the
+ * The facts of a call, as this service establishes them on its own: from the
  * verified token and the platform's scope view, and from nothing else.
  *
  * <ul>
@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
  *       is not among them.</li>
  *   <li><b>Tenant</b>: the tenant the installation resolves
  *       ({@code worklist.tenant-id}).</li>
- *   <li><b>Actor</b>: none. The community edition knows no delegated
+ *   <li><b>Actor</b>: none. The service on its own knows no delegated
  *       identity.</li>
  *   <li><b>Channel and authentication</b>: as far as the token carries them --
  *       the client it was issued to ({@code azp}); the methods ({@code amr}),

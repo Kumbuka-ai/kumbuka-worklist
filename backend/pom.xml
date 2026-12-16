@@ -16,12 +16,12 @@
 
         DELIBERATELY ONE MODULE. The memory engine this service is modelled
         on splits into `spi` + `server` because it publishes frozen tenancy
-        interfaces to a commercial edition. This service publishes one jar
+        interfaces to a downstream composition build. This service publishes one jar
         with no frozen interface surface and has no Keycloak extension, so a
         second module would carry no contract and only cost a reactor. The jar
-        exists for ee-worklist, which composes its enterprise modules on top
-        of this core instead of forking it (DEC-0038); that makes it a named
-        consumer, not a contract — nothing here is frozen for it.
+        exists for a downstream composition build, which composes its own
+        modules on top of this core instead of forking it; that makes it a
+        named consumer, not a contract — nothing here is frozen for it.
 
         DELIBERATELY NO DEPENDENCY ON A SIBLING SERVICE. The dispatch service
         is built from the same substrate template and shares no code with this
@@ -91,7 +91,7 @@
 
         <!-- The permission check: contract and Quarkus binding, released together. -->
         <kumbuka-security.version>0.14.0</kumbuka-security.version>
-        <!-- The conformance kit, pinned per repository (ADR-0027): test scope only. -->
+        <!-- The conformance kit, pinned per repository: test scope only. -->
         <kumbuka-guards.version>0.1.5</kumbuka-guards.version>
         <!-- RFC 8785, for the canonical copy surface.CanonicalJson. -->
         <java-json-canonicalization.version>1.1</java-json-canonicalization.version>
@@ -261,7 +261,7 @@
         </dependency>
         <!--
             The conformance kit: one profile artefact, in test scope, and no
-            other artefact of the kit (ADR-0027 C9). Its static probes run in
+            other artefact of the kit. Its static probes run in
             the Surefire executions kumbuka-guards*, below, against the profile
             src/test/resources/kumbuka-guards.yaml. Resolved from GitHub
             Packages, see <repositories> below.
@@ -658,8 +658,9 @@
 
     <!--
         Where the library jar goes. The release workflow deploys here beside the
-        image push; ee-worklist pins ai.kumbuka:kumbuka-worklist at a released
-        version and resolves it from this repository (DEC-0038).
+        image push; a downstream composition build pins
+        ai.kumbuka:kumbuka-worklist at a released
+        version and resolves it from this repository.
 
         The `github` id is what actions/setup-java authenticates with the
         workflow GITHUB_TOKEN, so no secret is named here. Both entries carry

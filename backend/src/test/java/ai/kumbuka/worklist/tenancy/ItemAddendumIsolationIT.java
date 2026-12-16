@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
  * The addenda of an item (V34) under the real roles: append-only by grant,
- * and isolated by tenant (K6).
+ * and isolated by tenant.
  *
  * <h2>Append only</h2>
  *

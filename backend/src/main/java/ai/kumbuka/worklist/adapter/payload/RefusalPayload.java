@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The one refusal envelope, from DEC-0042: {@code reason}, {@code message},
+ * The one refusal envelope of the service contract: {@code reason}, {@code message},
  * and machine-readable detail under {@code data} where a refusal has any.
  *
  * <p>One record for both expositions, because the node fixes one envelope for
@@ -41,11 +41,11 @@ import java.util.Set;
  * worded once in the message bundles; neither exception carries text. The
  * members of {@code data} are declared argument paths and verb names:
  * a spelling the declaration lacks can only be something a call sent, so it is
- * left out and the omission is logged as the defect it is (DEC-0043 R18).
+ * left out and the omission is logged as the defect it is.
  *
  * <h2>The not-found class</h2>
  *
- * DEC-0042: "An address of an object that does not exist, an address in a
+ * The contract: "An address of an object that does not exist, an address in a
  * scope the caller cannot see, and an address whose scheme the router cannot
  * route are refused with the single code {@code NOT_FOUND}, in the same
  * envelope, with no {@code data} and no message that distinguishes them,
@@ -86,8 +86,8 @@ public record RefusalPayload(
     }
 
     /**
-     * A stale conflict token, with the object as it stands now (DEC-0041,
-     * C8.7): its address, its fields and its token, and the service that holds
+     * A stale conflict token, with the object as it stands now:
+     * its address, its fields and its token, and the service that holds
      * it, so that a caller can redo its change on what is there without a read
      * of its own. The adapter reads the object after the refused write has
      * rolled back; where that read cannot be made, {@link #of(WorklistException,
@@ -108,7 +108,7 @@ public record RefusalPayload(
     }
 
     /**
-     * A refusal by state (C8.7, DEC-0043): the object's state and the calls
+     * A refusal by state: the object's state and the calls
      * open on it, as its own read answers them now that the refused write has
      * rolled back, and, where the refusal concerns objects under it, their
      * addresses under {@code children}. The adapter reads the object; where
@@ -182,7 +182,7 @@ public record RefusalPayload(
     }
 
     /**
-     * An unanticipated failure (DEC-0043 R13): it names no rule, says that it
+     * An unanticipated failure: it names no rule, says that it
      * is a defect, and carries a reference the log line shares. Nothing the
      * failure itself said reaches the caller.
      *
@@ -232,7 +232,7 @@ public record RefusalPayload(
         List<String> names = spellings.stream().filter(RefusalPayload::isDeclared).toList();
         if (names.size() != spellings.size()) {
             // A throw site named something the declaration lacks. The spelling
-            // stays out of the answer and out of this line (DEC-0051): the
+            // stays out of the answer and out of this line: the
             // line counts the left-out paths, and says nothing of them.
             List<String> undeclared = spellings.stream()
                 .filter(spelling -> !isDeclared(spelling))

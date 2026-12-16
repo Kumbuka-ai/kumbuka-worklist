@@ -12,7 +12,7 @@ import io.quarkus.qute.i18n.MessageBundle;
 
 /**
  * What each call an answer names under {@code next} does, one sentence per
- * call and kind of address (C6.1, C12.2). Phrased positively (DEC-0043 R21).
+ * call and kind of address (C6.1, C12.2). Phrased positively.
  *
  * <p>The texts live in {@code src/main/resources/messages/next.properties};
  * {@code @Message} carries no value, so the build fails when the file lacks a

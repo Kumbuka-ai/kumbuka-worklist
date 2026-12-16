@@ -34,13 +34,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * The routes of the REST surface: one check of them, held in every build.
  *
- * <p><strong>The routes and the declaration are one set</strong> (ADR-0039):
+ * <p><strong>The routes and the declaration are one set</strong>:
  * every verb the REST surface serves is declared, and every declared verb is
  * served. This test took the check over from the start-up guard that held it
  * in the adapter, so there is one route check and not two.
  *
  * <p><strong>Each route has the HTTP form of its declared effect class</strong>,
- * so the router, which turns an effect class into an HTTP form (ADR-0039),
+ * so the router, which turns an effect class into an HTTP form,
  * reaches the route the service serves. The form of each class is written here
  * from the router's definitions, not read from either side: GET on an object
  * or a collection, POST on a collection to create, PATCH on an object, a custom
@@ -379,7 +379,7 @@ class RestRouteFormTest {
             .containsExactlyInAnyOrder("create", "query", "advance", "validate");
         assertThat(CustomMethod.accepts(CustomMethod.Depth.ITEM))
             .as("an object carries read, update and its custom methods, the transitions of "
-                + "an item among them (REA-0011 D1)")
+                + "an item among them")
             .containsExactlyInAnyOrder("read", "update", "close", "submit", "discard", "start",
                 "return", "relate", "unrelate", "tag_attach", "tag_detach", "book", "addendum");
         assertThat(CustomMethod.accepts(CustomMethod.Depth.MEMBERSHIP))

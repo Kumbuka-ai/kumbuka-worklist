@@ -55,11 +55,11 @@ import java.util.UUID;
 @TenantBound
 public class MembershipService extends PlanningService {
 
-    /** The argument a refusal about the addressed membership names (DEC-0043 R18). */
+    /** The argument a refusal about the addressed membership names. */
     private static final String ADDRESS = "address";
 
     /*
-     * Nothing here logs (DEC-0051, C4). A write answers a Written, and the
+     * Nothing here logs. A write answers a Written, and the
      * surface that called it writes the line exactly when it stored something.
      */
 
@@ -107,7 +107,7 @@ public class MembershipService extends PlanningService {
      * Put an item into an iteration, at the end of its sequence.
      *
      * <p>The one precondition on the item is its phase: open or in progress
-     * (TAR-0002 B9: any item in phase open or in_progress may be planned, and
+     * (any item in phase open or in_progress may be planned, and
      * planning sets no other condition on the item). Neither an actionable
      * status nor a milestone is asked for. A draft and a closed item are
      * refused as {@code ITEM_UNPLANNABLE} with {@code address} as the only
@@ -266,8 +266,7 @@ public class MembershipService extends PlanningService {
 
     /**
      * Whether an item may enter an iteration at all: it is in the phase open
-     * or in progress, and so neither a draft nor closed (TAR-0002 B9,
-     * REA-0011 Annex A1).
+     * or in progress, and so neither a draft nor closed.
      *
      * <p>One decision for two readers: {@link #plan} refuses where it says
      * no, and the open calls of an item name {@code plan} only where it says

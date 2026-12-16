@@ -15,7 +15,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The field classes per phase (REA-0011 D13, Annex A2) and where the addendum
+ * The field classes per phase and where the addendum
  * is open (Annex A1).
  *
  * <p>The table is written here from Annex A2, row by row, and never read from
@@ -72,7 +72,7 @@ class FieldClassTest {
 
     /**
      * References and relations belong to no class: they are appended and
-     * cancelled rather than changed (REA-0011 D15), by a row of their own.
+     * cancelled rather than changed, by a row of their own.
      */
     @Test
     void references_and_relations_belong_to_no_class() {
@@ -80,7 +80,7 @@ class FieldClassTest {
         assertThat(FieldClass.of(Field.RELATIONS)).isEmpty();
     }
 
-    /** TAR-0002 Annex A4, references and relations: append in every phase but closed. */
+    /** References and relations: append in every phase but closed. */
     @Test
     void references_and_relations_are_appended_in_draft_open_and_in_progress() {
         assertThat(FieldClass.edgeAppendOpen(Phase.DRAFT)).isTrue();
@@ -90,7 +90,7 @@ class FieldClassTest {
     }
 
     /**
-     * TAR-0002 Annex A4 and B20, concept section 4: cancelled in draft and
+     * Cancelled in draft and
      * open, and in progress nothing is cancelled; a closed item takes nothing.
      */
     @Test

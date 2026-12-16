@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Activating a milestone demotes the one that was active, and the demotion
  * leaves exactly one DEBUG line on the platform facade: by the number of the
- * demoted milestone and the scope's id (DEC-0051). An activation with no
+ * demoted milestone and the scope's id. An activation with no
  * milestone active before it leaves none.
  *
  * <p>The write goes through the REST surface, so the line is the one

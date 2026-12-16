@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The addenda of an item: {@code addendum} (REA-0011 D1, D13).
+ * The addenda of an item: {@code addendum}.
  *
  * <p>Once an item is submitted its content is frozen ({@link FieldClass}).
  * An addendum is how it is corrected or commented while it lives: an
@@ -35,7 +35,7 @@ import java.util.UUID;
  *
  * {@code addendum} writes one row and nothing else. It presents no conflict
  * token and moves neither the item's change time nor its token, as the tag
- * calls move neither (REA-0011 D1); the item is locked for the length of the
+ * calls move neither; the item is locked for the length of the
  * call all the same, so that an addendum and a transition decide one after
  * the other. An item in the phase open or in progress takes one
  * ({@link FieldClass#addendumOpen}); a draft is edited instead, and a closed
@@ -61,7 +61,7 @@ import java.util.UUID;
 public class AddendumService {
 
     /*
-     * Nothing here logs (DEC-0051, C4). An addendum answers a Written carrying
+     * Nothing here logs. An addendum answers a Written carrying
      * the row it stored, and the surface that called it writes the line:
      * never the text, the author or the delegated identity.
      */

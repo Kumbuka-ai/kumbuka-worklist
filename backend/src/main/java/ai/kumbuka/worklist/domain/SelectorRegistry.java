@@ -43,7 +43,7 @@ import java.util.UUID;
 public class SelectorRegistry {
 
     /*
-     * Nothing here logs (DEC-0051, C4): the line a write leaves is written by
+     * Nothing here logs: the line a write leaves is written by
      * the surface that called it, and a view token is a selector, which no
      * line carries.
      */

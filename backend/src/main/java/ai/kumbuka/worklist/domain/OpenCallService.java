@@ -28,7 +28,7 @@ import java.util.function.LongFunction;
 /**
  * The calls open on an object in its state, and the state itself: what an
  * answer names under {@code next} and a refusal by state under {@code state}
- * and {@code next} (service contract C6.1, C8.7; DEC-0043).
+ * and {@code next} (service contract C6.1, C8.7).
  *
  * <h2>The same decisions that admit and refuse the calls</h2>
  *
@@ -45,7 +45,7 @@ import java.util.function.LongFunction;
  *
  * <p>Per object and state:
  * <ul>
- *   <li>an item, by its phase (REA-0011 D6, Annex A1): a draft opens
+ *   <li>an item, by its phase: a draft opens
  *       {@code read}, {@code update}, {@code relate}, {@code unrelate},
  *       {@code tag_attach}, {@code tag_detach}, {@code submit} where it may
  *       be submitted, and {@code discard}; an open item {@code read},
@@ -55,7 +55,7 @@ import java.util.function.LongFunction;
  *       open iteration it is no member of and that has room; an item in
  *       progress the same, with {@code return} in place of {@code start} and
  *       without {@code unrelate}, since in progress references and relations
- *       are only appended (REA-0011 D15, Annex A1); a
+ *       are only appended; a
  *       closed item {@code read} alone. A transition into a phase the scope
  *       declares no status of is not named, since it is refused. A closed
  *       item still takes {@code book}, and does not name it: that call is

@@ -16,7 +16,7 @@ package ai.kumbuka.worklist.domain;
  * one per constant in the {@code notices} message bundle under the constant's
  * name in lower camel case, rendered where the answer leaves the service, so
  * that a notice is the platform's statement and repeats nothing a call sent or
- * a tenant declared (DEC-0043 R18).
+ * a tenant declared.
  */
 public enum Notice {
 

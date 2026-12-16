@@ -120,7 +120,7 @@ public class SubstrateDatabaseResource implements QuarkusTestResourceLifecycleMa
     public static final String DIRECTORY_VIEW = "scope_access";
 
     /**
-     * The tag vocabulary of the platform (sprint/210): the table, which this
+     * The tag vocabulary of the platform: the table, which this
      * service holds nothing on, and the view it reads tags through.
      *
      * <p>Built here after the contract kumbuka-server publishes for it, so the
@@ -378,7 +378,7 @@ public class SubstrateDatabaseResource implements QuarkusTestResourceLifecycleMa
 
     /**
      * The platform's tag vocabulary, in the shape of the contract kumbuka-server
-     * publishes for sprint/210.
+     * publishes for the tags.
      *
      * <p>{@code platform.tag}: one row per token and scope, {@code declared} or
      * {@code withdrawn}, under the same forced tenant policy as the scope it

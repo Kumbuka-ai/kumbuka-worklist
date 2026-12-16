@@ -1,15 +1,27 @@
--- Read-only overview of the open Worklist items of the scope kumbuka.
+-- Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- This file is part of Kumbuka and is licensed under the GNU Affero
+-- General Public License v3.0 only. See the LICENSE file in the
+-- repository root for the full licence text.
+
+-- Read-only overview of the open Worklist items of one scope.
 -- One row per item whose status is not closed (done and dropped are hidden).
 -- Internal keys and UUIDs are resolved to the public address and to names.
 -- The item description is deliberately not selected.
+--
+-- The tenant, the scope and the scope's address slug are psql variables;
+-- the view is created for the values given:
+--
+--   psql -v tenant_id=<tenant uuid> -v scope_id=<scope uuid> \
+--        -v scope_slug=<scope slug> -f worklist_overview.sql
 
 CREATE SCHEMA IF NOT EXISTS reporting;
 
 CREATE OR REPLACE VIEW reporting.worklist_overview AS
 WITH params AS (
-    SELECT 'a7b072e4-89dd-473e-acc0-91a98a8bae7a'::uuid AS tenant_id,
-           '0845a29c-9b55-4405-a445-7849416731b8'::uuid AS scope_id,
-           'worklist://kumbuka/'::text                  AS address_prefix
+    SELECT :'tenant_id'::uuid                          AS tenant_id,
+           :'scope_id'::uuid                           AS scope_id,
+           ('worklist://' || :'scope_slug' || '/')::text AS address_prefix
 )
 SELECT p.address_prefix || 'item/' || it.number                    AS address,
        it.number,
@@ -65,4 +77,4 @@ SELECT p.address_prefix || 'item/' || it.number                    AS address,
  WHERE NOT st.closed;
 
 COMMENT ON VIEW reporting.worklist_overview IS
-    'Open items of the scope kumbuka by public address, with workstream and milestone by name, without the item description.';
+    'Open items of one scope by public address, with workstream and milestone by name, without the item description.';

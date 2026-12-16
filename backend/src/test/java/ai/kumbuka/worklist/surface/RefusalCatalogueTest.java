@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The start-up check of DEC-0043 R12, observed refusing.
+ * The start-up check of the refusal catalogue, observed refusing.
  *
  * <p>{@link RefusalCatalogueGuard} runs {@link RefusalCatalogue#requireDeclared}
  * at start-up over {@link RefusalCode}. That every real code is declared with

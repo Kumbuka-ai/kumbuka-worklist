@@ -186,7 +186,7 @@ class SchemaConstraintIT {
     /**
      * An item's number is unique within its scope.
      *
-     * <p>ADR-0042 makes {@code (tenant_id, scope_id, number)} the target of
+     * <p>The key rule makes {@code (tenant_id, scope_id, number)} the target of
      * every key onto an item, so the number alone has to name one item in a
      * scope. V18 replaced the rule this probe asserted before, that two
      * selectors may share a number; V20 dropped the item's selector.
@@ -551,7 +551,7 @@ class SchemaConstraintIT {
      * <p>Through V18 an item carried the selector its number was drawn under,
      * and this probe watched a missing one refused; V19 filled it from the
      * view selector {@code item}, the only one any verb ever gave an item.
-     * V20 drops the column (ADR-0042 stage R3): the number is unique within
+     * V20 drops the column: the number is unique within
      * the scope and is the address, so a selector beside it would be a second
      * statement of the same fact.
      */
@@ -904,7 +904,7 @@ class SchemaConstraintIT {
 
     /**
      * An item, with the tenant's status — declared once and reused — and a
-     * fresh number per insert, which is its address (ADR-0042).
+     * fresh number per insert, which is its address.
      */
     private UUID insertItem(Connection c, String title) throws SQLException {
         UUID id = UUID.randomUUID();

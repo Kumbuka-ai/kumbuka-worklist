@@ -121,8 +121,8 @@ public class Milestone extends AggregateRoot {
     @Column(name = "rank", nullable = false)
     public int rank;
 
-    // No workstream. V12 (2026-09-09) retracted the edge (TAR-0002 section 4:
-    // a milestone belongs to no workstream) and marked `milestone.workstream_id`
+    // No workstream. V12 retracted the edge (a milestone belongs to no
+    // workstream) and marked `milestone.workstream_id`
     // DEAD; the mapping left this entity first, so no deployed image selected
     // the column any more, and V17 then dropped it together with
     // `fk_milestone_workstream`.

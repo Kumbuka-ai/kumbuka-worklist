@@ -25,8 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
- * The phase decides what may be written, and the addendum arrives
- * (REA-0011 S10, D13, Annex A1 and A2), against the running database under
+ * The phase decides what may be written, and the addendum arrives,
+ * against the running database under
  * the service's own role.
  *
  * <p>Each case names the acceptance criterion of the order it covers. The
@@ -218,7 +218,7 @@ class ItemFieldClassIT {
 
         Written<Map<String, Object>, Item> echoed = items.update(numbered, item, after, ItemLifecycle.CALLER);
         assertThat(echoed.stored())
-            .as("the read answer sent back, carrying the number 5, is no change (K8)")
+            .as("the read answer sent back, carrying the number 5, is no change")
             .isNull();
     }
 
@@ -350,7 +350,7 @@ class ItemFieldClassIT {
     // ====================================================================
 
     /**
-     * Annex A1, {@code unrelate} narrowed away in progress (REA-0011 D15);
+     * Annex A1, {@code unrelate} narrowed away in progress;
      * {@code plan} is absent because the scope holds no open iteration.
      */
     @Test

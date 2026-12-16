@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The conditions the transitions of an item are refused on, without a
  * database: each is one function that {@code submit}, {@code start} and the
- * open calls of an item read alike (REA-0011 D1, D6; TAR-0002 B18, B20).
+ * open calls of an item read alike.
  *
  * <p>The expectations are written here from those nodes: submit needs a title
  * and a body of work, the workstream; start needs a status answering
@@ -37,7 +37,7 @@ class ItemTransitionRulesTest {
         assertThat(ItemService.submittable(item("a title", 1L)))
             .as("a draft with a title and a workstream is submitted").isTrue();
         assertThat(ItemService.submittable(item(null, 1L)))
-            .as("no title (TAR-0002 B20)").isFalse();
+            .as("no title").isFalse();
         assertThat(ItemService.submittable(item("   ", 1L)))
             .as("a blank title is no title").isFalse();
         assertThat(ItemService.submittable(item("a title", null)))
@@ -51,7 +51,7 @@ class ItemTransitionRulesTest {
 
         assertThat(ItemService.startable(actionable, true)).isTrue();
         assertThat(ItemService.startable(resting, true))
-            .as("a status that does not answer actionable (TAR-0002 B18)").isFalse();
+            .as("a status that does not answer actionable").isFalse();
         assertThat(ItemService.startable(actionable, false))
             .as("an item that carries no type").isFalse();
     }

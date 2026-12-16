@@ -32,12 +32,12 @@ import static org.hamcrest.Matchers.is;
 
 /**
  * The fourth view answered on the verb surface — the arms that were missing
- * until SPRINT_177.3.
+ * at first.
  *
  * <h2>What this suite is about</h2>
  *
  * <p>The workstream selector was ratified as the fourth view on 2026-09-08
- * (SPRINT_177.1) and appears in {@link Selector#VIEWS}. Every switch over the
+ * and appears in {@link Selector#VIEWS}. Every switch over the
  * view in {@link VerbSurface} used to know three arms and fell into
  * {@code default -> throw unreachableView(...)} for anything else. This suite
  * asserts the arms that were added and the shape of every refusal for the
@@ -70,9 +70,8 @@ import static org.hamcrest.Matchers.is;
  *
  * <h2>The red probes, observed before this suite was accepted</h2>
  *
- * Each answer class carries its own red probe, all measured against origin/main
- * of the SPRINT_177.3 branch before the arms were added and again after
- * removing each one:
+ * Each answer class carries its own red probe, all measured before the arms
+ * were added and again after removing each one:
  *
  * <ul>
  * <li><strong>read</strong> — removing the {@code case WORKSTREAM} arm from
@@ -102,8 +101,8 @@ import static org.hamcrest.Matchers.is;
  *     answered a 500 message, and passes again once the token is removed.</li>
  * </ul>
  *
- * <p>The regression probe is the actual yield of the suite: what SPRINT_177.1
- * did not have was a check that a fifth view would land loud rather than as
+ * <p>The regression probe is the actual yield of the suite: what the first
+ * version of the view did not have was a check that a fifth view would land loud rather than as
  * a switch default.
  */
 @QuarkusTest

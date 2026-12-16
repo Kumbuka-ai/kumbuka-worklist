@@ -44,14 +44,14 @@ import java.util.UUID;
  *
  * <h2>The phase moves through the transitions alone</h2>
  *
- * An item is in one of four {@link Phase phases} (REA-0011 D11, TAR-0002
- * B20), held in a column of its own. {@code create} makes a draft
- * (REA-0011 D12); {@code submit} moves it to open, {@code start} to in
+ * An item is in one of four {@link Phase phases},
+ * held in a column of its own. {@code create} makes a draft;
+ * {@code submit} moves it to open, {@code start} to in
  * progress, {@code return} back to open, {@code close} to closed, and
- * {@code discard} deletes a draft (REA-0011 D1). A status word changes within
+ * {@code discard} deletes a draft. A status word changes within
  * a phase through {@code update}, and a status of another phase is refused by
  * state; {@code relate} with the type {@code duplicate_of} closes an open
- * item into the target status that type declares (REA-0011 D18). Entering
+ * item into the target status that type declares. Entering
  * the phase closed sets {@code close_date}. Nothing reopens a closed item,
  * and a closed item takes no write but a booking.
  *
@@ -62,22 +62,22 @@ import java.util.UUID;
  * <h2>The phase decides what may be written</h2>
  *
  * Every field {@code update} writes belongs to a {@link FieldClass}, and the
- * class decides in which phases it may change (REA-0011 D13, Annex A2): the
+ * class decides in which phases it may change: the
  * content -- title, description, criteria -- in a draft alone, the
  * classification -- type and workstream -- in a draft and an open item, the
  * planning in every phase but closed. A change to a frozen class is refused
  * by state before anything is written; a value sent back as it is held is no
  * change and is taken. A frozen item is corrected by an addendum, which
  * {@link AddendumService} writes beside it. References and relations are
- * appended and cancelled, never rewritten or deleted (REA-0011 D15): in a
+ * appended and cancelled, never rewritten or deleted: in a
  * draft and an open item both, in progress appended alone
  * ({@link FieldClass#edgeCancelOpen}), and a read answers the active ones
  * with a count of the cancelled ones.
  *
  * <p>Every transition is open to every caller the surface's door admitted:
  * {@code worklist.item.update}, and {@code worklist.item.withdraw} for
- * {@code discard}, until each transition has a permission of its own
- * (REA-0011 S15); the reason {@code return} and {@code close}
+ * {@code discard}, until each transition has a permission of its own;
+ * the reason {@code return} and {@code close}
  * require is checked and stored nowhere, since this step builds no audit
  * register.
  *
@@ -96,7 +96,7 @@ import java.util.UUID;
  *
  * <p>One verb deletes, and only a draft: {@code discard}. Everything past a
  * draft ends in the phase closed and stays, and even a discarded draft's
- * number is never handed back (TAR-0002 B1): the high-water mark is a
+ * number is never handed back: the high-water mark is a
  * high-water mark BY CONSTRUCTION rather than by a rule somebody has to
  * keep.
  *
@@ -139,7 +139,7 @@ import java.util.UUID;
 public class ItemService {
 
     /*
-     * Nothing here logs (DEC-0051, C4). A write answers a Written, and the
+     * Nothing here logs. A write answers a Written, and the
      * surface that called it writes the line, by the item's technical address
      * and the scope id, exactly when the item was stored.
      */
@@ -196,7 +196,7 @@ public class ItemService {
 
     /**
      * How much of an item's cancelled references and relations a read
-     * answers (REA-0011 D15).
+     * answers.
      */
     public enum Cancelled {
         /** A count of each kind: what every answer carries. */
@@ -254,7 +254,7 @@ public class ItemService {
      * {@code VALUE_UNDECLARED} naming the filter, and not answered as an empty
      * set: an empty answer cannot be told from a typo.
      *
-     * <p>The phase and the age need no vocabulary (REA-0011 D12): the phase
+     * <p>The phase and the age need no vocabulary: the phase
      * is one of the platform's four, and {@code older_than_days} keeps the
      * items created more than that many days before now, by the service's
      * clock, so that a phase {@code draft} with an age lists the drafts left
@@ -343,7 +343,7 @@ public class ItemService {
     }
 
     /**
-     * Create an item: a draft (REA-0011 D12), or with {@code submit} a draft
+     * Create an item: a draft, or with {@code submit} a draft
      * that is submitted in the same act.
      *
      * <p>The tenant is not a parameter. It comes from the bound tenant
@@ -358,7 +358,7 @@ public class ItemService {
      * phase the scope declares, by rank. A status the scope does not declare
      * is refused; a scope that declares no status of the phase open holds no
      * item. So the image before this one reads a draft as an ordinary open
-     * item (REA-0011 S9, rollback).
+     * item.
      *
      * <p><strong>Submitting in the same act runs the guard of
      * {@link #submit}</strong> on the item as it is built, before it is
@@ -457,7 +457,7 @@ public class ItemService {
 
     /**
      * Change what is known about an item in the phases draft, open and in
-     * progress, its status within the phase included (REA-0011 D1, D11).
+     * progress, its status within the phase included.
      *
      * <p>A status of another phase than the item's is refused with
      * {@code TRANSITION_REFUSED}, before anything is written: the phase moves
@@ -466,7 +466,7 @@ public class ItemService {
      * belongs to. A closed item takes no update at all.
      *
      * <p><strong>The phase decides which fields may change</strong>
-     * (REA-0011 D13, Annex A2; {@link FieldClass}). A change to the content
+     * ({@link FieldClass}). A change to the content
      * of an open item or one in progress, or to the classification of an item
      * in progress, is refused with {@code TRANSITION_REFUSED} before anything
      * is written, and the refusal names the open calls -- {@code addendum}
@@ -474,8 +474,7 @@ public class ItemService {
      * is taken in every phase, so a read answer may go back as it came.
      *
      * <p><strong>References and relations are appended and cancelled, never
-     * rewritten</strong> (REA-0011 D15, TAR-0002 Annex A4;
-     * {@link FieldClass#edgeCancelOpen}). In a draft and an open item a
+     * rewritten</strong> ({@link FieldClass#edgeCancelOpen}). In a draft and an open item a
      * reference or a relation the list leaves out is cancelled, with the
      * service's time and the caller as its end, and no reason, which an
      * update does not carry. In progress the lists may only grow: one that
@@ -546,7 +545,7 @@ public class ItemService {
      * edge in a longer list. Asserting a cancelled edge again makes it active
      * on the row that was already there, since the key (from, to, type) admits
      * no second one; its end columns stay as the trace of its last
-     * cancellation (TAR-0002 B5), and a read answers them for a cancelled edge
+     * cancellation, and a read answers them for a cancelled edge
      * alone. Open in every phase but closed ({@link FieldClass#edgeAppendOpen}).
      *
      * <p>The conflict token this verb presents is the SOURCE item's, because
@@ -556,8 +555,8 @@ public class ItemService {
      * nothing had moved on either item, which is a different rule from "this
      * change lands on top of the state I read".
      *
-     * <p><strong>{@code duplicate_of} closes the item that carries it</strong>
-     * (TAR-0002 B5, REA-0011 D18): in the same write the source item enters
+     * <p><strong>{@code duplicate_of} closes the item that carries it</strong>:
+     * in the same write the source item enters
      * the phase closed, moves into the target status the scope declared on
      * that type, and its {@code close_date} is set. Closing is open only where
      * the item is in the phase open and the target status is declared, not
@@ -619,8 +618,7 @@ public class ItemService {
      * The status a {@code duplicate_of} edge closes this item into, or the
      * refusal by state where closing is not open: the item is in another
      * phase than open, or the type names no target status that is declared,
-     * not withdrawn, of the item's scope, closed and not successful
-     * (REA-0011 D18).
+     * not withdrawn, of the item's scope, closed and not successful.
      */
     private ItemStatus closingStatus(Item item, RelationType type) {
         if (item.phase() != Phase.OPEN) {
@@ -640,7 +638,7 @@ public class ItemService {
     }
 
     /**
-     * Refuses a write to a closed item (REA-0011 D6): it is final, and its
+     * Refuses a write to a closed item: it is final, and its
      * one open call is {@code read}. A booking is the one write a closed item
      * takes, and it does not come here.
      */
@@ -651,8 +649,7 @@ public class ItemService {
     }
 
     /**
-     * Cancel one edge from this item to another, of a declared type
-     * (REA-0011 D15).
+     * Cancel one edge from this item to another, of a declared type.
      *
      * <p>Cancellation, not deletion: the row remains, its status moves, and it
      * records the service's time, the caller and the reason as its end. That
@@ -663,9 +660,9 @@ public class ItemService {
      *
      * <p>Open on a draft and an open item ({@link FieldClass#edgeCancelOpen}):
      * an item in progress refuses it by state, and its refusal names the open
-     * calls, {@code return} among them (REA-0011 D8). A closed item takes no
+     * calls, {@code return} among them. A closed item takes no
      * write, so the edge of a {@code duplicate_of} that closed it stays, and
-     * nothing reopens the item (REA-0011 D18).
+     * nothing reopens the item.
      *
      * <p>An unknown edge answers {@code RELATION_UNKNOWN}, and an
      * already-cancelled one answers the same way — from a caller's side those
@@ -723,7 +720,7 @@ public class ItemService {
     }
 
     // ------------------------------------------------------------------
-    // The transitions (REA-0011 D1, TAR-0002 B20).
+    // The transitions.
     // ------------------------------------------------------------------
 
     /**
@@ -732,7 +729,7 @@ public class ItemService {
      *
      * <p>Refused by state on an item in any other phase, and on a draft
      * {@link #submittable} says no to: one without a title or without a body
-     * of work, which is its workstream (TAR-0002 B20).
+     * of work, which is its workstream.
      */
     @Transactional
     public Written<Map<String, Object>, Item> submit(UUID scopeId, UUID itemId,
@@ -750,7 +747,7 @@ public class ItemService {
 
     /**
      * Discard a draft: it is deleted, with what stands beside it, and its
-     * number stays spent (REA-0011 D12, TAR-0002 B1).
+     * number stays spent.
      *
      * <p>Its references, criteria, tags and relations go with it, the
      * relations of other items that point at it included; an item whose
@@ -792,7 +789,7 @@ public class ItemService {
     }
 
     /**
-     * Start an open item: it moves to the phase in progress (TAR-0002 B18).
+     * Start an open item: it moves to the phase in progress.
      *
      * <p>Refused by state where the item is in another phase, where
      * {@link #startable} says no -- its status does not answer
@@ -815,7 +812,7 @@ public class ItemService {
     }
 
     /**
-     * Return an item in progress to the phase open (TAR-0002 B19). The
+     * Return an item in progress to the phase open. The
      * reason is mandatory, and the surface refuses a call without one before
      * this is entered. Refused by state on an item in another phase.
      *
@@ -838,7 +835,7 @@ public class ItemService {
 
     /**
      * Close an open item or one in progress: it moves to the phase closed for
-     * good, and its {@code close_date} is set (TAR-0002 B19). A reason is
+     * good, and its {@code close_date} is set. A reason is
      * mandatory where the item leaves the phase in progress, and is refused as
      * missing there; from the phase open it is optional. Refused by state on
      * a draft and on a closed item, and where the scope declares no status of
@@ -863,8 +860,8 @@ public class ItemService {
     }
 
     /**
-     * Refuses a transition out of the phase in progress without a reason
-     * (TAR-0002 B19), naming {@code reason}.
+     * Refuses a transition out of the phase in progress without a reason,
+     * naming {@code reason}.
      *
      * @param reason the reason the call gave; absent where it gave none
      */
@@ -919,7 +916,7 @@ public class ItemService {
 
     /**
      * Whether a draft may be submitted: it carries a title and a body of
-     * work, its workstream (TAR-0002 B20). One decision for {@link #submit},
+     * work, its workstream. One decision for {@link #submit},
      * for a create that submits, and for the open calls of the item.
      */
     static boolean submittable(Item item) {
@@ -928,7 +925,7 @@ public class ItemService {
 
     /**
      * Whether an open item may be started: its status answers
-     * {@code actionable} and the item carries a type (TAR-0002 B18). One
+     * {@code actionable} and the item carries a type. One
      * decision for {@link #start} and for the open calls of the item.
      *
      * @param typed whether the item carries a type ({@link #typed})
@@ -1032,7 +1029,7 @@ public class ItemService {
      * Every cycle over blocking edges in a scope, as a list of item ids.
      *
      * <p>DFS from every item, following only active edges whose relation type
-     * is {@code blocks}: a cancelled edge counts nowhere (REA-0011 D15), and
+     * is {@code blocks}: a cancelled edge counts nowhere, and
      * this walk is the one place the service evaluates blocking edges. A cycle is a return to a node already on the current
      * stack, and it is reported as the sequence from that node around to it —
      * the redundant closing node is left off, because the cycle is the ring
@@ -1055,7 +1052,7 @@ public class ItemService {
                 cycles, seen);
         }
         // The finding names the items by their identity, as it always has; the
-        // walk runs over the edges, which hold numbers (ADR-0042).
+        // walk runs over the edges, which hold numbers.
         return cycles.stream()
             .map(ring -> ring.stream().map(item -> item.id).toList())
             .toList();
@@ -1128,7 +1125,7 @@ public class ItemService {
 
     /**
      * Refuse by state a change to a field whose class the item's phase has
-     * frozen (REA-0011 D13, Annex A2), before anything is written.
+     * frozen, before anything is written.
      *
      * <p>A field carrying the value it holds is no change, as for a read-only
      * field: it is compared against the projection, in the form the write
@@ -1159,7 +1156,7 @@ public class ItemService {
     /**
      * Refuse by state a reference or relation list that would cancel, change
      * or move an active entry where the item's phase only appends
-     * ({@link FieldClass#edgeCancelOpen}; REA-0011 D15, TAR-0002 Annex A4),
+     * ({@link FieldClass#edgeCancelOpen}),
      * before anything is written.
      *
      * <p>A list that keeps every active entry where it stands and adds behind
@@ -1425,8 +1422,8 @@ public class ItemService {
     }
 
     /**
-     * Refuses a value for a property the item's scope does not use
-     * (DEC-0037 C5): such an item carries none, so a write that gives it one
+     * Refuses a value for a property the item's scope does not use:
+     * such an item carries none, so a write that gives it one
      * is {@code INVALID_VALUE} naming the field. The empty value passes, and
      * so does a read answer sent back, which names no value there; neither
      * changes a value the column holds from before the usage was declared.
@@ -1526,9 +1523,8 @@ public class ItemService {
                 WorklistException.Reason.INVALID_VALUE,
                 List.of(field.path()));
         }
-        // V12 (2026-09-09) retracts the milestone-workstream edge:
-        // TAR-0002 section 4 states "none of the three carries an edge
-        // to another", and REQ-0148 is marked obsolete. An item's
+        // V12 retracts the milestone-workstream edge: none of the three
+        // carries an edge to another. An item's
         // milestone is unconstrained by the item's workstream — several
         // workstreams reach one milestone together, and that is the
         // normal case.
@@ -1582,7 +1578,7 @@ public class ItemService {
      * field: the platform's identity is not what a reader ever sees any
      * more. Setting checks existence and refuses a withdrawn one. A
      * milestone the item carries is unaffected: several workstreams reach
-     * one milestone together (TAR-0002 section 4, V12).
+     * one milestone together.
      */
     private boolean applyWorkstream(Item item, @Nullable Object held, Field field,
             @Nullable Object value) {
@@ -1655,7 +1651,7 @@ public class ItemService {
      *
      * <p>The status belongs to the phase the item's phase binds it to
      * ({@link Phase#statusPhase()}); one of another phase is refused by
-     * state, since the phase moves through a transition alone (REA-0011 D11).
+     * state, since the phase moves through a transition alone.
      * A status write never touches the close date: within one phase nothing
      * closes.
      */
@@ -1715,7 +1711,7 @@ public class ItemService {
      * Set the declared attributes to exactly the given map.
      *
      * <p>Keyed by the declaration's KEY on the way in and by its surrogate in
-     * the column (ADR-0042), so a scope may rename a key and an item's stored
+     * the column, so a scope may rename a key and an item's stored
      * value does not move. Every key is resolved against the scope's declarations, and an
      * undeclared one is a typed refusal rather than a value nothing can read
      * back.
@@ -1743,7 +1739,7 @@ public class ItemService {
 
     /**
      * One attribute value, in the form the column holds: an option as its
-     * surrogate (ADR-0042), every other type as given.
+     * surrogate, every other type as given.
      */
     private Object storedValue(AttributeDefinition definition, Object given) {
         if (AttributeDefinition.TEXT_LIST.equals(definition.type)) {
@@ -1767,8 +1763,8 @@ public class ItemService {
     }
 
     /**
-     * The option a caller named. The name is an option's outward form
-     * (ADR-0042), unique within its attribute since V18; a uuid is a form
+     * The option a caller named. The name is an option's outward form,
+     * unique within its attribute since V18; a uuid is a form
      * refusal that names the field, as it is for a status or a workstream.
      */
     private AttributeOption optionNamed(AttributeDefinition definition, @Nullable Object given) {
@@ -1854,8 +1850,7 @@ public class ItemService {
 
     /**
      * Set the active references to exactly the given entries, in the given
-     * order, by cancelling and appending and never by rewriting (REA-0011
-     * D15).
+     * order, by cancelling and appending and never by rewriting.
      *
      * <p><strong>An entry is matched by its content, never by its
      * position.</strong> Each wanted entry takes the living row of the same
@@ -1964,8 +1959,7 @@ public class ItemService {
     }
 
     /**
-     * Set the acceptance criteria to exactly the given entries (REA-0011 S12,
-     * D14).
+     * Set the acceptance criteria to exactly the given entries.
      *
      * <p><strong>Every identifier an entry names is checked before anything
      * is written.</strong> It must name a living criterion of this item; one
@@ -2104,8 +2098,8 @@ public class ItemService {
     /**
      * Set the active relations to exactly the given set.
      *
-     * <p>An edge that leaves the set is CANCELLED, never deleted (REA-0011
-     * D15): its row stays with the service's time and the caller as its end,
+     * <p>An edge that leaves the set is CANCELLED, never deleted:
+     * its row stays with the service's time and the caller as its end,
      * and no reason, which an update does not carry. An edge is deleted only
      * with a draft {@link #discard} deletes. An edge that re-enters a set it
      * had left is asserted again on the row that was already there, its end
@@ -2123,7 +2117,7 @@ public class ItemService {
      * and it is not built here.
      *
      * <p><strong>A {@code duplicate_of} edge is set and withdrawn by
-     * {@code relate} and {@code unrelate} alone</strong> (REA-0011 D18):
+     * {@code relate} and {@code unrelate} alone</strong>:
      * setting it closes the item, and a whole-set write is an ordinary write
      * that performs no transition. A set that adds or removes such an edge is
      * refused before anything is written -- by state on an update, whose
@@ -2404,7 +2398,7 @@ public class ItemService {
         fields.put(Field.REFERENCES.canonicalName(), assertedReferences(item));
         fields.put(Field.RELATIONS.canonicalName(), assertedRelations(item, scopeSlug));
         // Active edges alone above, and a count of the cancelled ones of each
-        // kind here; a read with the option answers the entries (REA-0011 D15).
+        // kind here; a read with the option answers the entries.
         fields.put(Field.CANCELLED_REFERENCES_COUNT.canonicalName(),
             items.cancelledReferences(item).size());
         fields.put(Field.CANCELLED_RELATIONS_COUNT.canonicalName(),
@@ -2418,8 +2412,8 @@ public class ItemService {
         // The property core. A value an item does not carry is answered
         // absent, so an item from before the core arrived reads as it did; the
         // contributors are a list, and empty where there are none, as the tags.
-        // Priority and severity are answered only in a scope that uses them
-        // (DEC-0037 C5); a value the column holds elsewhere stays unanswered.
+        // Priority and severity are answered only in a scope that uses them;
+        // a value the column holds elsewhere stays unanswered.
         fields.put(Field.CREATOR.canonicalName(), item.creator);
         fields.put(Field.CONTRIBUTOR.canonicalName(),
             item.contributor == null ? List.of() : List.copyOf(item.contributor));
@@ -2452,7 +2446,7 @@ public class ItemService {
 
     /**
      * The predicates an item in this phase and this status answers, in the
-     * order of TAR-0002 Annex A1 (TAR-0002 B3, DEC-0037 C5).
+     * order of the model's predicate table.
      *
      * <p>{@code closed}, {@code actionable} and {@code in_progress} always;
      * {@code successful} only where {@code closed} holds; {@code reviewed},
@@ -2748,7 +2742,7 @@ public class ItemService {
     /**
      * The canonical address of an item as {@code worklist://<slug>/item/<number>},
      * empty when either half is unavailable. An edge holds the other item's
-     * number (ADR-0042), and an edge cannot leave its scope, so the address
+     * number, and an edge cannot leave its scope, so the address
      * needs no lookup.
      */
     private static Optional<String> itemAddressOf(@Nullable String scopeSlug,

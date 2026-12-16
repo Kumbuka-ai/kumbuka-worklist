@@ -47,7 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Every filter and every page bound of {@code query} narrows the answer or is
- * refused, on REST and on MCP alike (REQ-0156).
+ * refused, on REST and on MCP alike.
  *
  * <h2>What is being defended</h2>
  *
@@ -77,7 +77,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *     MCP argument outside the declared set — is refused, not ignored, as
  *     {@code ARGUMENT_UNKNOWN} with 400; a filter field the view does not
  *     declare is {@code PREDICATE_UNKNOWN} with 422, and only behind scope
- *     visibility (DEC-0042). The measured defect of 2026-09-24
+ *     visibility. The measured defect of 2026-09-24
  *     ({@code filter {milestone: 6}} answering the full stock) is exactly a
  *     narrowing that never reached the filter.</li>
  * <li>{@code Kumbuka-Surface: assistant} makes a REST read on the assistant
@@ -301,7 +301,7 @@ class QueryNarrowingIT {
     /**
      * A value whose form a filter does not admit is decidable from the verb's
      * declaration alone, without any scope: {@code ARGUMENT_INVALID} with 400,
-     * naming the filter as its path (DEC-0042). The fixed sets of the milestone
+     * naming the filter as its path. The fixed sets of the milestone
      * and workstream status and of the milestone kind are the platform's, not a
      * scope's, so a value outside them is a form fault too.
      *
@@ -349,7 +349,7 @@ class QueryNarrowingIT {
      * A value the vocabulary of a scope does not declare is consulted only
      * once the caller has been found to see the scope; for a scope the caller
      * cannot see, the answer is {@code NOT_FOUND} and confirms nothing about
-     * its vocabulary (DEC-0042). A form fault answers the same there.
+     * its vocabulary. A form fault answers the same there.
      *
      * <p>RED STATE, observed 2026-10-13 with the scope visibility check in
      * {@code VerbSurface.query} made to fall through for the stranger onto the
@@ -461,7 +461,7 @@ class QueryNarrowingIT {
 
     /**
      * An argument the read does not take and a filter field the view does not
-     * declare are two conditions, with two codes and two statuses (DEC-0042):
+     * declare are two conditions, with two codes and two statuses:
      * the first is decidable from the verb alone and answers 400, the second
      * says something about the vocabulary of a scope and answers 422.
      *
@@ -486,7 +486,7 @@ class QueryNarrowingIT {
      * An undeclared filter field is a statement about a scope's vocabulary, so
      * it is produced only once the caller has been found to see the scope. For
      * a scope the caller cannot see the answer is {@code NOT_FOUND}, whatever
-     * else is wrong with the call (DEC-0042) — a 422 here would confirm that
+     * else is wrong with the call — a 422 here would confirm that
      * the scope exists.
      *
      * <p>An argument the call does not declare is a fault of form, which says
@@ -650,7 +650,7 @@ class QueryNarrowingIT {
 
     /**
      * A direction is not a sort field: a value other than {@code asc} or
-     * {@code desc} is a value the argument does not admit (ADR-0049).
+     * {@code desc} is a value the argument does not admit.
      *
      * <p>RED STATE, observed 2026-10-12 on {@code e86e373}: both were refused
      * {@code SORT_UNDECLARED}.
@@ -755,7 +755,7 @@ class QueryNarrowingIT {
     /**
      * A scope of the same name in another tenant is another scope: the cursor
      * is bound to the scope's technical identity, never to its name, since a
-     * name recurs across tenants (ADR-0049). The REST surface serves one tenant
+     * name recurs across tenants. The REST surface serves one tenant
      * per instance, so the second tenant is bound in-process and the read made
      * through the verb surface both transports call.
      *
@@ -836,7 +836,7 @@ class QueryNarrowingIT {
         }
         assertThat(answer.reason()).as("%s refused with a typed reason", what).isEqualTo(reason);
         if (offender == null) {
-            // DEC-0043 R19: a name the call does not declare is answered with
+            // A name the call does not declare is answered with
             // the declared ones and never named itself.
             assertThat(answer.offenders()).as("%s names no argument that arrived", what)
                 .isEmpty();
@@ -905,7 +905,7 @@ class QueryNarrowingIT {
 
     /**
      * The refusals decidable without the vocabulary of a scope, answered 400 on
-     * REST (DEC-0042): the paging contract, an argument the read does not take,
+     * REST: the paging contract, an argument the read does not take,
      * and a value an argument does not admit. Every other refusal of a query
      * depends on the scope's vocabulary and answers 422.
      */
@@ -1142,7 +1142,7 @@ class QueryNarrowingIT {
     /**
      * An item in the status named: a draft in the open status, and an item
      * in {@link #DONE} created, submitted and closed into it, since a closed
-     * status is reached through the transition alone (REA-0011 D1, D11).
+     * status is reached through the transition alone.
      */
     private String item(String title, String status, String workstream, Long milestone) {
         Map<String, Object> fields = new LinkedHashMap<>();

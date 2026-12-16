@@ -13,7 +13,7 @@ import io.quarkus.qute.i18n.MessageBundle;
 /**
  * The errors of the protocol this service speaks itself, JSON-RPC under MCP:
  * what was found, then the act the caller performs next, in one text. An
- * error repeats nothing the caller sent (DEC-0043 R19, R20).
+ * error repeats nothing the caller sent.
  *
  * <p>The texts live in {@code src/main/resources/messages/protocol.properties};
  * {@code @Message} carries no value, so the build fails when the file lacks a

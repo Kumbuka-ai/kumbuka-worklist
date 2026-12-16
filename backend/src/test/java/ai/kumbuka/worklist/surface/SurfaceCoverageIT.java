@@ -130,7 +130,7 @@ class SurfaceCoverageIT {
 
         // ---- the transitions of an item: the draft is submitted -----------
         //
-        // create made a draft (REA-0011 D12); submit makes it open, which is
+        // create made a draft; submit makes it open, which is
         // what it has to be to be planned below.
         itemToken = call("POST", item(Selector.ITEM, itemNumber) + ":submit", itemToken, null)
             .statusCode(200)
@@ -294,7 +294,7 @@ class SurfaceCoverageIT {
         // ---- start and return, at item depth --------------------------------
         //
         // Reached, refused by the item's state: it carries no type, so it is
-        // not started (TAR-0002 B18), and it is open, so it is not returned.
+        // not started, and it is open, so it is not returned.
         // The semantics sit in the lifecycle probes. Refused, they write
         // nothing, and the item's token stays.
         call("POST", item(Selector.ITEM, itemNumber) + ":start", itemToken, null)
@@ -377,7 +377,7 @@ class SurfaceCoverageIT {
         // ---- the item closes through close, the last thing done to it ------
         //
         // A closed status is of another phase than the open item's, so update
-        // refuses it by state (REA-0011 D11); the transition close takes it.
+        // refuses it by state; the transition close takes it.
         call("PATCH", item(Selector.ITEM, itemNumber), itemToken, Map.of("status", closed))
             .statusCode(409)
             .body("reason", org.hamcrest.Matchers.is("TRANSITION_REFUSED"));

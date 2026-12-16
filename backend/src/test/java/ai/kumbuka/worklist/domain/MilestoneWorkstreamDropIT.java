@@ -1,3 +1,10 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
 package ai.kumbuka.worklist.domain;
 
 import ai.kumbuka.worklist.tenancy.Db;
@@ -15,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * V17 drops the dead milestone-workstream columns, and only those.
  *
- * <p>V12 retracted the milestone-workstream edge (TAR-0002 section 4) and
+ * <p>V12 retracted the milestone-workstream edge and
  * marked {@code milestone.workstream_id} and {@code number_space.workstream_id}
  * DEAD; V17 drops both together with their composite foreign keys. The
  * item's workstream reference expresses a different invariant — an item
@@ -34,8 +41,8 @@ class MilestoneWorkstreamDropIT {
     @Test
     void the_item_keeps_its_workstream_reference() throws SQLException {
         assertThat(hasColumn("item", "workstream_number"))
-            .as("the item's workstream carries the edge TAR-0002 section 4 keeps; V17 "
-                + "must not drop it, and since V20 it is held by number (ADR-0042)")
+            .as("the item's workstream carries the edge the model keeps; V17 "
+                + "must not drop it, and since V20 it is held by number")
             .isTrue();
         assertThat(hasConstraint("item", "fk_item_workstream_number"))
             .as("the item's workstream reference stays a tenant-bound key")

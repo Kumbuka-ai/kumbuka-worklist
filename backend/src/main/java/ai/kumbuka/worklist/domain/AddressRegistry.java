@@ -20,7 +20,7 @@ import java.util.UUID;
 /**
  * Turns an address into the row it names.
  *
- * <p>Callers address by number — {@code worklist://kumbuka/item/562} — and this
+ * <p>Callers address by number — {@code worklist://acme/item/562} — and this
  * store is keyed by surrogate ids everywhere, because a key that is also a
  * business value is a key that changes. Something has to be the bridge, and it
  * is this class rather than the surface: an address resolves against declared

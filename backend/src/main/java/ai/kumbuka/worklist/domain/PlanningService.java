@@ -54,7 +54,7 @@ public abstract class PlanningService {
 
     /**
      * The platform constant on open iterations: at most this many per scope,
-     * closed iterations not counted (REA-0011 D9). Not configurable, and not a
+     * closed iterations not counted. Not configurable, and not a
      * setting of the scope; it surfaces only as the refusal
      * {@code CARDINALITY_EXCEEDED}.
      */
@@ -62,7 +62,7 @@ public abstract class PlanningService {
 
     /**
      * The platform constant on memberships: at most this many per iteration,
-     * a dropped membership not counted (REA-0011 D9). Not configurable either,
+     * a dropped membership not counted. Not configurable either,
      * and surfacing the same way.
      */
     static final int MEMBERSHIPS_PER_ITERATION = 1000;
@@ -234,8 +234,7 @@ public abstract class PlanningService {
     }
 
     /**
-     * A platform constant of planning, as a refusal with a code of its own
-     * (REA-0011 D8).
+     * A platform constant of planning, as a refusal with a code of its own.
      *
      * <p>Called before the write, so nothing is stored and then undone. There
      * is no warning below the constant: it surfaces only as this refusal.

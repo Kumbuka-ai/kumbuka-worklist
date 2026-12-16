@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The doors of the administration surface, decided by the permission check
- * the binding runs, on the facts the community edition establishes for a
+ * the binding runs, on the facts the service establishes on its own for a
  * caller's roles: a caller holding {@code worklist-planner} without
  * {@code owner} is refused with {@code ROLE_INSUFFICIENT}, 403, an owner is
  * admitted.

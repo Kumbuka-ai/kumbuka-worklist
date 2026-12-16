@@ -34,7 +34,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The counter-probe of ADR-0039: the running service's {@code GET
+ * The counter-probe of the declaration: the running service's {@code GET
  * /api/declaration} against {@link DeclarationSpecification}, an independent
  * transcription in the test tree that imports nothing from the production
  * packages.
@@ -45,8 +45,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the answer with its members, every argument (name, type, requiredness,
  * placement, default in its own type, fixed values with a description each)
  * and the set of reasons a refusal may name. Beside it: every text is present,
- * every optional argument names its default and what null does (DEC-0043
- * R17), every reason of a call is in the catalogue with its message templates
+ * every optional argument names its default and what null does,
+ * every reason of a call is in the catalogue with its message templates
  * and remedy, and the version is {@code sha256:} and the hash over everything
  * else -- recomputed here with a canonical writer of this probe's own -- and
  * travels as the entity tag.

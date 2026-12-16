@@ -21,7 +21,7 @@ import java.util.UUID;
  *
  * <p>A link between objects — a relation, a membership, a tag assignment — is
  * identified by the numbers of the objects it joins, and a number names an
- * object only within its scope (ADR-0042). So {@code scope_id} is part of the
+ * object only within its scope. So {@code scope_id} is part of the
  * key here, where {@link TenantScoped} carries it as an ordinary column. The
  * tenant mapping is the one {@link TenantScoped} documents, column for column;
  * the two classes differ in the {@code @Id} on the scope and in nothing else.

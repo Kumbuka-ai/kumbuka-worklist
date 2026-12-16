@@ -13,7 +13,7 @@ import java.util.Set;
 
 /**
  * The classes of an item's fields, and the phases in which each may be
- * written (REA-0011 D13, Annex A2; TAR-0002 B1, B20).
+ * written.
  *
  * <p>An item's content is its title, its description and its acceptance
  * criteria; its classification is its type -- the declared attribute
@@ -35,8 +35,8 @@ import java.util.Set;
  * same table: a call an answer names is a call its object takes.
  *
  * <p>The references and the relations of an item belong to no class: they
- * are not changed in place but appended and cancelled (REA-0011 D15), and
- * their row of the table is TAR-0002 Annex A4's, which this class holds
+ * are not changed in place but appended and cancelled, and
+ * their row of the table is the model's own, which this class holds
  * beside the three:
  *
  * <table>

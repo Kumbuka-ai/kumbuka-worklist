@@ -72,7 +72,7 @@ import java.util.UUID;
 public class VocabularyRegistry {
 
     /*
-     * Nothing here logs (DEC-0051, C4). The vocabulary is declared on no verb;
+     * Nothing here logs. The vocabulary is declared on no verb;
      * the administration surface calls these methods and writes their lines.
      */
 
@@ -108,7 +108,7 @@ public class VocabularyRegistry {
      * answered none of them would be a word this service cannot reason with.
      *
      * <p>A status whose predicates contradict each other is refused with
-     * {@code INVALID_VALUE} before anything is written (TAR-0002 B3):
+     * {@code INVALID_VALUE} before anything is written:
      * {@code closed} together with {@code inProgress}; {@code verified}
      * without {@code closed} and {@code successful}; and, in a scope that uses
      * {@code reviewed} or {@code approved}, {@code actionable} without both
@@ -157,8 +157,7 @@ public class VocabularyRegistry {
     // ------------------------------------------------------------------
 
     /**
-     * Declare that a scope uses an optional predicate or property
-     * (DEC-0037 C5).
+     * Declare that a scope uses an optional predicate or property.
      *
      * <p>Idempotent, like every declaration here: a second declaration of the
      * same usage answers the row that stands. Declaring {@code reviewed} or
@@ -168,7 +167,7 @@ public class VocabularyRegistry {
      * usage in place ({@link ItemStatus#contradicts}): above all one that is
      * {@code actionable} without being both {@code reviewed} and
      * {@code approved}. The scope would otherwise hold such a status from the
-     * moment of the declaration (TAR-0002 B3).
+     * moment of the declaration.
      */
     @Transactional
     public ScopeUsage declareUsage(UUID scopeId, ScopeUsage.Property property) {
@@ -449,7 +448,7 @@ public class VocabularyRegistry {
 
     /**
      * Declare a relation type with the target status of the duplicate
-     * relation (REA-0011 D18).
+     * relation.
      *
      * <p>Only the type named {@link RelationType#DUPLICATE_OF} takes a target
      * status, and that type takes one always: the status is named by the name
@@ -507,7 +506,7 @@ public class VocabularyRegistry {
     /**
      * The status a {@code duplicate_of} type may close into, or the refusal
      * naming {@code target_status}: declared in this scope and not withdrawn,
-     * {@code closed} and not {@code successful} (REA-0011 D18).
+     * {@code closed} and not {@code successful}.
      */
     private ItemStatus requireDuplicateTarget(UUID scopeId, String targetStatus) {
         ItemStatus status = vocabulary.statusByName(scopeId, targetStatus)

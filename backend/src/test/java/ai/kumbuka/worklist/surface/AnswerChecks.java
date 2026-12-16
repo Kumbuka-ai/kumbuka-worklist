@@ -102,7 +102,7 @@ public final class AnswerChecks {
     }
 
     /**
-     * A refusal by state (C8.7, DEC-0043): the code, the object's state, and
+     * A refusal by state: the code, the object's state, and
      * the calls open on it under {@code data.next}; where {@code children} is
      * expected, the complete addresses it names.
      *

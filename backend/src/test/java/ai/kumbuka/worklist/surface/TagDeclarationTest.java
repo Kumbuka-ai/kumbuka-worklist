@@ -25,8 +25,7 @@ import java.util.Properties;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The tags in the declaration the router builds its forms from (ADR-0039,
- * shape 3; sprint/210): both verbs, the field {@code tags} and the filter
+ * The tags in the declaration the router builds its forms from: both verbs, the field {@code tags} and the filter
  * {@code tag}.
  *
  * <p>Shape 3 carries calls and their arguments; a field of an object and a

@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * one the call's door declares: the table of the permission catalogue (A.3.3,
  * N5), written here call by call and never read from the mapping. The
  * transitions of an item and its addendum stand under the catalogue's interim
- * rows until each has a permission of its own (REA-0011 S15). What is
+ * rows until each has a permission of its own. What is
  * offered is decided from it, never what is allowed.
  */
 class WorklistPermissionTest {

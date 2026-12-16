@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>Create an item, which is a draft, submit it, and assign it to the
  *       milestone through
  *       <strong>{@code item.update} against the milestone's number</strong>
- *       — the SPRINT_180.5 fixture reached past this verb over JDBC, and
+ *       — an earlier fixture reached past this verb over JDBC, and
  *       the whole point of this suite is that it does not.</li>
  *   <li>Plan the item into the iteration through {@code membership.plan}.</li>
  *   <li>Advance the iteration to current through
@@ -141,13 +141,13 @@ class LifecycleChainIT {
 
         // 4. An item, created through the verb surface with the actionable
         //    status, then pointed at the milestone THROUGH item.update — the
-        //    thing the SPRINT_180.5 fixture reached past the surface for.
+        //    thing an earlier fixture reached past the surface for.
         Map<String, Object> itemAnswer = items.create(scope, "probe-subject", Map.of(
             Field.TITLE.canonicalName(), "close the last beta reader thread",
             Field.STATUS.canonicalName(), actionable.name)).answer();
         UUID itemId = (UUID) itemAnswer.get(Field.ID.canonicalName());
         assertThat(itemAnswer.get(Field.PHASE.canonicalName()))
-            .as("create makes a draft (REA-0011 D12)")
+            .as("create makes a draft")
             .isEqualTo("draft");
 
         // 4a. Submit the draft: an item is planned in the phase open.
@@ -161,7 +161,7 @@ class LifecycleChainIT {
             Field.CONFLICT_TOKEN.canonicalName(), itemToken), "probe-subject").answer();
         assertThat(assigned.get(Field.MILESTONE_ID.canonicalName()))
             .as("item.update carries the milestone assignment through the verb "
-                + "surface — SPRINT_180.4 fixed the wire form to the number, so this "
+                + "surface — the wire form is the number, so this "
                 + "call is what the caller writes and no JDBC is needed for it")
             .isEqualTo(milestoneNumber);
 
@@ -264,7 +264,7 @@ class LifecycleChainIT {
             imports.add(m.group(1).trim());
         }
         assertThat(imports)
-            .as("no fixture that reaches past the verb surface — the SPRINT_180.5 shape "
+            .as("no fixture that reaches past the verb surface — the shape "
                 + "this suite is here to keep out")
             .noneMatch(i -> i.startsWith("java.sql"))
             .noneMatch(i -> i.startsWith("javax.sql"))

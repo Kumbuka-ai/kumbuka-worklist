@@ -50,7 +50,7 @@ import java.util.Optional;
  * <h2>The status is decided here; the reason code is not</h2>
  *
  * What goes in the body — the reason code, the message, the {@code data} — is
- * {@link RefusalPayload}'s, because DEC-0042 fixes one envelope for this
+ * {@link RefusalPayload}'s, because the service contract fixes one envelope for this
  * surface and the protocol surface alike and the two must not each build their
  * own. What is decided here is the HTTP status, which the protocol surface has
  * no equivalent of.
@@ -99,7 +99,7 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
      * broken addresses and you fill the log. What belongs at WARN is a
      * statement about the deployment: a scope that did not resolve with the
      * session bound, and a session the read contract could not be bound for.
-     * The directory that finds them logs nothing (DEC-0051, C4), so they are
+     * The directory that finds them logs nothing, so they are
      * written here, where their refusal arrives, by the code alone.
      *
      * The subject is absent, as everywhere in this service. Correlation runs
@@ -193,7 +193,7 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
 
         /**
          * The envelope of a domain refusal. A stale token carries the object
-         * as it stands (DEC-0041), a refusal by state the object's state and
+         * as it stands, a refusal by state the object's state and
          * the calls open on it (C8.7), and a refusal of the caller's role the
          * calls open to it on the object (C8.7), each read again at the
          * address the path named, now that the refused write has rolled back.
@@ -289,7 +289,7 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
     }
 
     /**
-     * Every failure nobody anticipated, in the same envelope (DEC-0043 R13),
+     * Every failure nobody anticipated, in the same envelope,
      * and the framework's own 404 and 405 (C8.3).
      *
      * <p>Registered for {@link Exception} and therefore chosen only where no
@@ -300,12 +300,12 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
      * VERB_NOT_CARRIED} with {@code Allow} and the verbs carried at the
      * address (C3.3). Every other status of the framework -- a 415 for a body
      * of the wrong type, the security layer's 401 with its challenge -- is
-     * handed back as it came: the authentication exception of DEC-0042.
+     * handed back as it came: the authentication exception of the contract.
      *
      * <p>The exception's own message never reaches the caller: whatever threw
      * it wrote it, and it can carry a value the call sent. The log line and
      * the answer share a reference instead, and the line names the exception
-     * type only (DEC-0051).
+     * type only.
      */
     @Provider
     public static class Unexpected implements ExceptionMapper<Exception> {

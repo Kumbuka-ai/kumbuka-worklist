@@ -23,11 +23,11 @@
 #   repeat    the declared repetition behaviour
 #
 # TWENTY-SEVEN OF THE THIRTY-TWO VERBS ARE HERE, in one of four classes: the
-# catalogue's twenty-four, the two tag verbs of sprint/210 (tag_attach,
+# catalogue's twenty-four, the two tag verbs (tag_attach,
 # tag_detach), which worklist, dispatch and memory carry alike, book, the
 # call of an item's fulfilment ledger, the four transitions of an item
-# beside close (REA-0011 D1): submit, discard, start and return, and
-# addendum, the append-only text on an item (REA-0011 D1, D13), less the five
+# beside close: submit, discard, start and return, and
+# addendum, the append-only text on an item, less the five
 # that left this scheme's surface with its target cut: accept, withdraw,
 # claim, release and claim_next. They are decided too -- by their absence: no
 # route, no tool and no declared call names them; an item's status changes
@@ -54,7 +54,7 @@ carried	read	GET	/api/{scope}/{selector}/{id}/{member}	membership	none
 carried	update	PATCH	/api/{scope}/{selector}/{id}	item	conflict-token
 carried	update	PATCH	/api/{scope}/{selector}/{id}/{member}	membership	conflict-token
 carried	close	POST	/api/{scope}/{selector}/{id}:close	item	transition-guard
-# The transitions of an item (REA-0011 D1). Each presents the item's
+# The transitions of an item. Each presents the item's
 # conflict token and moves its phase; only the item view carries them.
 carried	submit	POST	/api/{scope}/{selector}/{id}:submit	item	transition-guard
 carried	discard	POST	/api/{scope}/{selector}/{id}:discard	item	transition-guard
@@ -66,7 +66,7 @@ carried	unplan	DELETE	/api/{scope}/{selector}/{id}/{member}	membership	conflict-
 carried	relate	POST	/api/{scope}/{selector}/{id}:relate	item	conflict-token
 carried	unrelate	POST	/api/{scope}/{selector}/{id}:unrelate	item	conflict-token
 carried	validate	POST	/api/{scope}/{selector}:validate	collection	none
-# The tags (sprint/210). A write on the item that presents no conflict token;
+# The tags. A write on the item that presents no conflict token;
 # repeating either is a successful call that writes nothing. Only the item
 # view carries tags.
 carried	tag_attach	POST	/api/{scope}/{selector}/{id}:tag_attach	item	idempotent
@@ -76,7 +76,7 @@ carried	tag_detach	POST	/api/{scope}/{selector}/{id}:tag_detach	item	idempotent
 # holds, and nothing in the ledger is changed or removed. Only the item view
 # carries a ledger.
 carried	book	POST	/api/{scope}/{selector}/{id}:book	item	append-only
-# The addenda (REA-0011 D1, D13). An append-only text beside the item's
+# The addenda. An append-only text beside the item's
 # frozen content that presents no conflict token; every call is a new row,
 # and nothing written is changed or removed. Only the item view carries it.
 carried	addendum	POST	/api/{scope}/{selector}/{id}:addendum	item	append-only
@@ -106,7 +106,7 @@ uncarried	digest	POST	/api/{scope}/{selector}:digest	collection	none
 # UNBUILT -- none today
 # ---------------------------------------------------------------------------
 # The graph verbs and validate were carried unbuilt in an earlier revision of
-# this file. SPRINT_171.2 built them: they moved up into the carried block
+# this file. They have been built since: they moved up into the carried block
 # above, and this section is empty.
 #
 # THE FORM OF THE GRAPH VERBS IS PROVISIONAL. `relate` and `unrelate` are
@@ -165,7 +165,7 @@ binding	-	PATCH	/api/{scope}/{selector}/{id}/{member}	membership	-
 binding	-	POST	/api/{scope}/{selector}/{id}/{member}	membership	-
 binding	-	DELETE	/api/{scope}/{selector}/{id}/{member}	membership	-
 
-# Two new bindings arrived with SPRINT_171.2, and neither adds an outward
+# Two new bindings arrived with the graph verbs, and neither adds an outward
 # form. `POST /api/{scope}/{selector}/{id}` was already registered above and
 # still carries every item-depth colon verb; `POST /api/{scope}/{selector}`
 # was registered above too and carries `advance` and `validate`. The colon verb is split off from the routing table, so the
@@ -179,7 +179,7 @@ binding	-	DELETE	/api/{scope}/{selector}/{id}/{member}	membership	-
 # extension is DECLARED, which is what lets the probe check closure at all.
 
 extension	-	GET	/api/whoami	none	-
-# The service's declaration (ADR-0039): a read of the platform's vocabulary,
+# The service's declaration: a read of the platform's vocabulary,
 # no effect, the source the router builds its surface from.
 extension	-	GET	/api/declaration	none	-
 extension	-	POST	/mcp	none	-

@@ -11,7 +11,7 @@ import ai.kumbuka.worklist.domain.WorklistException;
 
 /**
  * The catalogue of every reason this surface refuses with, and the HTTP status
- * each one answers (DEC-0043 R12).
+ * each one answers.
  *
  * <p><strong>A code not in this enum cannot reach a caller.</strong> Each
  * constant has its message and its remedy in the message bundles
@@ -25,7 +25,7 @@ import ai.kumbuka.worklist.domain.WorklistException;
  * without a default: a reason added to the domain is a compile error here
  * rather than a refusal that escapes as an unexpected failure. The domain's
  * not-found class collapses into {@link #NOT_FOUND} there, once, for both
- * surfaces (DEC-0042).
+ * surfaces.
  */
 public enum RefusalCode {
 
@@ -57,18 +57,18 @@ public enum RefusalCode {
     CONFLICT_TOKEN_MISSING(428),
     /** The body is no JSON object. */
     PAYLOAD_MALFORMED(400),
-    /** A value an argument does not admit, decidable without a scope (DEC-0042). */
+    /** A value an argument does not admit, decidable without a scope. */
     ARGUMENT_INVALID(400),
-    /** A mandatory argument left out or sent as null (DEC-0043 R17). */
+    /** A mandatory argument left out or sent as null. */
     ARGUMENT_MISSING(400),
-    /** A name the call does not declare, at any level (DEC-0043 R4). */
+    /** A name the call does not declare, at any level. */
     ARGUMENT_UNKNOWN(400),
-    /** A defect of the service (DEC-0043 R13). */
+    /** A defect of the service. */
     UNEXPECTED_FAILURE(500),
 
     // --- the scope ----------------------------------------------------------
 
-    /** Absent, invisible and unroutable alike, with no data (DEC-0042). */
+    /** Absent, invisible and unroutable alike, with no data. */
     NOT_FOUND(404),
     /** The session the directory reads under was left unbound: ours, 500. */
     SESSION_NOT_BOUND(500),
@@ -96,7 +96,7 @@ public enum RefusalCode {
     /** A filter the scope's vocabulary does not declare for the view: 422 after visibility. */
     PREDICATE_UNKNOWN(422),
 
-    // --- paging (ADR-0049) ----------------------------------------------------
+    // --- paging ----------------------------------------------------
 
     PAGE_SIZE_REJECTED(400),
     CURSOR_MALFORMED(400),
@@ -112,7 +112,7 @@ public enum RefusalCode {
     /**
      * The object's state keeps the call closed, and the way out is a call on
      * the object itself: {@code data} names the state and the calls open on
-     * it (C8.7, DEC-0043).
+     * it.
      */
     TRANSITION_REFUSED(409),
     /**
@@ -160,7 +160,7 @@ public enum RefusalCode {
      */
     public static RefusalCode of(WorklistException.Reason reason) {
         return switch (reason) {
-            // The not-found class, collapsed once for both surfaces (DEC-0042).
+            // The not-found class, collapsed once for both surfaces.
             case SCOPE_UNRESOLVED, ITEM_UNKNOWN, MILESTONE_UNKNOWN, ITERATION_UNKNOWN,
                  MEMBERSHIP_UNKNOWN, WORKSTREAM_UNKNOWN, RELATION_UNKNOWN -> NOT_FOUND;
             case SESSION_NOT_BOUND -> SESSION_NOT_BOUND;

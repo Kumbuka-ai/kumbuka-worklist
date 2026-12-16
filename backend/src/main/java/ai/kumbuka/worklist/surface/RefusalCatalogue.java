@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 
 /**
  * The catalogue of refusals: every {@link RefusalCode} with its message and its
- * remedy (DEC-0043 R12).
+ * remedy.
  *
  * <p><strong>Binding by name.</strong> The message of a code is the method of
  * {@link RefusalMessages} named after the code in lower camel case, its remedy
@@ -39,8 +39,7 @@ import java.util.stream.Collectors;
  * declared {@link Bound}.
  *
  * <p>On the wire a refusal's message is its message followed by its remedy,
- * so that the caller reads what was found and then the act to perform
- * (DEC-0042).
+ * so that the caller reads what was found and then the act to perform.
  */
 public final class RefusalCatalogue {
 

@@ -28,8 +28,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
  * The phase of an item and its transitions, against the running database
- * under the service's own role (REA-0011 S9; D1, D6, D11, D12; TAR-0002 B1,
- * B3, B18 to B20).
+ * under the service's own role.
  *
  * <p>Each case names the acceptance criterion of the order it covers. The
  * expectations are written here from those nodes -- the four phases, which
@@ -140,7 +139,7 @@ class ItemPhaseIT {
 
         WorklistException refusal = refusalFrom(() -> ItemLifecycle.start(items, scope, item, null));
         assertThat(refusal.reason())
-            .as("intake does not answer actionable (TAR-0002 B18)")
+            .as("intake does not answer actionable")
             .isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
         assertThat(items.read(scope, item)).as("nothing was written").isEqualTo(before);
     }
@@ -152,7 +151,7 @@ class ItemPhaseIT {
 
         WorklistException refusal = refusalFrom(() -> ItemLifecycle.start(items, scope, item, null));
         assertThat(refusal.reason())
-            .as("an item without a type is not started (TAR-0002 B18)")
+            .as("an item without a type is not started")
             .isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
         assertThat(items.read(scope, item).get("phase")).isEqualTo("open");
     }
@@ -167,7 +166,7 @@ class ItemPhaseIT {
         assertThat(started.get("phase")).isEqualTo("in_progress");
         assertThat(started.get("status")).isEqualTo("in_progress");
         assertThat(predicates(started))
-            .as("in_progress holds exactly in the phase in progress (TAR-0002 B3)")
+            .as("in_progress holds exactly in the phase in progress")
             .containsEntry("in_progress", true)
             .containsEntry("closed", false);
     }
@@ -242,7 +241,7 @@ class ItemPhaseIT {
             List.of(Map.of("criterion", 1, "status", "met", "evidence", "a report")),
             ItemLifecycle.CALLER).answer();
         assertThat((List<?>) booked.get("fulfilment"))
-            .as("book stays open on a closed item (S13, TAR-0002 B21)")
+            .as("book stays open on a closed item")
             .hasSize(1);
     }
 
@@ -275,7 +274,7 @@ class ItemPhaseIT {
             fields.put("status", other);
             WorklistException refusal = refusalFrom(() -> items.update(scope, item, fields, ItemLifecycle.CALLER));
             assertThat(refusal.reason())
-                .as("%s belongs to another phase; the phase moves through a transition (D11)",
+                .as("%s belongs to another phase; the phase moves through a transition",
                     other)
                 .isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
         }
@@ -420,7 +419,7 @@ class ItemPhaseIT {
 
         UUID next = ItemLifecycle.draft(items, scope, Map.of("title", "the next one"));
         assertThat(((Number) items.read(scope, next).get("number")).longValue())
-            .as("the discarded draft's number is never handed out again (TAR-0002 B1)")
+            .as("the discarded draft's number is never handed out again")
             .isGreaterThan(number);
     }
 
@@ -460,7 +459,7 @@ class ItemPhaseIT {
     }
 
     // ====================================================================
-    // Every status names its phase (TAR-0002 B2, B3), in the store
+    // Every status names its phase, in the store
     // ====================================================================
 
     @Test

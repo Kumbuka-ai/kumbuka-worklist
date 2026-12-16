@@ -51,7 +51,7 @@ import java.util.UUID;
  * constraint expresses "this graph is acyclic", and the walk that answers it
  * is a domain check with a red probe of its own. It is not built here.
  *
- * <p><strong>Cancellation rather than deletion</strong> (REA-0011 D15). An
+ * <p><strong>Cancellation rather than deletion</strong>. An
  * edge that is cancelled keeps its row: its status moves to
  * {@link #WITHDRAWN}, the stored word of the cancelled state, and it records
  * when it ended, who ended it and, where the call gave one, why (V35). An

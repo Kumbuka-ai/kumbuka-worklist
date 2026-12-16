@@ -46,9 +46,8 @@ import static org.hamcrest.Matchers.nullValue;
  *
  * <h2>What went wrong, and what this suite is therefore about</h2>
  *
- * V12 retracted the milestone-workstream edge in the database on 2026-09-09 —
- * TAR-0002 section 4 (accepted) says a milestone belongs to no workstream, and
- * REQ-0148 is obsolete. The SURFACE kept the field for nineteen days. It came
+ * V12 retracted the milestone-workstream edge in the database: a milestone
+ * belongs to no workstream. The SURFACE kept the field for nineteen days. It came
  * back in every milestone answer carrying a workstream token, and a write on it
  * was taken, answered with the new value and an empty warning list, and landed
  * on a column no invariant reads. On 2026-09-28 a caller read that field,
@@ -72,7 +71,7 @@ import static org.hamcrest.Matchers.nullValue;
  * <p><strong>Writing is refused, by name.</strong>
  * {@link WorklistException.Reason#FIELD_RETRACTED} and not
  * {@code UNKNOWN_FIELD}: the caller is not holding a typo, and the message
- * carries the retraction's own prose naming TAR-0002 section 4, so they can act
+ * carries the retraction's own prose, so they can act
  * on it without asking anybody. Refused on {@code create} and on
  * {@code update}, because the two resolve the caller's map on separate paths.
  *
@@ -163,7 +162,7 @@ class MilestoneWorkstreamRetractionIT {
         UUID id = (UUID) aMilestone("a goal to read back").get(Field.ID.canonicalName());
 
         assertThat(milestones.read(scope, id))
-            .as("a milestone belongs to no workstream (TAR-0002 section 4), so its "
+            .as("a milestone belongs to no workstream, so its "
                 + "answer names none")
             .doesNotContainKey(Field.WORKSTREAM_ID.canonicalName());
     }
@@ -323,8 +322,8 @@ class MilestoneWorkstreamRetractionIT {
     }
 
     /**
-     * The item's workstream is untouched. That edge is the one TAR-0002
-     * section 4 keeps — every item belongs to exactly one workstream — and a
+     * The item's workstream is untouched. That edge is the one the model
+     * keeps — every item belongs to exactly one workstream — and a
      * removal that took it with it would break the model in the other
      * direction.
      */

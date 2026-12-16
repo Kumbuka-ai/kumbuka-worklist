@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The consistency rules over one status, the phase it is bound to, and the
  * predicates an item answers from its phase and its status, without a
- * database (TAR-0002 B2, B3 and Annex A1, DEC-0037 C5).
+ * database.
  *
  * <p>The expectations are written here from those nodes: which combination
  * contradicts, and which predicate is answered where. The database paths that
@@ -49,7 +49,7 @@ class ItemStatusTest {
     @Test
     void successful_without_closed_is_no_contradiction() {
         assertThat(status("successful").contradicts(true))
-            .as("a rule of the answer, not of the declaration (TAR-0002 B3)")
+            .as("a rule of the answer, not of the declaration")
             .isFalse();
     }
 
@@ -80,7 +80,7 @@ class ItemStatusTest {
     }
 
     /**
-     * TAR-0002 B3: {@code closed} holds exactly in the phase closed and
+     * {@code closed} holds exactly in the phase closed and
      * {@code in_progress} exactly in the phase in_progress, whatever the
      * status declares; the others stay on the status word.
      */
@@ -100,7 +100,7 @@ class ItemStatusTest {
             .isEqualTo(ordered("closed", false, "actionable", true, "in_progress", false));
     }
 
-    /** TAR-0002 B2, B3: each status is bound to one phase, and none to draft. */
+    /** Each status is bound to one phase, and none to draft. */
     @Test
     void every_status_is_bound_to_one_phase_and_none_to_draft() {
         assertThat(status("closed", "successful").phase()).isEqualTo(Phase.CLOSED);

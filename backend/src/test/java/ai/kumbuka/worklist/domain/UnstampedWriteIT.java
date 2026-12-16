@@ -323,7 +323,7 @@ class UnstampedWriteIT {
 
     /**
      * An item pointed at a milestone and submitted: an item is planned in the
-     * phase open (REA-0011 Annex A1), and a draft is not.
+     * phase open, and a draft is not.
      */
     private Map<String, Object> itemOnPath(String title, Object milestoneNumber) {
         UUID item = ItemLifecycle.open(items, scope, Map.of(

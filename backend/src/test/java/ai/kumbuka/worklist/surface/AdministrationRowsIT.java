@@ -31,8 +31,8 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The administration surface writes the rows the registry writes (REA-0011
- * S4 rollback, acceptance K9): the same declarations, made once over REST in
+ * The administration surface writes the rows the registry writes: the same
+ * declarations, made once over REST in
  * one scope and once through {@link VocabularyRegistry} directly in another,
  * leave rows that agree in every column but the ones that name the row or its
  * scope -- the surrogate, the scope, the two instants -- and a surrogate

@@ -60,7 +60,7 @@
 -- their inserts are therefore guarded by NOT EXISTS on the name, which is
 -- what keeps a repeat from declaring every status and relation type twice.
 --
--- REFERENCES BY KEY, NOT BY UUID. Since V20 (ADR-0042) a support row carries
+-- REFERENCES BY KEY, NOT BY UUID. Since V20 a support row carries
 -- no uuid: a counter names its selector, and an option its definition, by the
 -- target's surrogate `pk`, and the statements below join on it. From outside,
 -- the vocabulary rows are named by what always named them: token, key, name.
@@ -330,7 +330,7 @@ ON CONFLICT DO NOTHING;
 --
 -- The predecessor's contract calls it an open vocabulary: lowercase tokens,
 -- at least one per row, and the corpus carries roughly two dozen of them
--- (`e2e`, `ee-srv`, `n8n`, `ee-console`, and `none` as the honest queryable
+-- (`e2e`, `server`, `n8n`, `console`, and `none` as the honest queryable
 -- name for "no component recorded"). Declaring a closed set here would either
 -- guess that list or freeze it at the moment of least knowledge.
 --
@@ -361,7 +361,7 @@ SELECT :'tenant_id', :'scope_id', 'depends_on',
           AND x.name = 'depends_on')
 ON CONFLICT DO NOTHING;
 
--- `duplicate_of`, the relation the platform reads (REA-0011 D18): setting it
+-- `duplicate_of`, the relation the platform reads: setting it
 -- closes the item that carries it, as closed and not successful, into the
 -- target status the type names. The scope declares two such statuses,
 -- `dropped` and `obsolete`, and the target is `obsolete`: a duplicate is work
@@ -382,7 +382,7 @@ SELECT :'tenant_id', :'scope_id', 'duplicate_of',
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
--- What the scope uses (DEC-0037 C5).
+-- What the scope uses.
 --
 -- `priority` and `severity`, so the scope keeps the two properties the
 -- item's property core gave it. None of the optional predicates `reviewed`,
@@ -402,8 +402,8 @@ ON CONFLICT DO NOTHING;
 --
 -- The predecessor carried three markers for the absence of a milestone
 -- (M?, M0, Mx) and the earlier bootstrap seeded them here as three
--- milestone rows with kind not_assessed / off_path / no_vision. REA-0007
--- §4 (ratified 2026-09-09) retracts them without a successor: "the
+-- milestone rows with kind not_assessed / off_path / no_vision. The
+-- migration rule retracts them without a successor: "the
 -- predecessor's three markers for the absence of a milestone all mean
 -- the same thing and have no successor. A row carrying one arrives
 -- without a milestone. No catch-all milestone is created: it would

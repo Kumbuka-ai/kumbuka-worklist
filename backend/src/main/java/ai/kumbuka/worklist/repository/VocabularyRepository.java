@@ -67,7 +67,7 @@ public class VocabularyRepository {
     /**
      * The declared status of that surrogate, if there is one.
      *
-     * <p>The surrogate is what an item's {@code status_pk} holds (ADR-0042),
+     * <p>The surrogate is what an item's {@code status_pk} holds,
      * so this is the lookup a reference resolves through. The tenant is bound
      * by row-level security; scope membership is checked by the caller.
      */

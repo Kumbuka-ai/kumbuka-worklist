@@ -13,7 +13,7 @@ import java.util.List;
 
 /**
  * The detail of an unknown tool: the tool names this server declares (C4.3).
- * The name that arrived is the caller's and is not among it (DEC-0043 R19).
+ * The name that arrived is the caller's and is not among it.
  */
 public record RpcErrorDataPayload(@JsonProperty("accepts") List<String> accepts) {
 }

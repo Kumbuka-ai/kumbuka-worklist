@@ -143,7 +143,7 @@ public class WorkstreamRepository {
      *
      * <p>Items and nothing else. A milestone was counted here too until
      * 2026-09-28, and the count was already meaningless: V12 retracted the
-     * milestone-workstream edge (TAR-0002 section 4), so a milestone row's
+     * milestone-workstream edge, so a milestone row's
      * {@code workstream_id} says nothing about where the milestone belongs.
      * What the count is FOR is the rename refusal — a token may be corrected
      * while nothing points into it and is fixed once something does — and a

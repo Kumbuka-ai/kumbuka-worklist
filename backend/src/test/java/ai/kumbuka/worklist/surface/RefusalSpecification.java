@@ -11,11 +11,10 @@ import ai.kumbuka.worklist.CounterProbe;
 import java.util.List;
 
 /**
- * The refusal envelope as DEC-0042 writes it, transcribed by hand.
+ * The refusal envelope as the service contract writes it, transcribed by hand.
  *
- * <p>Every literal here is read from
- * {@code spec/docs/architecture/decisions/DEC-0042-every-refusal-carries-one-envelope-whichever-hop-produced-it.md}
- * and typed out. Nothing is imported from
+ * <p>Every literal here is read from the contract's rule that every refusal
+ * carries one envelope, whichever hop produced it, and typed out. Nothing is imported from
  * {@code ai.kumbuka.worklist.adapter.payload}: an expectation taken from the
  * artefact it checks expects whatever the artefact does, which is the one
  * thing a conformance test must not do.
@@ -41,10 +40,8 @@ import java.util.List;
  * distinguish the cases; it does not write the message. The router does, in
  * {@code RouterException.NOT_FOUND_MESSAGE}, and "whether a service or the
  * router produced the answer" is only true if this service spells it the same
- * way. So it is transcribed from the router's source — measured on
- * {@code Kumbuka-ai/platform}, {@code origin/main} at {@code ced8459},
- * 2026-09-21 — and named here as a transcription rather than smuggled in as
- * though the node had said it.
+ * way. So it is transcribed from the router's source and named here as a
+ * transcription rather than smuggled in as though the node had said it.
  *
  * <p>The cases inside this service are compared with EACH OTHER regardless,
  * which is the node's own clause and holds whatever the message is. The
@@ -83,10 +80,9 @@ public final class RefusalSpecification {
      * The member name this service carried its detail under before this pass,
      * and the one thing the envelope must never carry at the top level.
      *
-     * <p>Not from DEC-0042 — the node never mentions it. It is named here
-     * because obligation 6 of dispatch 187.4 is written against it:
-     * "{@code offenders} stand under {@code data}, never at the top level of
-     * the refusal envelope".
+     * <p>Not from the contract — it never mentions it. It is named here
+     * because the rule is written against it: "{@code offenders} stand under
+     * {@code data}, never at the top level of the refusal envelope".
      */
     public static final String FORBIDDEN_TOP_LEVEL_MEMBER = "offenders";
 
@@ -94,22 +90,20 @@ public final class RefusalSpecification {
      * How a refusal travels on the protocol surface: as the tool error of a
      * successful JSON-RPC response, not as a JSON-RPC error.
      *
-     * <p>DEC-0042 binds "the protocol tool error", which in MCP is
+     * <p>The contract binds "the protocol tool error", which in MCP is
      * {@code isError} on a tool result.
      */
     public static final String MCP_STRUCTURED_CONTENT = "structuredContent";
     public static final String MCP_IS_ERROR = "isError";
 
     /**
-     * The three codes dispatch 187.4 declares for the scope conditions, with
-     * the spelling it fixes.
+     * The three codes declared for the scope conditions, with the spelling
+     * fixed for them.
      *
-     * <p>Measured before declaring them, on 2026-09-21: neither DEC-0042 nor
-     * the router's verb catalogue
-     * ({@code Kumbuka-ai/platform}, {@code router/…/verb/VerbCatalog.java} at
-     * {@code ced8459}) carries a code for any of the three conditions. The
-     * dispatch fixes the names so that this service and the dispatch service
-     * arrive at one spelling rather than two.
+     * <p>Neither the contract nor the router's verb catalogue carries a code
+     * for any of the three conditions. The names are fixed so that this
+     * service and the dispatch service arrive at one spelling rather than
+     * two.
      */
     public static final String SCOPE_KIND_UNSUPPORTED = "SCOPE_KIND_UNSUPPORTED";
     public static final String SCOPE_READ_ONLY = "SCOPE_READ_ONLY";

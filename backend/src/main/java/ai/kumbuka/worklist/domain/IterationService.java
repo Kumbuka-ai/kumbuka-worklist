@@ -57,11 +57,11 @@ import java.util.UUID;
 @TenantBound
 public class IterationService extends PlanningService {
 
-    /** The argument a refusal about the addressed iteration names (DEC-0043 R18). */
+    /** The argument a refusal about the addressed iteration names. */
     private static final String ADDRESS = "address";
 
     /*
-     * Nothing here logs (DEC-0051, C4). A write answers a Written, and the
+     * Nothing here logs. A write answers a Written, and the
      * surface that called it writes the line exactly when it stored something.
      */
 
@@ -573,7 +573,7 @@ public class IterationService extends PlanningService {
 
     /**
      * The canonical address of an item as {@code worklist://<slug>/item/<number>}.
-     * A membership holds the item's number (ADR-0042), so the address needs
+     * A membership holds the item's number, so the address needs
      * no lookup. Neither half is ever absent: the item number is half of the
      * membership's key, and {@link #slugOf} falls back to the scope's id.
      */

@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 
 /**
- * One addendum of an item: a text written on it while it lives (REA-0011 D13).
+ * One addendum of an item: a text written on it while it lives.
  *
  * <h2>Beside the item, never part of it</h2>
  *

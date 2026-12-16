@@ -30,8 +30,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 /**
  * The predicates {@code reviewed}, {@code approved} and {@code verified}, what
  * a scope declares it uses, and the consistency rules over one status, against
- * the running database under the service's own role (REA-0011 S3, TAR-0002 B3
- * and Annex A1, DEC-0037 C2 to C6).
+ * the running database under the service's own role.
  *
  * <p>Each case names the acceptance criterion of the order it covers, K1 to
  * K7. The expectations are written here from those nodes: the predicate
@@ -102,7 +101,7 @@ class StatusPredicatesIT {
         ItemStatus status = vocabulary.declareStatus(scope, "achieved-early", 1,
             true, false, false, true);
         assertThat(status.successful)
-            .as("a rule of the answer and not of the declaration (TAR-0002 B3)")
+            .as("a rule of the answer and not of the declaration")
             .isTrue();
     }
 
@@ -235,7 +234,7 @@ class StatusPredicatesIT {
         Map<String, Object> moved = update(item, Map.of("status", "approved"));
 
         assertThat(predicates(moved))
-            .as("a predicate holds because the status declares it (REA-0011 D1)")
+            .as("a predicate holds because the status declares it")
             .containsEntry("approved", true)
             .containsEntry("actionable", true);
     }
@@ -250,7 +249,7 @@ class StatusPredicatesIT {
         assertThat(predicates(items.read(scope, item))).containsEntry("verified", false);
 
         assertThat(predicates(ItemLifecycle.close(items, scope, item, "confirmed")))
-            .as("closed into a status of the phase closed, through close (REA-0011 D1)")
+            .as("closed into a status of the phase closed, through close")
             .containsEntry("verified", true)
             .doesNotContainKeys("reviewed", "approved");
     }
@@ -272,7 +271,7 @@ class StatusPredicatesIT {
         UUID running = ItemLifecycle.inProgress(items, vocabulary, scope,
             Map.of("title", "running", "status", "open"), "running");
         assertThat(predicates(items.read(scope, running)))
-            .as("started into a status of the phase in progress (TAR-0002 B3)")
+            .as("started into a status of the phase in progress")
             .isEqualTo(Map.of("closed", false, "actionable", false, "in_progress", true));
         UUID done = ItemLifecycle.closed(items, scope,
             Map.of("title", "done", "status", "open"), "done");
@@ -285,7 +284,7 @@ class StatusPredicatesIT {
             .isEqualTo(Map.of("closed", true, "successful", false, "actionable", false,
                 "in_progress", false));
         assertThat(predicates(items.read(scope, create("early", "achieved-early"))))
-            .as("successful is answered only where closed holds (TAR-0002 B3)")
+            .as("successful is answered only where closed holds")
             .isEqualTo(Map.of("closed", false, "actionable", false, "in_progress", false));
     }
 
@@ -305,7 +304,7 @@ class StatusPredicatesIT {
             "in_progress", false));
         WorklistException refusal = refusalFrom(() -> items.update(scope, item, changed, CALLER));
         assertThat(refusal.reason())
-            .as("a predicate is changed through the status, never set (REA-0011 D1)")
+            .as("a predicate is changed through the status, never set")
             .isEqualTo(WorklistException.Reason.FIELD_NOT_SETTABLE);
         assertThat(refusal.offenders()).containsExactly("fields.predicates");
     }
@@ -324,8 +323,7 @@ class StatusPredicatesIT {
             WorklistException refusal = refusalFrom(() -> items.create(scope, CALLER, Map.of(
                 "title", title, "status", "open", valued.getKey(), valued.getValue())));
             assertThat(refusal.reason())
-                .as("an item of a scope that does not use %s carries no value for it "
-                    + "(DEC-0037 C5)", valued.getKey())
+                .as("an item of a scope that does not use %s carries no value for it", valued.getKey())
                 .isEqualTo(WorklistException.Reason.INVALID_VALUE);
             assertThat(refusal.offenders()).containsExactly("fields." + valued.getKey());
             assertThat(itemsTitled(title)).as("and no item was stored").isZero();

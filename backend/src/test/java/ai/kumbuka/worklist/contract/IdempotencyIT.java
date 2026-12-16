@@ -56,8 +56,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * </ul>
  *
  * <p>The object is removed by the database's superuser, and by the one verb
- * of this service that removes one, {@code discard} of a draft (REA-0011
- * D12): the ledger relies on neither, and reads whether the object stands.
+ * of this service that removes one, {@code discard} of a draft:
+ * the ledger relies on neither, and reads whether the object stands.
  *
  * <p>A REST create that submits in the same act ({@code ?submit=true}) is
  * another call than one that does not: under one key the second is refused.
@@ -242,7 +242,7 @@ class IdempotencyIT {
         assertThat(row.get("argument_digest")).asString().startsWith("sha256:");
         assertThat(row.get("produced_view")).isEqualTo(Selector.ITEM);
         assertThat(((Number) row.get("produced_number")).longValue())
-            .as("the object by its number, as every reference between rows (ADR-0042)")
+            .as("the object by its number, as every reference between rows")
             .isEqualTo(((Number) fieldsOf(first).get("number")).longValue());
         assertThat(row.values()).as("no column carries the title")
             .noneMatch(value -> String.valueOf(value).contains(title));

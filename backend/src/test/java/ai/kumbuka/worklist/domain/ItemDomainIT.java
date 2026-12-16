@@ -312,7 +312,7 @@ class ItemDomainIT {
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.ARGUMENT_UNKNOWN);
         assertThat(refusal.accepts())
             .as("the refusal names the fields the item declares, so the caller compares "
-                + "them with the call it holds (DEC-0043 R19)")
+                + "them with the call it holds")
             .contains("fields.title");
         assertThat(refusal.offenders())
             .as("and never the name that arrived: it is the caller's input")
@@ -537,7 +537,7 @@ class ItemDomainIT {
 
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.SELECTOR_UNDECLARED);
         assertThat(refusal.offenders())
-            .as("the offender is the argument, never the value it carried (DEC-0042)")
+            .as("the offender is the argument, never the value it carried")
             .containsExactly("selector");
 
         // RED STATE, by its trace: had the view been created on first use, it
@@ -647,7 +647,7 @@ class ItemDomainIT {
         UUID id = createdId("option probe");
         Map<String, Object> after = updateField(id, "attributes", Map.of(size, "S"));
         assertThat(attributesOf(after))
-            .as("an option travels by its name in both directions (ADR-0042); the store "
+            .as("an option travels by its name in both directions; the store "
                 + "keeps the option's surrogate, so the option can be renamed without "
                 + "touching a single item")
             .containsEntry(size, "S");
@@ -809,8 +809,8 @@ class ItemDomainIT {
 
     /**
      * An item reaches a status the scope declared as closed through the
-     * transition {@code close}, never through a status write (REA-0011 D1,
-     * D11), and a closed item takes no further write (D6).
+     * transition {@code close}, never through a status write,
+     * and a closed item takes no further write.
      */
     @Test
     void an_item_closes_through_close_and_takes_no_further_write() {
@@ -1226,8 +1226,7 @@ class ItemDomainIT {
      * And it carries a title and a status, on every path: a create without a
      * title is refused, and a draft created without a status of the phase
      * open takes the first such status the scope declares, by rank, since the
-     * column is mandatory and no status is bound to the phase draft
-     * (REA-0011 S9, D12).
+     * column is mandatory and no status is bound to the phase draft.
      */
     @Test
     void an_item_without_a_title_is_refused_and_a_draft_falls_back_to_a_status_of_the_open_phase() {
@@ -1615,7 +1614,7 @@ class ItemDomainIT {
                     "cancelled_references_count", "cancelled_relations_count");
                 assertThat(item)
                     .as("a query answers as read without the option: the cancelled edges "
-                        + "counted, never listed (REA-0011 D15)")
+                        + "counted, never listed")
                     .doesNotContainKeys("cancelled_references", "cancelled_relations");
             });
     }

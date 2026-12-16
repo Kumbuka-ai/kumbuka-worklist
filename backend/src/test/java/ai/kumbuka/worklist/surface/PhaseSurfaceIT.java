@@ -29,8 +29,8 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The phase of an item on both surfaces (REA-0011 S9; D1, D8, D11, D12;
- * TAR-0002 B12): create makes a draft on every surface, the REST create takes
+ * The phase of an item on both surfaces:
+ * create makes a draft on every surface, the REST create takes
  * a field that submits in the same act and the assistant surface does not, and
  * a status write that names another phase is refused by state with the state
  * and the open calls.
@@ -108,7 +108,7 @@ class PhaseSurfaceIT {
             "selector", Selector.ITEM, "fields", Map.of("title", "submitted at once?"),
             "submit", true));
         assertThat(Mcp.reason(refused))
-            .as("creating and submitting are two acts over the assistant surface (B12)")
+            .as("creating and submitting are two acts over the assistant surface")
             .isEqualTo("ARGUMENT_UNKNOWN");
 
         Response tools = Mcp.rpc("tools/list", Map.of());
@@ -135,7 +135,7 @@ class PhaseSurfaceIT {
         String location = "/api/" + SLUG + "/" + Selector.ITEM + "/"
             + numberOf(submitted.jsonPath().getString("address"));
         assertThat(given().get(location).jsonPath().getString("fields.phase"))
-            .as("a REST create with the submit field reads back open (K2)")
+            .as("a REST create with the submit field reads back open")
             .isEqualTo("open");
 
         Response drafted = given().contentType(ContentType.JSON)
@@ -143,7 +143,7 @@ class PhaseSurfaceIT {
             .post("/api/" + SLUG + "/" + Selector.ITEM);
         assertThat(drafted.statusCode()).isEqualTo(201);
         assertThat(drafted.jsonPath().getString("fields.phase"))
-            .as("without it, REST creates a draft as well (D12)")
+            .as("without it, REST creates a draft as well")
             .isEqualTo("draft");
     }
 
@@ -195,7 +195,7 @@ class PhaseSurfaceIT {
             "conflict_token", open.get("conflict_token"), "fields", Map.of("status", "done")));
         Map<String, Object> refusal = Mcp.refusal(refused);
         assertThat(refusal.get("reason"))
-            .as("the phase moves through a transition and never through update (D11, D8)")
+            .as("the phase moves through a transition and never through update")
             .isEqualTo("TRANSITION_REFUSED");
         @SuppressWarnings("unchecked")
         Map<String, Object> data = (Map<String, Object>) refusal.get("data");
@@ -213,7 +213,7 @@ class PhaseSurfaceIT {
     }
 
     // ====================================================================
-    // The field classes (REA-0011 S10, D13): content frozen at submit, the
+    // The field classes: content frozen at submit, the
     // refusal naming the addendum, and the addendum on both surfaces
     // ====================================================================
 
@@ -258,7 +258,7 @@ class PhaseSurfaceIT {
             .post(path(address) + ":addendum");
         assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(200);
         assertThat(overRest.jsonPath().getString("fields.conflict_token"))
-            .as("an addendum moves the item's token neither (D1)")
+            .as("an addendum moves the item's token neither")
             .isEqualTo(String.valueOf(open.get("conflict_token")));
 
         Map<String, Object> overMcp = Mcp.answer(Mcp.call("worklist_addendum", Map.of(

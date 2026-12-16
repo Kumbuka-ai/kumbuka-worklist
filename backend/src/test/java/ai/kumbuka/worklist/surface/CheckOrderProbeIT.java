@@ -168,7 +168,7 @@ class CheckOrderProbeIT {
             .statusCode(404)
             .body("reason", is("NOT_FOUND"));
 
-        // The transitions of an item (REA-0011 D1): no token and no reason
+        // The transitions of an item: no token and no reason
         // sent, and the stranger still learns nothing but NOT_FOUND.
         for (String transition : java.util.List.of("submit", "discard", "start", "return")) {
             given()
@@ -178,7 +178,7 @@ class CheckOrderProbeIT {
                 .body("reason", is("NOT_FOUND"));
         }
 
-        // The addendum (REA-0011 D13): no text sent, and the stranger still
+        // The addendum: no text sent, and the stranger still
         // learns nothing but NOT_FOUND.
         given()
             .when().post(SurfaceFixture.item(Selector.ITEM, 1) + ":addendum")

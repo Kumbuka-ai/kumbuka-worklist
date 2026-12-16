@@ -48,14 +48,14 @@ import java.util.UUID;
  * <p>Only items carry tags; the surface refuses a tag verb at an iteration, a
  * milestone or a workstream before it reaches here. A draft, an open item
  * and one in progress admit tags in any status; a closed item takes no write,
- * and both verbs are refused on it by state (REA-0011 D6).
+ * and both verbs are refused on it by state.
  */
 @ApplicationScoped
 @TenantBound
 public class TagService {
 
     /*
-     * Nothing here logs (DEC-0051, C4). A write answers a Written carrying the
+     * Nothing here logs. A write answers a Written carrying the
      * assignment it stored or removed, and the surface that called it writes
      * the line: never the tag's token, never the subject -- who attached a tag
      * is stored with the assignment, and a log line naming it would be a

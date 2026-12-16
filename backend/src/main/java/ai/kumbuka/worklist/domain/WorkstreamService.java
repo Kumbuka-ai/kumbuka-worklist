@@ -51,12 +51,12 @@ import java.util.UUID;
 @TenantBound
 public class WorkstreamService {
 
-    /** The names a refusal of a workstream declaration names (DEC-0043 R18). */
+    /** The names a refusal of a workstream declaration names. */
     private static final String TOKEN = "token";
     private static final String DESCRIPTION = "description";
 
     /*
-     * Nothing here logs (DEC-0051, C4). A workstream is declared on no verb;
+     * Nothing here logs. A workstream is declared on no verb;
      * the administration surface calls these methods and writes their lines,
      * by the workstream's number -- and that line never carries the token.
      */
@@ -128,8 +128,8 @@ public class WorkstreamService {
         workstreams.insert(defaultRow);
         workstreams.refresh(defaultRow);
 
-        // V12 (2026-09-09): the milestone counter is scope-wide again
-        // (TAR-0002 section 4, REQ-0148 obsolete), so no per-workstream
+        // V12 (2026-09-09): the milestone counter is scope-wide again,
+        // so no per-workstream
         // milestone-counter row is opened here. The scope-wide milestone
         // number_space row is planted by bootstrap or by the first
         // `selectors.open(scope, MILESTONE)` call.
@@ -147,8 +147,8 @@ public class WorkstreamService {
      * <p>Refuses a token that is malformed, an empty description, and any
      * token already declared in the scope.
      *
-     * <p>V12 (2026-09-09): the milestone number space is scope-wide again
-     * (TAR-0002 section 4, REQ-0148 obsolete), so no per-workstream
+     * <p>V12 (2026-09-09): the milestone number space is scope-wide again,
+     * so no per-workstream
      * milestone counter is opened for a new workstream.
      */
     @Transactional

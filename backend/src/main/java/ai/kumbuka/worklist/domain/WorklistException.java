@@ -24,7 +24,7 @@ import java.util.Optional;
  * <p>It carries no text. What a caller reads -- the message and the remedy --
  * is the refusal catalogue's, worded once per code in the surface's message
  * bundles; the domain names the reason and the declared argument paths the
- * refusal concerns, and nothing a call sent (DEC-0043 R18).
+ * refusal concerns, and nothing a call sent.
  *
  * <p>The first two below are the substrate's. The rest arrived with the item
  * domain and the planning layer, and each one names a refusal something in
@@ -54,7 +54,7 @@ public class WorklistException extends RuntimeException {
          *
          * <p>Reachable only for a scope the read contract ALREADY published to
          * this subject, which is what makes distinguishing it admissible under
-         * ADR-0011: "the caller already named the referent in their own write
+         * the disclosure rule: "the caller already named the referent in their own write
          * and can therefore already see it, so distinguishing it discloses
          * nothing they did not bring with them". A private scope of another
          * subject is not in the answer at all and is refused as not found,
@@ -70,8 +70,8 @@ public class WorklistException extends RuntimeException {
          * which. Reading a locked scope stays open — the record is the point
          * of freezing it.
          *
-         * <p>An object rule, judged AFTER the permission (contract C8.7,
-         * DEC-0054): a caller whose permissions do not admit the write is
+         * <p>An object rule, judged AFTER the permission (contract C8.7): a
+         * caller whose permissions do not admit the write is
          * answered {@link #SCOPE_READ_ONLY} or {@link #ROLE_INSUFFICIENT}
          * before the lock is looked at, and this one is said to a caller
          * whose permissions admit it.
@@ -215,16 +215,16 @@ public class WorklistException extends RuntimeException {
          *
          * <p>Decidable from the verb alone, without knowing any scope, and
          * therefore apart from {@link #PREDICATE_UNKNOWN}, which says something
-         * about the vocabulary of one scope (DEC-0042). The offenders are the
+         * about the vocabulary of one scope. The offenders are the
          * names, never a value.
          */
         ARGUMENT_UNKNOWN,
 
         /**
          * A value an argument does not admit, decidable from the verb alone: a
-         * {@code direction} other than {@code asc} or {@code desc} (ADR-0049),
+         * {@code direction} other than {@code asc} or {@code desc},
          * a {@code filter} that is no object, a filter value of the wrong form
-         * or outside a fixed set of the platform's own (DEC-0042). The
+         * or outside a fixed set of the platform's own. The
          * offender is the argument, a filter as its path; never the value.
          */
         ARGUMENT_INVALID,
@@ -232,14 +232,14 @@ public class WorklistException extends RuntimeException {
         /**
          * A mandatory argument was left out where the object's state makes it
          * mandatory: the {@code reason} of a {@code close} that takes an item
-         * out of the phase in progress (TAR-0002 B19). The offender is the
+         * out of the phase in progress. The offender is the
          * argument's declared name; the remedy is the same call with it.
          */
         ARGUMENT_MISSING,
 
         /**
          * A filter on a field that the vocabulary of the scope does not declare
-         * for the view (DEC-0042). Raised only once the caller has been found
+         * for the view. Raised only once the caller has been found
          * to see the scope, so it never tells a stranger that the scope exists.
          * The offender is the filter field as its path, {@code filter.<name>}.
          */
@@ -280,12 +280,12 @@ public class WorklistException extends RuntimeException {
 
         /**
          * The object's state keeps the call closed, and the way out is a call
-         * on the object itself (service contract C8.7, DEC-0043): a write to
+         * on the object itself (service contract C8.7): a write to
          * a closed iteration or to a membership of one, a plan into a closed
          * iteration, an update or a second close of a closed milestone; on an
          * item, a transition its phase does not open or its guard refuses, a
          * status of another phase, and every write to a closed item but a
-         * booking (REA-0011 D8, D11).
+         * booking.
          *
          * <p>Closing is the one act on these axes that is not reversible
          * through a verb. What a closed object holds stays readable, which is
@@ -316,8 +316,7 @@ public class WorklistException extends RuntimeException {
 
         /**
          * The item may not enter an iteration: it is a draft or closed, and
-         * only an item in the phase open or in progress is planned
-         * (TAR-0002 B9).
+         * only an item in the phase open or in progress is planned.
          *
          * <p>The offender is {@code address}; the refusal does not name the
          * status it found. The contract has no member that would carry the
@@ -347,8 +346,8 @@ public class WorklistException extends RuntimeException {
 
         /**
          * A platform constant of planning would be exceeded: the open
-         * iterations of a scope, or the memberships of an iteration
-         * (REA-0011 D9). The code of its own that D8 gives reaching a
+         * iterations of a scope, or the memberships of an iteration.
+         * The code of its own that D8 gives reaching a
          * platform constant, and raised for nothing else.
          */
         CARDINALITY_EXCEEDED,
@@ -448,9 +447,9 @@ public class WorklistException extends RuntimeException {
 
     /**
      * @param offenders the declared argument paths the refusal concerns, never
-     *                  a value the caller sent (DEC-0043 R18)
+     *                  a value the caller sent
      * @param accepts   the declared names a refusal of an undeclared name
-     *                  answers with (DEC-0043 R19)
+     *                  answers with
      */
     public WorklistException(Reason reason, List<String> offenders, List<String> accepts) {
         this(reason, offenders, accepts, null, List.of());
@@ -506,7 +505,7 @@ public class WorklistException extends RuntimeException {
      * The conflict token the object carries now, on a {@code CONFLICT_TOKEN_STALE}.
      *
      * <p>State, not input: it is what the caller's own read would answer at
-     * this moment (DEC-0041), and it saves the caller a second call to learn
+     * this moment, and it saves the caller a second call to learn
      * what it should have sent. Absent on every other refusal, and on a
      * conflict over an object not yet inserted, which carries no token.
      */

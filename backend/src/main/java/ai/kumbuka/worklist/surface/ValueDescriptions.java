@@ -11,7 +11,7 @@ import io.quarkus.qute.i18n.Message;
 import io.quarkus.qute.i18n.MessageBundle;
 
 /**
- * The description of every value of a fixed set an argument takes, such as the views and the values of sort and direction. Phrased positively (R21).
+ * The description of every value of a fixed set an argument takes, such as the views and the values of sort and direction. Phrased positively.
  *
  * <p>The texts live in {@code src/main/resources/messages/value.properties}; {@code @Message}
  * carries no value, so the build fails when the file lacks a text.

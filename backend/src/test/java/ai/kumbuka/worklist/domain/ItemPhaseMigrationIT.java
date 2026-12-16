@@ -30,8 +30,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * V33 places every item that existed before it by its status, and binds every
- * status to a phase (REA-0011 S9, acceptance K6; section 4: "The data
- * migration of S9 places existing items by status and creates no draft").
+ * status to a phase: the data migration places existing items by status and
+ * creates no draft.
  *
  * <h2>Why the service is not booted</h2>
  *
@@ -92,7 +92,7 @@ class ItemPhaseMigrationIT {
 
         assertThat(itemPhases(url, scope))
             .as("an item whose status answers closed is closed, every other is open, the one "
-                + "whose status answers in_progress included; none is a draft (S9)")
+                + "whose status answers in_progress included; none is a draft")
             .containsExactlyInAnyOrderEntriesOf(Map.of(
                 "an open item", "open",
                 "an item in progress", "open",
@@ -111,7 +111,7 @@ class ItemPhaseMigrationIT {
 
         assertThat(statusPhases(url, scope))
             .as("closed binds the phase closed, in_progress the phase in progress, every "
-                + "other status the phase open (TAR-0002 B2, B3)")
+                + "other status the phase open")
             .containsExactlyInAnyOrderEntriesOf(Map.of(
                 "open", "open", "in_progress", "in_progress", "done", "closed",
                 "dropped", "closed"));

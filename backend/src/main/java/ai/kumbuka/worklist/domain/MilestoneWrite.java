@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * way.
  *
  * <p>Activating a milestone demotes the active one in the same write. The
- * domain logs nothing (DEC-0051, C4), so the surface writes the line of the
+ * domain logs nothing, so the surface writes the line of the
  * demotion, and this tells it whether there is one to write.
  *
  * @param stored  the milestone the write stored

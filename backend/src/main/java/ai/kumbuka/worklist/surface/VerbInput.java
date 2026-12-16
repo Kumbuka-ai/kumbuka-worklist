@@ -49,7 +49,7 @@ public final class VerbInput {
      * The canonical field map of a write, exactly as the caller wrote it.
      *
      * <p>Carried through untouched but for one reading: a member written as
-     * JSON {@code null} is a member not sent (C7.4, DEC-0043 R17), at every
+     * JSON {@code null} is a member not sent, at every
      * depth -- a field, a key of {@code attributes}, a member of an entry of
      * {@code references} -- so it is left out here, once, for both adapters.
      * An update then leaves the field as it is, and a create gives it the

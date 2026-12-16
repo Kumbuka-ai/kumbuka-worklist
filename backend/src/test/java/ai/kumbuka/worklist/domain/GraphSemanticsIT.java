@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class GraphSemanticsIT {
 
-    /** The reason every unrelate of these probes gives (REA-0011 D15). */
+    /** The reason every unrelate of these probes gives. */
     private static final String REASON = "the edge was asserted by mistake";
 
     private UUID scope;
@@ -155,7 +155,7 @@ class GraphSemanticsIT {
     }
 
     // ====================================================================
-    // A closed item takes no relation and gives up none (REA-0011 D6)
+    // A closed item takes no relation and gives up none
     // ====================================================================
 
     @Test

@@ -42,7 +42,7 @@ import java.util.regex.Pattern;
  * The REST exposition of the administration surface (C1.6, C3.5): where a
  * scope's vocabulary is kept, under {@code /api/{scope}/admin/...}.
  *
- * <p>Resources, never verbs (ADR-0040): each kind of declared value is a
+ * <p>Resources, never verbs: each kind of declared value is a
  * collection that is read with GET, declared into with POST and withdrawn
  * from with DELETE on the value's own path, where the registry carries a
  * withdrawal; a workstream and the settings are changed with PATCH under

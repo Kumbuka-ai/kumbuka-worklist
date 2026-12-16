@@ -24,7 +24,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * ADR-0042, read off the catalogue: the shape of every key and of every uuid
+ * The key rule of the schema, read off the catalogue: the shape of every key and of every uuid
  * column in this schema.
  *
  * <ol>
@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * </ol>
  *
  * <p>The expectations — which tables are primary, which uuid columns are
- * admitted — are written here from ADR-0042, not read from the schema they
+ * admitted — are written here from the key rule, not read from the schema they
  * judge. Read as the administrator, so nothing the service role cannot see
  * escapes the check.
  */
@@ -56,7 +56,7 @@ class ForeignKeyShapeGuardIT {
     /**
      * A platform object's identity held by a row of this schema, as
      * {@code table.column}: the tag of {@code platform.tag}, by which V26
-     * records an assignment (sprint/210). Named column by column, so a uuid
+     * records an assignment. Named column by column, so a uuid
      * reference between two rows of this schema is still a defect.
      */
     private static final Set<String> PLATFORM_IDENTITIES = Set.of("item_tag.tag_id");
