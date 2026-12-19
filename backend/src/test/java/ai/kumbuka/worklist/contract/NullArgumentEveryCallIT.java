@@ -38,8 +38,12 @@ import java.util.UUID;
 import static io.restassured.RestAssured.given;
 
 /**
- * The probe of DEC-0043 R17: JSON {@code null} on an argument is the argument
- * left out, on every path.
+ * DEC-0043 R17 on every call this service carries: JSON {@code null} on an
+ * argument is the argument left out, on every path. The conformance kit
+ * measures the rule on the calls of its probe fixture, a create and an update
+ * of an item (wire.NullIsAbsentProbe); this class holds it for every tool and
+ * every REST body of the declaration, at every depth of {@code fields}, and
+ * for what the declaration says about each optional argument.
  *
  * <p>Every declared argument of every tool is sent once as {@code null} and once
  * not at all, the other arguments of the call being the same, and the two
@@ -47,11 +51,6 @@ import static io.restassured.RestAssured.given;
  * {@code ARGUMENT_MISSING} naming it both times; an optional one answers as its
  * default both times. The REST bodies get the same treatment, with the absent
  * body as a third spelling of the same call.
- *
- * <p>Inside {@code fields} the same holds one level down (C7.4): a field sent as
- * {@code null} is the field not sent, on {@code create} and {@code update} and
- * over both surfaces. On an update that means the field keeps its value; a
- * field is emptied by the empty string, never by {@code null}.
  *
  * <p>The last half reads the declaration: every optional argument names its
  * default and says that {@code null} does the same as leaving it out.
@@ -75,7 +74,7 @@ import static io.restassured.RestAssured.given;
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
-class NullIsAbsentIT {
+class NullArgumentEveryCallIT {
 
     private static final String SCOPE = "null-probe";
     private static final UUID SCOPE_ID = UUID.fromString("6e5d4c3b-2a1f-4e0d-9c8b-7a6f5e4d3c2b");
@@ -187,69 +186,6 @@ class NullIsAbsentIT {
     /** The fields only one item carries, which two items never share. */
     private static final List<String> OWN = List.of("id", "number", "created_at", "changed_at",
         "conflict_token");
-
-    @Test
-    void a_create_with_a_field_sent_as_null_is_the_create_without_it_on_both_surfaces() {
-        Map<String, Object> nulled = args("title", "created around a null", "status", "open",
-            "description", null);
-        Map<String, Object> plain = args("title", "created around a null", "status", "open");
-        SoftAssertions soft = new SoftAssertions();
-
-        JsonPath overMcpNull = call("create", args("scope", SCOPE, "selector", Selector.ITEM,
-            "fields", nulled));
-        JsonPath overMcpPlain = call("create", args("scope", SCOPE, "selector", Selector.ITEM,
-            "fields", plain));
-        soft.assertThat(overMcpNull.getBoolean("result.isError"))
-            .as("create over MCP with description null is made: %s", overMcpNull.prettify())
-            .isFalse();
-        soft.assertThat(ownless(overMcpNull.getMap("result.structuredContent.fields")))
-            .as("create over MCP with description null answers as the create without it")
-            .isEqualTo(ownless(overMcpPlain.getMap("result.structuredContent.fields")));
-
-        Response overRestNull = restCreate(nulled);
-        Response overRestPlain = restCreate(plain);
-        soft.assertThat(overRestNull.statusCode())
-            .as("create over REST with description null is made: %s", overRestNull.asString())
-            .isEqualTo(201);
-        soft.assertThat(ownless(overRestNull.jsonPath().getMap("fields")))
-            .as("create over REST with description null answers as the create without it")
-            .isEqualTo(ownless(overRestPlain.jsonPath().getMap("fields")));
-        soft.assertAll();
-    }
-
-    @Test
-    void an_update_with_a_field_sent_as_null_keeps_the_field_on_both_surfaces() {
-        Map<String, Object> written = args("title", "to be updated", "status", "open",
-            "description", "kept");
-        Map<String, Object> nulled = args("title", "updated around a null", "description", null);
-        Map<String, Object> plain = args("title", "updated around a null");
-        SoftAssertions soft = new SoftAssertions();
-
-        JsonPath overMcpNull = mcpUpdate(mcpCreate(written), nulled);
-        JsonPath overMcpPlain = mcpUpdate(mcpCreate(written), plain);
-        soft.assertThat(overMcpNull.getBoolean("result.isError"))
-            .as("update over MCP with description null is made: %s", overMcpNull.prettify())
-            .isFalse();
-        soft.assertThat(overMcpNull.getString("result.structuredContent.fields.description"))
-            .as("update over MCP with description null keeps the description")
-            .isEqualTo("kept");
-        soft.assertThat(ownless(overMcpNull.getMap("result.structuredContent.fields")))
-            .as("update over MCP with description null answers as the update without it")
-            .isEqualTo(ownless(overMcpPlain.getMap("result.structuredContent.fields")));
-
-        Response overRestNull = restUpdate(restCreate(written), nulled);
-        Response overRestPlain = restUpdate(restCreate(written), plain);
-        soft.assertThat(overRestNull.statusCode())
-            .as("update over REST with description null is made: %s", overRestNull.asString())
-            .isEqualTo(200);
-        soft.assertThat(overRestNull.jsonPath().getString("fields.description"))
-            .as("update over REST with description null keeps the description")
-            .isEqualTo("kept");
-        soft.assertThat(ownless(overRestNull.jsonPath().getMap("fields")))
-            .as("update over REST with description null answers as the update without it")
-            .isEqualTo(ownless(overRestPlain.jsonPath().getMap("fields")));
-        soft.assertAll();
-    }
 
     /**
      * C7.4 at the next depth: a member sent as {@code null} inside a map that

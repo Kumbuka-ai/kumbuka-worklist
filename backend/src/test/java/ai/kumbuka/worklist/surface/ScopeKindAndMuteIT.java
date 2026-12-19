@@ -29,7 +29,12 @@ import static org.hamcrest.Matchers.is;
 
 /**
  * What the platform's read contract says about a scope, enforced, and what the
- * permission check decides beside it.
+ * permission check decides beside it, for what this service decides about a
+ * scope beyond the conformance kit's probes: the kind of a scope it does not
+ * serve, and the muted member. A scope of another tenant, the lock decided
+ * after the permission and the reader's refusal are measured by the kit
+ * (isolation.ScopeIsolationProbe, isolation.PermissionBeforeLockProbe,
+ * isolation.PermissionRefusalProbe).
  *
  * <h2>What was measured, and what it cost</h2>
  *
@@ -66,7 +71,7 @@ import static org.hamcrest.Matchers.is;
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
-class ScopeIsolationIT {
+class ScopeKindAndMuteIT {
 
     /**
      * The tenant's private scope. Authorless, which is the one private scope a
@@ -78,12 +83,7 @@ class ScopeIsolationIT {
     private static final UUID PRIVATE_SCOPE_ID =
         UUID.fromString("00000000-0000-0000-0000-0000000001a1");
 
-    /** A project scope whose content is frozen. */
-    private static final String LOCKED_SCOPE = "isolation-locked";
-    private static final UUID LOCKED_SCOPE_ID =
-        UUID.fromString("00000000-0000-0000-0000-0000000001a2");
-
-    /** An ordinary project scope, for the reader to read and not write. */
+    /** An ordinary project scope. */
     private static final String OPEN_SCOPE = "isolation-open";
     private static final UUID OPEN_SCOPE_ID =
         UUID.fromString("00000000-0000-0000-0000-0000000001a3");
@@ -95,13 +95,12 @@ class ScopeIsolationIT {
     static void stage() {
         SurfaceFixture.stage();
         SurfaceFixture.publishScope(PRIVATE_SCOPE, PRIVATE_SCOPE_ID, "private", false);
-        SurfaceFixture.publishScope(LOCKED_SCOPE, LOCKED_SCOPE_ID, "project", true);
         SurfaceFixture.publishScope(OPEN_SCOPE, OPEN_SCOPE_ID, "project", false);
         SurfaceFixture.registerMutedMember();
     }
 
     /**
-     * The item view, declared in the two scopes that are read in this class.
+     * The item view, declared in the project scope that is read in this class.
      *
      * <p>Without it a read would answer {@code SELECTOR_UNDECLARED} and the
      * counter-probes would pass for the wrong reason — measuring the
@@ -110,7 +109,6 @@ class ScopeIsolationIT {
      */
     @BeforeEach
     void declareTheItemView() {
-        selectors.open(LOCKED_SCOPE_ID, Selector.ITEM);
         selectors.open(OPEN_SCOPE_ID, Selector.ITEM);
     }
 
@@ -192,130 +190,8 @@ class ScopeIsolationIT {
     }
 
     // =======================================================================
-    // Obligation 4a — a locked scope takes no write, and still reads
+    // The write right the view publishes decides nothing
     // =======================================================================
-
-    /**
-     * RED PROBE (dispatch 187.4, probe 3, first half): delete the
-     * {@code locked} check in {@code ScopeDirectory} and this case goes red —
-     * the create is accepted (201) instead of refused. Observed on 2026-09-21.
-     */
-    @Test
-    void a_locked_scope_refuses_a_write_on_both_address_forms() {
-        SurfaceFixture.asMember(identity);
-
-        ValidatableResponse collection = given()
-            .contentType(ContentType.JSON).body(Map.of("title", "no"))
-            .when().post("/api/" + LOCKED_SCOPE + "/" + Selector.ITEM)
-            .then()
-            .statusCode(409)
-            .body(RefusalSpecification.REASON, is(RefusalSpecification.SCOPE_LOCKED));
-
-        ValidatableResponse item = given()
-            .contentType(ContentType.JSON).body(Map.of("title", "no"))
-            .when().patch("/api/" + LOCKED_SCOPE + "/" + Selector.ITEM + "/1")
-            .then()
-            .statusCode(409)
-            .body(RefusalSpecification.REASON, is(RefusalSpecification.SCOPE_LOCKED));
-
-        assertThat(attempted(item)).isEqualTo("update");
-        assertThat(attempted(collection)).isEqualTo("create");
-        assertThat(beyondTheCall(item))
-            .as("the lock is a property of the scope, so both forms say the same "
-                + "sentence — and the item form says it BEFORE resolving the item, "
-                + "which is why the address names an id that does not exist and the "
-                + "answer is still about the lock")
-            .isEqualTo(beyondTheCall(collection));
-    }
-
-    @Test
-    void a_locked_scope_is_still_readable_on_both_address_forms() {
-        SurfaceFixture.asMember(identity);
-
-        given()
-            .when().get("/api/" + LOCKED_SCOPE + "/" + Selector.ITEM)
-            // Freezing a scope keeps the record; a lock that also withdrew the
-            // read would make the record unreachable, which is the opposite of
-            // what locking one is for.
-            .then()
-            .statusCode(200);
-
-        given()
-            .when().get("/api/" + LOCKED_SCOPE + "/" + Selector.ITEM + "/999999")
-            // The item form gets as far as resolving the item, which is what
-            // shows the read was not refused at the scope: a scope-level
-            // refusal would have answered before any id was looked for.
-            .then()
-            .statusCode(404)
-            .body(RefusalSpecification.REASON, is(RefusalSpecification.NOT_FOUND));
-    }
-
-    /**
-     * The lock is decided after the permission (contract C8.7): a caller
-     * whose permissions are to read only, writing into the locked scope, is
-     * told so, and the lock is said to a caller whose permissions admit the
-     * write, as the case above shows.
-     */
-    @Test
-    void a_reader_writing_into_a_locked_scope_is_told_its_permissions_first() {
-        SurfaceFixture.asReader(identity);
-
-        given()
-            .contentType(ContentType.JSON).body(Map.of("title", "no"))
-            .when().post("/api/" + LOCKED_SCOPE + "/" + Selector.ITEM)
-            .then()
-            .statusCode(403)
-            .body(RefusalSpecification.REASON, is(RefusalSpecification.SCOPE_READ_ONLY));
-    }
-
-    // =======================================================================
-    // Obligation 4b — the permission to read alone, and still a read
-    // =======================================================================
-
-    /**
-     * RED PROBE: map {@code worklist-reader} to a write permission in
-     * {@code SystemRoles} and this case goes red — the create gets past the
-     * permission and is answered by the vocabulary stage.
-     *
-     * <p>The two refusals are kept apart on purpose: the lock is a state of the
-     * scope and lifts for everyone at once, the read-only permissions are this
-     * caller's and lift with a role.
-     */
-    @Test
-    void a_member_holding_the_reader_role_alone_is_refused_on_both_address_forms() {
-        SurfaceFixture.asReader(identity);
-
-        ValidatableResponse collection = given()
-            .contentType(ContentType.JSON).body(Map.of("title", "no"))
-            .when().post("/api/" + OPEN_SCOPE + "/" + Selector.ITEM)
-            .then()
-            .statusCode(403)
-            .body(RefusalSpecification.REASON, is(RefusalSpecification.SCOPE_READ_ONLY));
-
-        ValidatableResponse item = given()
-            .contentType(ContentType.JSON).body(Map.of("title", "no"))
-            .when().patch("/api/" + OPEN_SCOPE + "/" + Selector.ITEM + "/1")
-            .then()
-            .statusCode(403)
-            .body(RefusalSpecification.REASON, is(RefusalSpecification.SCOPE_READ_ONLY));
-
-        assertThat(attempted(item)).isEqualTo("update");
-        assertThat(attempted(collection)).isEqualTo("create");
-        assertThat(beyondTheCall(item)).isEqualTo(beyondTheCall(collection));
-    }
-
-    @Test
-    void a_member_holding_the_reader_role_alone_may_still_read() {
-        SurfaceFixture.asReader(identity);
-
-        given()
-            .when().get("/api/" + OPEN_SCOPE + "/" + Selector.ITEM)
-            // The reader role grants reading. A member who can no longer read
-            // would be one who had been removed, and that is a different act
-            // with a different answer.
-            .then()
-            .statusCode(200);
-    }
 
     /**
      * The write right the view publishes decides nothing: the member the

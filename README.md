@@ -274,9 +274,10 @@ has a probe that watches it fail.
 
 - **Two enforcement layers.** The ORM filters every statement it builds on
   the tenant. PostgreSQL's row-level security filters everything else: raw
-  SQL, native queries, any path around the ORM. `FailClosedProbeIT` observes
-  each layer working with the other one switched off, so neither can be
-  quietly inert.
+  SQL, native queries, any path around the ORM. `OrmTenantFilterAloneIT`
+  observes the ORM filter working with the policy switched off, and the
+  conformance kit's `RowLevelSecurityProbe` and `FailClosedProbe` observe the
+  policy on every tenant-bound table, so neither can be quietly inert.
 - **The policy fails closed.** The predicate compares `tenant_id` against
   `current_setting('app.tenant_id', true)`. When nothing bound it, the
   comparison is against NULL and matches no row: a transaction that forgot to
@@ -285,15 +286,14 @@ has a probe that watches it fail.
 - **`FORCE`, not just `ENABLE`.** `ENABLE ROW LEVEL SECURITY` exempts the
   table's owner, and the owner here is the migrating role every DML migration
   runs as. Without `FORCE` a backfill would read and write across every
-  tenant. `RowLevelSecurityProbeIT` removes `FORCE`, watches the owner walk
-  past the policy, and puts it back.
+  tenant. The conformance kit's `RowLevelSecurityProbe` measures every
+  tenant-bound table for a forced policy against the image.
 - **The runtime role's privileges are enumerated, not implied.** See below.
 - **The operator boundary is a missing GRANT.** No privilege exists that
   would let the provider's role read an item: the enforcing artifact is a
-  line that does not exist. `MissingGrantProbeIT` observes the refusal, then
-  grants the privilege, watches the access succeed, and revokes it. The role
-  it uses carries `BYPASSRLS` on purpose, so the refusal cannot be attributed
-  to row-level security.
+  line that does not exist. The conformance kit's `MissingGrantProbe`
+  observes the refusal against the image, from the catalogue, so it cannot be
+  attributed to row-level security.
 
 <details>
 <summary><b>Roles, and why the runtime role owns nothing</b></summary>
@@ -317,9 +317,10 @@ tenant boundary, and no part of the isolation apparatus would see it happen.
 So this service enumerates instead. A table added by a later migration
 receives no privilege automatically; a migration that forgets its grant
 produces a service that cannot read its own new table, which is loud and
-immediate. Drift is caught by `ServiceRolePrivilegeIT`, which reads the
-catalog rather than a maintained list and requires, per table and per
-privilege:
+immediate. Drift is caught by the conformance kit's `ServiceRolePrivilegeProbe`,
+which reads the catalog against the image and holds it, in both directions,
+against the privileges the probe fixture names per table
+(`backend/src/test/resources/kumbuka-guards-probe.yaml`, `database.grants`):
 
 - exactly `SELECT`, `INSERT`, `UPDATE` on every domain table, with `DELETE`
   only where a verb genuinely deletes -- an item's tags for `tag_detach`, and
@@ -332,9 +333,11 @@ privilege:
 - and that the runtime role owns nothing, so the privileges above are grants
   rather than an owner's implicit set.
 
-`ServiceRoleConformanceIT` then asks the whole catalog whether the role holds
-anything outside its own schema, which also covers any other service sharing
-the database.
+The kit's `ServiceRoleConformanceProbe` then asks the whole catalog whether
+the role holds anything outside its own schema but the platform's published
+views, which also covers any other service sharing the database.
+`SchemaRelationInventoryIT` holds which relations the schema is supposed to
+have, and that the retired lease table stays gone.
 
 </details>
 

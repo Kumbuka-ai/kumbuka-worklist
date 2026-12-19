@@ -25,9 +25,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * facts the check read (contract C8.7): no facts, no permission of the
  * worklist or no scope is {@code NOT_FOUND}; permissions of the worklist that
  * are read permissions only are {@code SCOPE_READ_ONLY}; any other is
- * {@code ROLE_INSUFFICIENT}. The rows are the contract's, written here.
+ * {@code ROLE_INSUFFICIENT}. The rows are the contract's, written here. The
+ * code on the wire, for callers of the kit realms, is measured by the
+ * conformance kit (isolation.PermissionRefusalProbe); this is the unit test of
+ * the class that chooses it.
  */
-class PermissionRefusalTest {
+class PermissionRefusalCodeTest {
 
     private static final Set<ScopeGrant> ONE_SCOPE = Set.of(
         new ScopeGrant(UUID.fromString("00000000-0000-0000-0000-00000000d011"), "a-scope"));

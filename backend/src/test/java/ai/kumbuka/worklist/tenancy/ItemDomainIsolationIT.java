@@ -83,7 +83,7 @@ class ItemDomainIsolationIT {
      * catalog-derived list tests whatever happens to exist, and the point
      * here is that a specific set of relations was added and each was
      * checked. A relation added LATER and forgotten here is caught by
-     * {@link TenancyCompletenessIT}, which reads the catalog for exactly that
+     * the conformance kit's {@code TenancyCompletenessProbe}, which reads the catalog for exactly that
      * reason. The two probes answer different questions and neither replaces
      * the other.
      */
@@ -432,7 +432,7 @@ class ItemDomainIsolationIT {
      *
      * <p>Exactly one, because the read half counts. The two items the edge
      * needs are not counted — {@code item} comes from V1 and its isolation is
-     * asserted by {@code RowLevelSecurityProbeIT}, which is why it is not in
+     * asserted by the conformance kit's {@code RowLevelSecurityProbe}, which is why it is not in
      * the list.
      */
     private void plantOneOfEach(Connection c, UUID tenant) throws SQLException {

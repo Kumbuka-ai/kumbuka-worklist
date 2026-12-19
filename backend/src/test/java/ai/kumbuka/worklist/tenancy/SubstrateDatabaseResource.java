@@ -63,7 +63,7 @@ import java.util.UUID;
  * coupling the architecture forbids. What the stand-in makes observable is
  * one instance of a general claim; the general claim itself — that the
  * service role holds nothing outside its own schema — is asserted against the
- * whole catalog by {@code ServiceRoleConformanceIT}, which needs no stand-in
+ * whole catalog by the conformance kit's {@code ServiceRoleConformanceProbe}, which needs no stand-in
  * and would also see a real neighbour.
  */
 public class SubstrateDatabaseResource implements QuarkusTestResourceLifecycleManager {
