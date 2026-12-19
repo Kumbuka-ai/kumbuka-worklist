@@ -100,7 +100,7 @@ class ItemDomainIsolationIT {
         "workstream",
         // What the scope decides. The lease's table `claim` is dropped by
         // V31; its absence is asserted by SchemaConstraintIT and
-        // ServiceRolePrivilegeIT.
+        // SchemaRelationInventoryIT.
         "scope_setting", "view_preference");
 
     private static final UUID SCOPE = UUID.fromString(SubstrateDatabaseResource.SCOPE_ID);
