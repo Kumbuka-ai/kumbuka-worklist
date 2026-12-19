@@ -31,9 +31,9 @@ repository root for the full licence text.
   that leaves `conflict_token` out answers `CONFLICT_TOKEN_MISSING`, as REST
   answers a write without `If-Match`; it answered `ARGUMENT_MISSING`.
 - **An undeclared argument first.** A query parameter a REST call does not
-  declare is `ARGUMENT_UNKNOWN` 400 with the parameters the call takes under
-  `data.accepts`, on every route; only `query` refused one before, every other
-  route dropped it. A member of `fields` that the view does not declare is
+  declare is `ARGUMENT_UNKNOWN` 400 with the arguments the verb declares under
+  `data.accepts`, on every route of the verbs; only `query` refused one before,
+  every other route dropped it. A member of `fields` that the view does not declare is
   refused before a missing conflict token.
 - **An MCP request that is no JSON gets the JSON-RPC parse error.** `POST
   /mcp` with a body that is no JSON answers the error -32700 under an `id` of
