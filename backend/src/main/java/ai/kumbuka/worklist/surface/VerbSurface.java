@@ -336,6 +336,10 @@ public class VerbSurface {
      */
     @Transactional
     public Listing query(String subject, String rawScope, String rawView, QuerySpec spec) {
+        // The paging and the filter's form are decided before the scope: a
+        // page size or a cursor out of form answers the same on a scope the
+        // caller cannot see as on one it can (C1.3).
+        spec.requireFormed();
         Entry in = entry(subject, rawScope, rawView, view -> entrance::query);
         addresses.requireView(in.scopeId(), in.view());
         PageRequest request = spec.pageFor(in.scopeId(), in.view());
