@@ -39,6 +39,7 @@ import jakarta.ws.rs.core.UriBuilder;
 import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -300,7 +301,9 @@ public class WorklistResource {
      *
      * <p>A colon naming no verb of this depth is 405 as well and not 404. The
      * address resolved; what did not exist is the verb, and a 404 would send the
-     * caller looking for the object.
+     * caller looking for the object. Both answer {@code VERB_NOT_CARRIED} with
+     * {@code Allow} and the verbs carried at an object under
+     * {@code data.accepts} (C3.3).
      */
     @POST
     @Path("{selector}/{id}")
@@ -311,9 +314,9 @@ public class WorklistResource {
                              @Nullable String body) {
         CustomMethod.Split at = CustomMethod.split(segment, CustomMethod.Depth.ITEM)
             .filter(CustomMethod.Split::isKnown)
-            .orElseThrow(() -> new SurfaceException(
-                RefusalCode.ADDRESS_TRUNCATED,
-                CustomMethod.allow(CustomMethod.Depth.ITEM)));
+            .orElseThrow(() -> new SurfaceException(RefusalCode.VERB_NOT_CARRIED,
+                CustomMethod.allow(CustomMethod.Depth.ITEM), List.of(),
+                CustomMethod.accepts(CustomMethod.Depth.ITEM), null));
 
         calling(at.known().verb());
         context.at(new CallContext.Target(scope, selector, at.address(), null));
