@@ -55,7 +55,9 @@ class PermissionRefusalCodeTest {
             facts(Set.of("worklist.view.read", "memory.entry.read"), ONE_SCOPE));
 
         assertThat(refused.reason()).isEqualTo(WorklistException.Reason.SCOPE_READ_ONLY);
-        assertThat(refused.offenders()).containsExactly("scope");
+        assertThat(refused.offenders())
+            .as("the row SCOPE_READ_ONLY of the shared code table names no member beside attempted")
+            .isEmpty();
     }
 
     @Test
