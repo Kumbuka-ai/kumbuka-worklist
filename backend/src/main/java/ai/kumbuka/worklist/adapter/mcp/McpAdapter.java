@@ -38,6 +38,7 @@ import ai.kumbuka.worklist.surface.VerbName;
 import ai.kumbuka.worklist.surface.VerbSurface;
 import ai.kumbuka.worklist.tenancy.TenantBound;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.arc.properties.IfBuildProperty;
 import io.quarkus.qute.i18n.MessageBundles;
@@ -159,6 +160,11 @@ public class McpAdapter {
     private static final String ARG_DIRECTION = QuerySpec.DIRECTION_ARGUMENT;
 
     /** JSON-RPC's own codes. Protocol faults only — a refused verb is not one. */
+    private static final int PARSE_ERROR = -32700;
+
+    /** The shape a request is read into. */
+    private static final TypeReference<Map<String, Object>> REQUEST = new TypeReference<>() { };
+
     private static final int METHOD_NOT_FOUND = -32601;
 
     private static final int INVALID_PARAMS = -32602;
@@ -173,8 +179,24 @@ public class McpAdapter {
     @ConfigProperty(name = "quarkus.application.version")
     String version;
 
+    /**
+     * One JSON-RPC request.
+     *
+     * <p>The body arrives as text and is read here, so that a body that is no
+     * JSON is answered as JSON-RPC asks -- the parse error, under an {@code id}
+     * that stands as {@code null} -- and not by the framework's bare 400.
+     */
     @POST
-    public Response rpc(@Nullable Map<String, Object> request) {
+    public Response rpc(@Nullable String body) {
+        Map<String, Object> request;
+        try {
+            request = body == null || body.isBlank() ? null
+                : json.readValue(body, REQUEST);
+        } catch (JsonProcessingException unreadable) {
+            // The parser's message quotes the body back, so it stays in here
+            // (DEC-0043 R18).
+            return error(null, PARSE_ERROR, protocol().envelopeRequired(), null);
+        }
         if (request == null || !JSONRPC.equals(request.get(KEY_JSONRPC))) {
             return error(null, INVALID_PARAMS, protocol().envelopeRequired(),
                 null);
