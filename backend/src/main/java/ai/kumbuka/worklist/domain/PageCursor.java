@@ -108,6 +108,20 @@ public final class PageCursor {
         return position(sort, parts[6], parts[7]).orElseThrow(PageCursor::malformed);
     }
 
+    /**
+     * Refuses a cursor this service cannot have handed out, by its form alone:
+     * what can be decided without the scope it is passed back to (C1.3).
+     *
+     * @throws WorklistException {@code CURSOR_MALFORMED} for a cursor of no
+     *         form this service writes
+     */
+    static void requireFormed(String cursor) {
+        String[] parts = plain(cursor).split("\\|", -1);
+        if (parts.length != FIELDS || !VERSION.equals(parts[0])) {
+            throw malformed();
+        }
+    }
+
     private static Optional<Position> position(SortKey sort, String lead, String number) {
         try {
             long n = Long.parseLong(number);

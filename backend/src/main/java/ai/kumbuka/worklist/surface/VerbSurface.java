@@ -9,6 +9,7 @@ package ai.kumbuka.worklist.surface;
 
 import ai.kumbuka.worklist.domain.AddendumService;
 import ai.kumbuka.worklist.domain.AddressRegistry;
+import ai.kumbuka.worklist.domain.Addressed;
 import ai.kumbuka.worklist.domain.Field;
 import ai.kumbuka.worklist.domain.FulfilmentService;
 import ai.kumbuka.worklist.domain.IdempotencyService;
@@ -239,7 +240,7 @@ public class VerbSurface {
             : Map.of(SELECTOR, in.view(), FIELDS, fields));
 
         Optional<Long> first = key.flatMap(given ->
-            idempotency.firstAnswer(in.scopeId(), given, CREATE, digest));
+            idempotency.firstAnswer(in.scopeId(), subject, given, CREATE, digest));
         if (first.isPresent()) {
             PlatformLog.createRepeated(in.scope());
             return opened(in, at(in.view(), produced(in, first.get())));
@@ -269,7 +270,7 @@ public class VerbSurface {
                 }, () -> { });
             default -> throw unreachableView(in.view());
         };
-        key.ifPresent(given -> idempotency.remember(in.scopeId(), given,
+        key.ifPresent(given -> idempotency.remember(in.scopeId(), subject, given,
             new IdempotencyService.Spent(CREATE, digest, in.view(), numberOf(created))));
 
         return opened(in, at(in.view(), created));
@@ -336,6 +337,10 @@ public class VerbSurface {
      */
     @Transactional
     public Listing query(String subject, String rawScope, String rawView, QuerySpec spec) {
+        // The paging and the filter's form are decided before the scope: a
+        // page size or a cursor out of form answers the same on a scope the
+        // caller cannot see as on one it can (C1.3).
+        spec.requireFormed();
         Entry in = entry(subject, rawScope, rawView, view -> entrance::query);
         addresses.requireView(in.scopeId(), in.view());
         PageRequest request = spec.pageFor(in.scopeId(), in.view());
@@ -487,7 +492,13 @@ public class VerbSurface {
         requireWritable(target);
         UUID id = resolve(in, target);
 
-        Map<String, Object> fields = required(body, FIELDS)
+        VerbInput.Fields given = required(body, FIELDS);
+        // A member the view does not declare is a fault of the arguments' form
+        // and answers before the token is asked for (C1.3, C7.8): a caller who
+        // forgot the token and misspelt a field learns of the field first, as
+        // on a call that carries the token.
+        Field.resolve(addressed(in.view()), given.values());
+        Map<String, Object> fields = given
             .withToken(Field.CONFLICT_TOKEN.canonicalName(), requireToken(conflictToken))
             .values();
 
@@ -1466,6 +1477,16 @@ public class VerbSurface {
         }
         requireWritable(target);
         return target;
+    }
+
+    /** The thing a write addresses in a view that {@code update} carries. */
+    private static Addressed addressed(String view) {
+        return switch (view) {
+            case Selector.ITEM -> Addressed.ITEM;
+            case Selector.ITERATION -> Addressed.ITERATION;
+            case Selector.MILESTONE -> Addressed.MILESTONE;
+            default -> throw unreachableView(view);
+        };
     }
 
     private static String requireToken(@Nullable String presented) {

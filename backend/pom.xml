@@ -90,12 +90,23 @@
         <enforcer-plugin.version>3.6.3</enforcer-plugin.version>
 
         <!-- The permission check: contract and Quarkus binding, released together. -->
-        <kumbuka-security.version>0.14.0</kumbuka-security.version>
+        <kumbuka-security.version>0.14.1</kumbuka-security.version>
         <!-- The conformance kit, pinned per repository (ADR-0027): test scope only. -->
         <kumbuka-guards.version>0.1.5</kumbuka-guards.version>
         <!-- RFC 8785, for the canonical copy surface.CanonicalJson. -->
         <java-json-canonicalization.version>1.1</java-json-canonicalization.version>
         <exec-plugin.version>3.5.0</exec-plugin.version>
+        <!--
+            The platform chain the black-box probes lay down before the image
+            starts (src/test/resources/kumbuka-guards-probe.yaml,
+            database.before): the db/migration resources of kumbuka-server at
+            the release that publishes the permission check above, so no second
+            platform version enters the build. A test-only coordinate and no
+            dependency: only the migration files are unpacked, below.
+        -->
+        <platform-chain.version>${kumbuka-security.version}</platform-chain.version>
+        <dependency-plugin.version>3.7.0</dependency-plugin.version>
+        <antrun-plugin.version>3.1.0</antrun-plugin.version>
         <!--
             Skips the integration tests and, with them, what reads their output:
             the declaration probes and the board entry. -DskipITs=true is the
@@ -291,6 +302,29 @@
     </dependencies>
 
     <build>
+        <!--
+            The guard profile carries the version the image is built as, which
+            McpProtocolProbe holds the answer of initialize against
+            (settings.McpProtocolProbe.version): it is the one filtered test
+            resource. Every other one is copied as it stands, the SQL of the
+            probe fixture among them, whose braces are the kit's placeholders.
+        -->
+        <testResources>
+            <testResource>
+                <directory>src/test/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>kumbuka-guards.yaml</include>
+                </includes>
+            </testResource>
+            <testResource>
+                <directory>src/test/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>kumbuka-guards.yaml</exclude>
+                </excludes>
+            </testResource>
+        </testResources>
         <plugins>
             <!--
                 NullAway in the compiler, on every main source (C7.5): a field,
@@ -366,6 +400,114 @@
                             <goal>generate-code</goal>
                             <goal>generate-code-tests</goal>
                         </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!--
+                The platform chain for the black-box probes: the db/migration
+                resources of ai.kumbuka:kumbuka-server, unpacked onto the test
+                class path under probe/platform-chain, where the probe fixture
+                names each file under database.before. The files are the
+                platform's own at the version this build pins; nothing of the
+                chain is rebuilt here. db/migration only: the jar carries
+                classes and an application.properties as well, and neither
+                belongs on this class path.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>${dependency-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>unpack-platform-chain</id>
+                        <phase>generate-test-resources</phase>
+                        <goals>
+                            <goal>unpack</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>ai.kumbuka</groupId>
+                                    <artifactId>kumbuka-server</artifactId>
+                                    <version>${platform-chain.version}</version>
+                                    <type>jar</type>
+                                    <includes>db/migration/**</includes>
+                                    <outputDirectory>${project.build.testOutputDirectory}/probe/platform-chain</outputDirectory>
+                                </artifactItem>
+                            </artifactItems>
+                            <overWriteReleases>false</overWriteReleases>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!--
+                The scopes of the probe fixture are opened the way a deployment
+                opens a scope: by this service's own bootstrap script,
+                src/main/resources/db/bootstrap/bootstrap-scope.sql, run as the
+                migrator with the tenant bound. The kit runs each SQL file of
+                the fixture with psql, which takes the script's variables from
+                \set; so each file below is the script itself, behind a header
+                that names the tenant and the scope, and is written onto the
+                test class path under probe/open. The script is taken as it
+                stands, never transcribed, so the scopes the probes see are the
+                scopes a deployment opens. The braces in the headers are the
+                kit's placeholders.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>${antrun-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>open-probe-scopes</id>
+                        <phase>generate-test-resources</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <concat destfile="${project.build.testOutputDirectory}/probe/open/probe-worklist.sql" fixlastline="yes">
+                                    <header trimleading="yes">\set tenant_id '{tenant.a}'
+                                        \set scope_id '5c0be000-0000-4000-8000-00000000a001'
+                                        SET ROLE kumbuka_worklist_migrator;
+                                        SELECT set_config('app.tenant_id', :'tenant_id', false);
+                                    </header>
+                                    <fileset file="${project.basedir}/src/main/resources/db/bootstrap/bootstrap-scope.sql"/>
+                                    <footer trimleading="yes">RESET ROLE;
+                                    </footer>
+                                </concat>
+                                <concat destfile="${project.build.testOutputDirectory}/probe/open/locked-worklist.sql" fixlastline="yes">
+                                    <header trimleading="yes">\set tenant_id '{tenant.a}'
+                                        \set scope_id '5c0be000-0000-4000-8000-00000000a002'
+                                        SET ROLE kumbuka_worklist_migrator;
+                                        SELECT set_config('app.tenant_id', :'tenant_id', false);
+                                    </header>
+                                    <fileset file="${project.basedir}/src/main/resources/db/bootstrap/bootstrap-scope.sql"/>
+                                    <footer trimleading="yes">RESET ROLE;
+                                    </footer>
+                                </concat>
+                                <concat destfile="${project.build.testOutputDirectory}/probe/open/seed-worklist.sql" fixlastline="yes">
+                                    <header trimleading="yes">\set tenant_id '{tenant.a}'
+                                        \set scope_id '5c0be000-0000-4000-8000-00000000a003'
+                                        SET ROLE kumbuka_worklist_migrator;
+                                        SELECT set_config('app.tenant_id', :'tenant_id', false);
+                                    </header>
+                                    <fileset file="${project.basedir}/src/main/resources/db/bootstrap/bootstrap-scope.sql"/>
+                                    <footer trimleading="yes">RESET ROLE;
+                                    </footer>
+                                </concat>
+                                <concat destfile="${project.build.testOutputDirectory}/probe/open/other-worklist.sql" fixlastline="yes">
+                                    <header trimleading="yes">\set tenant_id '{tenant.b}'
+                                        \set scope_id '5c0be000-0000-4000-8000-00000000b001'
+                                        SET ROLE kumbuka_worklist_migrator;
+                                        SELECT set_config('app.tenant_id', :'tenant_id', false);
+                                    </header>
+                                    <fileset file="${project.basedir}/src/main/resources/db/bootstrap/bootstrap-scope.sql"/>
+                                    <footer trimleading="yes">RESET ROLE;
+                                    </footer>
+                                </concat>
+                            </target>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>
@@ -479,6 +621,46 @@
                             <goal>verify</goal>
                         </goals>
                     </execution>
+                    <!--
+                        The black-box probes of the conformance kit (the kit's
+                        README, "The black-box probes: Failsafe scans the probes
+                        artefact"), found in kumbuka-guards-probes by
+                        dependenciesToScan. Each starts the image of this
+                        service, built from target/quarkus-app by the Dockerfile
+                        the profile names, beside a PostgreSQL 16 and a Keycloak
+                        with the kit's realms, lays down the probe fixture
+                        src/test/resources/kumbuka-guards-probe.yaml and drives
+                        the image over REST and MCP. The include patterns name
+                        the kit's packages, so no class of this service and no
+                        class of the kit's mechanism is taken for a probe. A
+                        summary file of its own, so that the verify of this
+                        execution and the one above each read their own result.
+                        Skipped with the integration tests.
+
+                        No phase on the execution: each goal keeps its own,
+                        integration-test and verify. A phase named here would
+                        bind both goals to it, and the verify of a red probe
+                        would then stop the build before post-integration-test,
+                        where the declaration probes run and the board entry is
+                        written.
+                    -->
+                    <execution>
+                        <id>kumbuka-guards-probes</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                        <configuration>
+                            <dependenciesToScan>
+                                <dependency>ai.kumbuka:kumbuka-guards-probes</dependency>
+                            </dependenciesToScan>
+                            <includes>
+                                <include>ai/kumbuka/guards/probes/wire/*Probe.class</include>
+                                <include>ai/kumbuka/guards/probes/isolation/*Probe.class</include>
+                            </includes>
+                            <summaryFile>${project.build.directory}/failsafe-reports/failsafe-summary-kumbuka-guards-probes.xml</summaryFile>
+                        </configuration>
+                    </execution>
                 </executions>
                 <configuration>
                     <systemPropertyVariables>
@@ -503,12 +685,9 @@
                 tests.
 
                 WITHOUT THE ARGUMENT check FOR NOW. The black-box probes of the
-                kit are not run by this build yet: their Failsafe execution and
-                the probe fixture come with the second part of the adoption,
-                and until then the entry lists them as failing because they
-                left no report. With check the build would fail on that alone;
-                check is added with the second part, when every probe the
-                profile binds runs here.
+                kit run in the Failsafe execution kumbuka-guards-probes above;
+                check is added once none of them is red against this service
+                but a declared departure.
             -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>

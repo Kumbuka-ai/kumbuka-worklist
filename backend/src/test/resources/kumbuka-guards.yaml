@@ -95,78 +95,6 @@ exceptions:
     target: WORKSTREAM_MILESTONE_MISMATCH
     reason: A milestone belongs to no workstream since its workstream edge was retracted (V12, V17), so an item and its milestone can no longer lie in different workstreams; the declared code has no condition left that raises it.
 
-  # --- The service's guards a black-box probe of the kit replaces. They run
-  # --- against a database or a realm and stay until the second part of the
-  # --- adoption runs the kit's black-box probes in their place.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.adapter.rest.HealthAndWhoamiIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.boundary.MissingGrantProbeIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.boundary.ServiceRoleAttributeGuardIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.boundary.ServiceRoleConformanceIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.boundary.ServiceRolePrivilegeIT
-    reason: Replaced by the kit's black-box probes in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.contract.AnswerShapeConformanceIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.contract.CheckOrderConformanceIT
-    reason: Replaced by the kit's black-box probes in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.contract.IdempotencyIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.contract.NotFoundIdentityIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.contract.NullIsAbsentIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.contract.RequestIdIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.contract.SerialisationIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.domain.ConflictTokenIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.realm.DeclarationAccessIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.surface.McpProtocolIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.surface.PermissionRefusalTest
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.surface.ScopeIsolationIT
-    reason: Replaced by the kit's black-box probes in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.surface.SurfaceHeaderIT
-    reason: Replaced by the kit's black-box probes in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.tenancy.ColdStartIT
-    reason: Replaced by the kit's black-box probes in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.tenancy.FailClosedProbeIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.tenancy.MigrationCallbackWitnessIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.tenancy.RowLevelSecurityProbeIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
-  - guard: CopiedProbeProbe
-    target: ai.kumbuka.worklist.tenancy.TenancyCompletenessIT
-    reason: Replaced by the kit's black-box probe in the second part of the adoption.
 settings:
   # The tokens the writes check (C10.1).
   ClockUsageProbe:
@@ -190,4 +118,34 @@ settings:
     marked: surface/MarkerProbeIT.java
     marker: MARKER
     raised: '[rR]aised\(soft, "([A-Z][A-Z_]+)"'
-    elsewhere: SELECTOR_UNDECLARED=surface/QueryRefusalWordingIT.java, PREDICATE_UNKNOWN=surface/QueryRefusalWordingIT.java, PAGE_SIZE_REJECTED=surface/QueryRefusalWordingIT.java, CURSOR_MALFORMED=surface/QueryRefusalWordingIT.java, CURSOR_FOREIGN=surface/QueryRefusalWordingIT.java, SORT_UNDECLARED=surface/QueryRefusalWordingIT.java, UNEXPECTED_FAILURE=contract/NullIsAbsentIT.java, IDEMPOTENCY_KEY_REUSED=contract/IdempotencyIT.java, SESSION_NOT_BOUND=platform/ScopeDirectoryIT.java, SCOPE_KIND_UNSUPPORTED=platform/ScopeDirectoryIT.java, VIEW_UNKNOWN=domain/SelectorViewProbeIT.java, MARK_REGRESSION=domain/ItemDomainIT.java, ITERATION_INCOMPLETE=domain/PlanningRefusalIT.java, ITERATION_ABSENT=domain/PlanningRefusalIT.java, SETTING_ABSENT=domain/PlanningRefusalIT.java, SETTING_PRESENT=domain/PlanningRefusalIT.java, ITEM_UNPLANNABLE=domain/PlanningDomainIT.java, CARDINALITY_EXCEEDED=domain/PlanningDomainIT.java, WORKSTREAM_WITHDRAWN=domain/WorkstreamAxisIT.java, WORKSTREAM_HAS_REFERENCES=domain/WorkstreamAxisIT.java, WORKSTREAM_DEFAULT_LOCKED=domain/WorkstreamAxisIT.java, ITEM_WORKSTREAM_MISSING=domain/ItemWorkstreamInvariantIT.java, ITERATION_PRODUCED_MISSING=domain/IterationProducedCloseIT.java, TAG_WITHDRAWN=surface/TaggingIT.java, TAG_ITEM_ONLY=surface/TaggingIT.java
+    elsewhere: SELECTOR_UNDECLARED=surface/QueryRefusalWordingIT.java, PREDICATE_UNKNOWN=surface/QueryRefusalWordingIT.java, PAGE_SIZE_REJECTED=surface/QueryRefusalWordingIT.java, CURSOR_MALFORMED=surface/QueryRefusalWordingIT.java, CURSOR_FOREIGN=surface/QueryRefusalWordingIT.java, SORT_UNDECLARED=surface/QueryRefusalWordingIT.java, UNEXPECTED_FAILURE=contract/NullArgumentEveryCallIT.java, IDEMPOTENCY_KEY_REUSED=contract/IdempotencyLedgerAndExpiryIT.java, SESSION_NOT_BOUND=platform/ScopeDirectoryIT.java, SCOPE_KIND_UNSUPPORTED=platform/ScopeDirectoryIT.java, VIEW_UNKNOWN=domain/SelectorViewProbeIT.java, MARK_REGRESSION=domain/ItemDomainIT.java, ITERATION_INCOMPLETE=domain/PlanningRefusalIT.java, ITERATION_ABSENT=domain/PlanningRefusalIT.java, SETTING_ABSENT=domain/PlanningRefusalIT.java, SETTING_PRESENT=domain/PlanningRefusalIT.java, ITEM_UNPLANNABLE=domain/PlanningDomainIT.java, CARDINALITY_EXCEEDED=domain/PlanningDomainIT.java, WORKSTREAM_WITHDRAWN=domain/WorkstreamAxisIT.java, WORKSTREAM_HAS_REFERENCES=domain/WorkstreamAxisIT.java, WORKSTREAM_DEFAULT_LOCKED=domain/WorkstreamAxisIT.java, ITEM_WORKSTREAM_MISSING=domain/ItemWorkstreamInvariantIT.java, ITERATION_PRODUCED_MISSING=domain/IterationProducedCloseIT.java, TAG_WITHDRAWN=surface/TaggingIT.java, TAG_ITEM_ONLY=surface/TaggingIT.java
+  # --- The black-box probes (the kit's README, "The black-box probes").
+  # The pipeline builds the shipped image after mvn verify, so the probes build
+  # theirs from the runtime stage of the shipped Dockerfile, held equal to it
+  # by ProbeImageStageTest, with the packaged application as the context.
+  Image:
+    name: kumbuka-worklist:probe
+    dockerfile: src/test/docker/Dockerfile
+    context: target/quarkus-app
+  # The variables application.properties reads. The runtime role is created by
+  # V21 of the platform chain with its placeholder password; the migrator by
+  # the probe fixture (probe/migrator.sql).
+  Environment:
+    WORKLIST_DB_JDBC_URL: "{database.jdbc-url}"
+    WORKLIST_DB_USERNAME: kumbuka_worklist
+    WORKLIST_DB_PASSWORD: change-me-kumbuka-worklist
+    WORKLIST_MIGRATOR_USERNAME: kumbuka_worklist_migrator
+    WORKLIST_MIGRATOR_PASSWORD: probe-only-worklist-migrator
+    WORKLIST_OIDC_ISSUER: "{oidc.issuer}"
+    WORKLIST_OIDC_CLIENT_ID: "{oidc.audience}"
+    WORKLIST_OIDC_AUDIENCE: "{oidc.audience}"
+    WORKLIST_TENANT_ID: "{tenant.a}"
+  # The community edition reads a caller's permissions from the realm roles of
+  # the token (platform.CommunityCallFacts, platform.SystemRoles): the writers
+  # hold owner, the reader worklist-reader, which grants reading alone.
+  Identity:
+    writerRoles: owner
+    readerRoles: worklist-reader
+  # The version the image is built as, which initialize answers.
+  McpProtocolProbe:
+    version: "${project.version}"

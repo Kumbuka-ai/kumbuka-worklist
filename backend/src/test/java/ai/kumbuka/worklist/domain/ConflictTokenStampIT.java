@@ -34,6 +34,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * by a write that changes nothing (C10.1, C20.1). Each of the five roots is
  * shown on its own, because each moves its own column.
  *
+ * <p>What the conformance kit measures on the wire -- {@code ETag} and
+ * {@code If-Match}, the form of the token, two writes one after the other, a
+ * write that changes nothing, the refusals of a missing and a stale token -- is
+ * wire.ConflictTokenProbe's; this class holds what needs the service's clock
+ * and the roots the kit's fixture does not write.
+ *
  * <p>The clock is the test's: {@link SettableClock} holds one instant, so two
  * writes fall into the same microsecond by construction and the expected
  * tokens are written here from that instant, not read from the service.
@@ -43,10 +49,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * role, it carries the token the answer handed out.
  *
  * <p>RED STATE, observed against worklist {@code b20d27f}: the token was a
- * random uuid, so the three cases that expect an instant failed on the first
+ * random uuid, so the cases that expect an instant failed on the first
  * token they read ({@code expected: "2031-03-04T05:06:07.123456Z" but was} a
- * uuid); the case on the write that changes nothing was green there too, as
- * it must be. The cases for the milestone, the workstream and the scope
+ * uuid). The cases for the milestone, the workstream and the scope
  * setting came after the rule; they were seen red against a stamp that took
  * the clock as it stood, without {@code max(now, previous + 1 µs)}
  * ({@code expected: "2031-03-04T05:06:07.123457Z" but was:
@@ -55,7 +60,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTest
 @TestProfile(SettableClock.Profile.class)
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
-class ConflictTokenIT {
+class ConflictTokenStampIT {
 
     private static final Instant T = Instant.parse("2031-03-04T05:06:07.123456Z");
 
@@ -116,20 +121,6 @@ class ConflictTokenIT {
         assertThat(tokenOf(back))
             .as("a clock set back moves the token past the last one, never to the clock")
             .isEqualTo(token(later.plus(1, ChronoUnit.MICROS)));
-    }
-
-    @Test
-    void a_write_that_changes_nothing_keeps_the_token() throws SQLException {
-        Map<String, Object> created = item("unchanged");
-        clock.set(T.plusSeconds(5));
-
-        Map<String, Object> same = renameItem(created, "unchanged");
-
-        assertThat(tokenOf(same))
-            .as("the title written is the title stored: nothing changed, neither does the token")
-            .isEqualTo(tokenOf(created));
-        assertThat(tokenOf(items.read(scope, idOf(created)))).isEqualTo(tokenOf(created));
-        assertThat(storedToken("item", idOf(created))).isEqualTo(tokenOf(created));
     }
 
     /** A transition is an effective write: submit moves the token as an update does. */

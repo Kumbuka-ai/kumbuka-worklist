@@ -329,7 +329,10 @@ class SurfaceCoverageIT {
             call("POST", item(Selector.ITEM, itemNumber) + ":" + retired, itemToken,
                     Map.of())
                 .statusCode(405)
-                .body("reason", org.hamcrest.Matchers.is("ADDRESS_TRUNCATED"));
+                .header("Allow", org.hamcrest.Matchers.is("GET, PATCH, POST"))
+                .body("reason", org.hamcrest.Matchers.is("VERB_NOT_CARRIED"))
+                .body("data.accepts", org.hamcrest.Matchers.not(
+                    org.hamcrest.Matchers.hasItem(retired)));
         }
         call("POST", collection(Selector.ITEM) + ":claim_next", null, Map.of())
             .statusCode(405)
@@ -391,7 +394,8 @@ class SurfaceCoverageIT {
         call("POST", item(Selector.ITEM, itemNumber), null, null)
             .statusCode(405)
             .header("Allow", org.hamcrest.Matchers.is("GET, PATCH, POST"))
-            .body("reason", org.hamcrest.Matchers.is("ADDRESS_TRUNCATED"));
+            .body("reason", org.hamcrest.Matchers.is("VERB_NOT_CARRIED"))
+            .body("data.accepts", org.hamcrest.Matchers.hasItems("read", "update", "close"));
 
         // ===================================================================
         // The coverage assertion itself

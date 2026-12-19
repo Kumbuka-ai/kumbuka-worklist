@@ -115,6 +115,24 @@ public record QuerySpec(@Nullable Object filter, @Nullable Object pageSize, @Nul
      *         argument under its offenders — never a silent fallback to "no
      *         filter", to the default page size or to the first page
      */
+    /**
+     * Refuses what is wrong with the paging and the filter's form before any
+     * scope is resolved: a name that is no argument, a filter that is no map,
+     * a page size outside its bounds, a direction that is none, a cursor of
+     * no form this service writes. Each is decided without knowing the scope
+     * and so says nothing about it (C1.3); {@link #pageFor} decides the rest,
+     * which depends on the view or the scope.
+     *
+     * @throws WorklistException as {@link #pageFor} does, for these faults
+     */
+    public void requireFormed() {
+        refuseUntaken(untaken);
+        filterOf(filter);
+        pageSizeOf(pageSize);
+        directionOf(direction);
+        cursorOf(after).ifPresent(PageCursor::requireFormed);
+    }
+
     public PageRequest pageFor(UUID scopeId, String view) {
         refuseUntaken(untaken);
         Map<QueryFilter, Object> filters = QueryFilter.parse(view, filterOf(filter));

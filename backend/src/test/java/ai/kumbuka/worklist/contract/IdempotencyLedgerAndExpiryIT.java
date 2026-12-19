@@ -42,25 +42,25 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code create} takes an idempotency key (C10.4): on REST the header
- * {@code Idempotency-Key}, on MCP the argument {@code idempotency_key}.
+ * What this service holds about the idempotency key of {@code create} (C10.4)
+ * beyond what the conformance kit measures on the wire
+ * (wire.IdempotencyProbe: a repeat answers the first result, other arguments
+ * are refused, a key out of form is {@code ARGUMENT_INVALID}).
  *
  * <ul>
- *   <li>A repeat with the same values answers the object the first call made,
- *       and no second object comes into being.</li>
- *   <li>A repeat with other values, or in another view, is refused with
- *       {@code IDEMPOTENCY_KEY_REUSED} 409 and creates nothing.</li>
+ *   <li>A repeat that spells an absent field as {@code null} is the same call.</li>
+ *   <li>A repeat in another view of the scope is refused with
+ *       {@code IDEMPOTENCY_KEY_REUSED} and creates nothing.</li>
  *   <li>A repeat after the object it produced is gone is refused the same way;
- *       the object is not made again (decision 204.29 on O-10).</li>
+ *       the object is not made again. The kit's case for it needs a removal,
+ *       which this service does not carry: the object is removed here by the
+ *       database's superuser, and by {@code discard} of a draft.</li>
+ *   <li>A REST create that submits in the same act ({@code ?submit=true}) is
+ *       another call than one that does not: under one key the second is
+ *       refused.</li>
  *   <li>After 24 hours the key speaks for nothing, and the call creates.</li>
+ *   <li>The ledger holds a digest and a number and nothing the caller wrote.</li>
  * </ul>
- *
- * <p>The object is removed by the database's superuser, and by the one verb
- * of this service that removes one, {@code discard} of a draft (REA-0011
- * D12): the ledger relies on neither, and reads whether the object stands.
- *
- * <p>A REST create that submits in the same act ({@code ?submit=true}) is
- * another call than one that does not: under one key the second is refused.
  *
  * <p>RED STATE, observed 2026-10-29 with the repeat path made to create anew
  * where the object is gone ({@code IdempotencyService.firstAnswer} answering
@@ -75,7 +75,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
-class IdempotencyIT {
+class IdempotencyLedgerAndExpiryIT {
 
     private static final String SCOPE = "idempotency-probe";
     private static final UUID SCOPE_ID = UUID.fromString("1d3e5f70-2a4c-4e6a-8b0d-9c1e2f3a4b5c");
@@ -103,31 +103,6 @@ class IdempotencyIT {
     }
 
     @Test
-    void a_repeat_with_the_same_values_answers_the_first_object_on_both_surfaces() {
-        String key = key();
-        Map<String, Object> fields = Map.of("title", "made once", "status", "open");
-        long before = items();
-
-        Map<String, Object> first = Mcp.answer(mcpCreate(Selector.ITEM, fields, key));
-        Map<String, Object> again = Mcp.answer(mcpCreate(Selector.ITEM, fields, key));
-        assertThat(again.get("address")).as("the repeat answers the first object")
-            .isEqualTo(first.get("address"));
-        assertThat(again.get("conflict_token")).isEqualTo(first.get("conflict_token"));
-
-        String restKey = key();
-        Response restFirst = restCreate(fields, restKey);
-        Response restAgain = restCreate(fields, restKey);
-        assertThat(restFirst.statusCode()).isEqualTo(201);
-        assertThat(restAgain.statusCode()).as("the first result, again: %s", restAgain.asString())
-            .isEqualTo(201);
-        assertThat(restAgain.jsonPath().getString("address"))
-            .isEqualTo(restFirst.jsonPath().getString("address"));
-        assertThat(restAgain.header("Location")).isEqualTo(restFirst.header("Location"));
-
-        assertThat(items()).as("two keys, two objects, four calls").isEqualTo(before + 2);
-    }
-
-    @Test
     void a_repeat_that_spells_an_absent_field_as_null_is_the_same_call() {
         String key = key();
         Map<String, Object> plain = Map.of("title", "null is absent", "status", "open",
@@ -144,23 +119,15 @@ class IdempotencyIT {
     }
 
     @Test
-    void a_repeat_with_other_values_or_in_another_view_is_refused_and_creates_nothing() {
+    void a_repeat_in_another_view_is_refused_and_creates_nothing() {
         String key = key();
         Mcp.answer(mcpCreate(Selector.ITEM, Map.of("title", "first", "status", "open"), key));
         long before = items();
 
-        Response otherValues = mcpCreate(Selector.ITEM,
-            Map.of("title", "second", "status", "open"), key);
         Response otherView = mcpCreate(Selector.ITERATION,
             Map.of("title", "an iteration", "motto", "m", "description", "d"), key);
-        Response overRest = restCreate(Map.of("title", "third", "status", "open"), key);
 
-        assertThat(Mcp.reason(otherValues)).isEqualTo("IDEMPOTENCY_KEY_REUSED");
         assertThat(Mcp.reason(otherView)).isEqualTo("IDEMPOTENCY_KEY_REUSED");
-        assertThat(overRest.statusCode()).isEqualTo(409);
-        assertThat(overRest.jsonPath().getString("reason")).isEqualTo("IDEMPOTENCY_KEY_REUSED");
-        assertThat(overRest.jsonPath().getMap("data"))
-            .as("no data beyond attempted (C8.7)").containsOnlyKeys("attempted");
         assertThat(items()).as("nothing was carried out").isEqualTo(before);
     }
 
@@ -248,23 +215,6 @@ class IdempotencyIT {
             .noneMatch(value -> String.valueOf(value).contains(title));
         assertThat(row).as("and none names the caller")
             .doesNotContainKeys("caller_subject", "subject", "actor");
-    }
-
-    @Test
-    void a_key_out_of_form_is_refused_before_anything_is_written() {
-        Map<String, Object> fields = Map.of("title", "out of form", "status", "open");
-        long before = items();
-        assertThat(Mcp.reason(mcpCreate(Selector.ITEM, fields, " "))).isEqualTo("ARGUMENT_INVALID");
-        assertThat(Mcp.reason(mcpCreate(Selector.ITEM, fields, "k".repeat(256))))
-            .isEqualTo("ARGUMENT_INVALID");
-        Map<String, Object> arguments = createArguments(Selector.ITEM, fields);
-        arguments.put("idempotency_key", 7);
-        assertThat(Mcp.reason(Mcp.call("worklist_create", arguments)))
-            .isEqualTo("ARGUMENT_INVALID");
-        assertThat(Mcp.refusal(mcpCreate(Selector.ITEM, fields, " ")).get("data"))
-            .isEqualTo(Map.of("attempted", "worklist_create", "offenders",
-                List.of("idempotency_key")));
-        assertThat(items()).isEqualTo(before);
     }
 
     // ======================================================================

@@ -43,31 +43,34 @@ public class SpentKeyRepository {
      * nothing for each other.
      */
     @Transactional
-    public void lockKeyUse(UUID scopeId, String key) {
+    public void lockKeyUse(UUID scopeId, String callerDigest, String key) {
         em.createNativeQuery("""
                 SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(
                     CAST(:lock AS text), 0))) AS held
                 """)
-            .setParameter("lock", lockOf(scopeId, key))
+            .setParameter("lock", lockOf(scopeId, callerDigest, key))
             .getSingleResult();
     }
 
     /**
-     * The text the lock of a key is taken over: the scope, then the key as its
-     * length, a colon and the key, so that no two pairs write the same text
-     * whatever characters a key carries.
+     * The text the lock of a key is taken over: the scope, the caller's digest,
+     * then the key as its length, a colon and the key, so that no two triples
+     * write the same text whatever characters a key carries.
      */
-    static String lockOf(UUID scopeId, String key) {
-        return "worklist.idempotency_key:" + scopeId + ":" + key.length() + ":" + key;
+    static String lockOf(UUID scopeId, String callerDigest, String key) {
+        return "worklist.idempotency_key:" + scopeId + ":" + callerDigest + ":" + key.length()
+            + ":" + key;
     }
 
-    /** The row a key was spent under in a scope, if it was. */
+    /** The row a caller spent a key under in a scope, if it did. */
     @Transactional
-    public Optional<SpentKey> byKey(UUID scopeId, String key) {
+    public Optional<SpentKey> byKey(UUID scopeId, String callerDigest, String key) {
         return em.createQuery(
-                "SELECT k FROM SpentKey k WHERE k.scopeId = :scope AND k.key = :key",
+                "SELECT k FROM SpentKey k WHERE k.scopeId = :scope "
+                    + "AND k.callerDigest = :caller AND k.key = :key",
                 SpentKey.class)
             .setParameter("scope", scopeId)
+            .setParameter("caller", callerDigest)
             .setParameter("key", key)
             .getResultStream()
             .findFirst();
