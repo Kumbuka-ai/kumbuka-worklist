@@ -11,6 +11,7 @@ import ai.kumbuka.worklist.adapter.payload.ArgumentsPayload;
 import ai.kumbuka.worklist.adapter.payload.Payloads;
 import ai.kumbuka.worklist.domain.QueryFilter;
 import ai.kumbuka.worklist.domain.QuerySpec;
+import ai.kumbuka.worklist.domain.Selector;
 import ai.kumbuka.worklist.surface.CallerActor;
 import ai.kumbuka.worklist.surface.RefusalCode;
 import ai.kumbuka.worklist.surface.SurfaceDeclaration;
@@ -390,12 +391,24 @@ public class WorklistResource {
     // The membership binding: a second id segment, and no view of its own
     // ======================================================================
 
+    /**
+     * GET at membership depth: {@code read} of one item's membership of an
+     * iteration.
+     *
+     * <p>Only an iteration has members. Below an object of any other view this
+     * path names nothing a route carries, and is answered as the framework's
+     * 404 is, {@code NOT_FOUND} without {@code data}, byte for byte the answer
+     * of an absent object (C8.3, C8.4).
+     */
     @GET
     @Path("{selector}/{id}/{member}")
     public Response readMembership(@PathParam("scope") String scope,
                                    @PathParam("selector") String selector,
                                    @PathParam("id") String id,
                                    @PathParam("member") String member) {
+        if (!Selector.ITERATION.equals(selector)) {
+            throw new SurfaceException(RefusalCode.NOT_FOUND);
+        }
         calling(READ);
         return ok(scope, verbs.readMembership(caller.subject(), scope, selector, id, member));
     }
