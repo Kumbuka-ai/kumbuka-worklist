@@ -42,6 +42,14 @@ public class SpentKey extends TenantScoped {
     @Column(name = "idempotency_key", nullable = false)
     public String key;
 
+    /**
+     * Whose key this is: the SHA-256 of the calling subject, in hexadecimal
+     * (V37). A key belongs to the caller that sent it (C10.4); the digest
+     * tells two callers apart and names neither.
+     */
+    @Column(name = "caller_digest")
+    public String callerDigest;
+
     @Column(name = "call_name", nullable = false)
     public String callName;
 

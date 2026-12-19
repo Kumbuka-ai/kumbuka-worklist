@@ -240,7 +240,7 @@ public class VerbSurface {
             : Map.of(SELECTOR, in.view(), FIELDS, fields));
 
         Optional<Long> first = key.flatMap(given ->
-            idempotency.firstAnswer(in.scopeId(), given, CREATE, digest));
+            idempotency.firstAnswer(in.scopeId(), subject, given, CREATE, digest));
         if (first.isPresent()) {
             PlatformLog.createRepeated(in.scope());
             return opened(in, at(in.view(), produced(in, first.get())));
@@ -270,7 +270,7 @@ public class VerbSurface {
                 }, () -> { });
             default -> throw unreachableView(in.view());
         };
-        key.ifPresent(given -> idempotency.remember(in.scopeId(), given,
+        key.ifPresent(given -> idempotency.remember(in.scopeId(), subject, given,
             new IdempotencyService.Spent(CREATE, digest, in.view(), numberOf(created))));
 
         return opened(in, at(in.view(), created));
