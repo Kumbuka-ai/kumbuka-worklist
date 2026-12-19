@@ -479,7 +479,7 @@ public class McpAdapter {
 
     private Object update(Map<String, Object> in) {
         Address at = address(in);
-        String token = required(in, ARG_TOKEN);
+        String token = token(in);
         String member = at.member();
 
         return dressed(at.scope(), member != null
@@ -512,7 +512,7 @@ public class McpAdapter {
         Address at = address(in);
         Object produced = in.get("produced");
         return dressed(at.scope(), verbs.close(caller.subject(), at.scope(), at.view(),
-            at.head(), required(in, ARG_TOKEN), new VerbInput.Closing(
+            at.head(), token(in), new VerbInput.Closing(
                 produced == null ? null : String.valueOf(produced),
                 reason.orElse(null), status.orElse(null))));
     }
@@ -520,20 +520,20 @@ public class McpAdapter {
     private Object submit(Map<String, Object> in) {
         Address at = address(in);
         return dressed(at.scope(), verbs.submit(caller.subject(), at.scope(), at.view(),
-            at.head(), required(in, ARG_TOKEN)));
+            at.head(), token(in)));
     }
 
     private Object discard(Map<String, Object> in) {
         Address at = address(in);
         return dressed(at.scope(), verbs.discard(caller.subject(), at.scope(), at.view(),
-            at.head(), required(in, ARG_TOKEN)));
+            at.head(), token(in)));
     }
 
     private Object start(Map<String, Object> in) {
         Optional<String> status = text(in, ARG_STATUS);
         Address at = address(in);
         return dressed(at.scope(), verbs.start(caller.subject(), at.scope(), at.view(),
-            at.head(), required(in, ARG_TOKEN), status.orElse(null)));
+            at.head(), token(in), status.orElse(null)));
     }
 
     /** {@code return}; the reason is refused by the surface where it is missing. */
@@ -542,31 +542,31 @@ public class McpAdapter {
         Optional<String> status = text(in, ARG_STATUS);
         Address at = address(in);
         return dressed(at.scope(), verbs.return_(caller.subject(), at.scope(), at.view(),
-            at.head(), required(in, ARG_TOKEN), reason.orElse(null), status.orElse(null)));
+            at.head(), token(in), reason.orElse(null), status.orElse(null)));
     }
 
     private Object advance(Map<String, Object> in) {
         String scope = required(in, ARG_SCOPE);
         return dressed(scope, verbs.advance(caller.subject(), scope,
-            required(in, ARG_SELECTOR), required(in, ARG_TOKEN)));
+            required(in, ARG_SELECTOR), token(in)));
     }
 
     private Object plan(Map<String, Object> in) {
         Address at = address(in);
         return dressed(at.scope(), verbs.plan(caller.subject(), at.scope(), at.view(),
-            at.head(), at.member(), required(in, ARG_TOKEN)));
+            at.head(), at.member(), token(in)));
     }
 
     private Object unplan(Map<String, Object> in) {
         Address at = address(in);
         return dressed(at.scope(), verbs.unplan(caller.subject(), at.scope(), at.view(),
-            at.head(), at.member(), required(in, ARG_TOKEN)));
+            at.head(), at.member(), token(in)));
     }
 
     private Object relate(Map<String, Object> in) {
         Address at = address(in);
         return dressed(at.scope(), verbs.relate(caller.subject(), at.scope(), at.view(),
-            at.head(), required(in, ARG_TOKEN),
+            at.head(), token(in),
             new VerbInput.Edge(required(in, ARG_TO_ITEM), required(in, ARG_TYPE))));
     }
 
@@ -579,7 +579,7 @@ public class McpAdapter {
         Optional<String> reason = text(in, ARG_REASON);
         Address at = address(in);
         return dressed(at.scope(), verbs.unrelate(caller.subject(), at.scope(), at.view(),
-            at.head(), required(in, ARG_TOKEN),
+            at.head(), token(in),
             new VerbInput.Edge(required(in, ARG_TO_ITEM), required(in, ARG_TYPE)),
             reason.orElse(null)));
     }
@@ -715,6 +715,23 @@ public class McpAdapter {
             throw SurfaceException.invalid(name);
         }
         return value;
+    }
+
+    /**
+     * The conflict token a write presents; absent where the call left it out.
+     *
+     * <p>Not refused here where it is absent: a write without its token is
+     * {@code CONFLICT_TOKEN_MISSING}, decided by the verb surface after the
+     * scope and the arguments the call does not declare, as on REST, where the
+     * token travels as {@code If-Match} (C10.3). A value that is no text, or
+     * a blank one, is a form fault, decided before the scope (C1.3).
+     */
+    private static @Nullable String token(Map<String, Object> in) {
+        Optional<String> token = text(in, ARG_TOKEN);
+        if (token.isPresent() && token.get().isBlank()) {
+            throw SurfaceException.invalid(ARG_TOKEN);
+        }
+        return token.orElse(null);
     }
 
     /**
