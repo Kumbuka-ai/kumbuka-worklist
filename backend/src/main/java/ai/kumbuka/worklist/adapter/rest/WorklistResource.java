@@ -160,7 +160,7 @@ public class WorklistResource {
             // No colon: a plain collection address, and create is the one
             // writing verb whose set semantics is declared as exactly one.
             calling(CREATE);
-            queryDeclares(SurfaceDeclaration.SUBMIT_ARGUMENT);
+            queryDeclares(CREATE, SurfaceDeclaration.SUBMIT_ARGUMENT);
             boolean submitting = submitting(submit);
             return created(scope, verbs.create(caller.subject(), scope, segment,
                 ArgumentsPayload.object(json, body).map(a -> Payloads.fields(a.values())).orElse(null),
@@ -177,7 +177,7 @@ public class WorklistResource {
         }
 
         calling(at.known().verb());
-        queryDeclares();
+        queryDeclares(at.known().verb());
         return switch (at.known()) {
             case ADVANCE -> {
                 arguments(body);
@@ -278,7 +278,8 @@ public class WorklistResource {
                          @QueryParam(SurfaceDeclaration.CANCELLED_ARGUMENT)
                          @Nullable String cancelled) {
         calling(READ);
-        queryDeclares(SurfaceDeclaration.FULFILMENT_ARGUMENT, SurfaceDeclaration.CANCELLED_ARGUMENT);
+        queryDeclares(READ, SurfaceDeclaration.FULFILMENT_ARGUMENT,
+            SurfaceDeclaration.CANCELLED_ARGUMENT);
         return ok(scope, verbs.read(caller.subject(), scope, selector, id, fulfilment,
             cancelled));
     }
@@ -292,7 +293,7 @@ public class WorklistResource {
                            @HeaderParam("If-Match") @Nullable String ifMatch,
                            @Nullable String body) {
         calling(UPDATE);
-        queryDeclares();
+        queryDeclares(UPDATE);
         context.at(new CallContext.Target(scope, selector, id, null));
         return ok(scope, verbs.update(caller.subject(), scope, selector, id,
             unquote(ifMatch).orElse(null), ArgumentsPayload.object(json, body).map(a -> Payloads.fields(a.values())).orElse(null)));
@@ -326,7 +327,7 @@ public class WorklistResource {
                 CustomMethod.accepts(CustomMethod.Depth.ITEM), null));
 
         calling(at.known().verb());
-        queryDeclares();
+        queryDeclares(at.known().verb());
         context.at(new CallContext.Target(scope, selector, at.address(), null));
         return dispatch(at, scope, selector, unquote(ifMatch).orElse(null), body);
     }
@@ -417,7 +418,7 @@ public class WorklistResource {
             throw new SurfaceException(RefusalCode.NOT_FOUND);
         }
         calling(READ);
-        queryDeclares();
+        queryDeclares(READ);
         return ok(scope, verbs.readMembership(caller.subject(), scope, selector, id, member));
     }
 
@@ -438,7 +439,7 @@ public class WorklistResource {
                          @PathParam("member") String member,
                          @HeaderParam("If-Match") @Nullable String ifMatch) {
         calling("plan");
-        queryDeclares();
+        queryDeclares("plan");
         context.at(new CallContext.Target(scope, selector, id, member));
         return created(scope, verbs.plan(caller.subject(), scope, selector, id, member,
             unquote(ifMatch).orElse(null)));
@@ -462,7 +463,7 @@ public class WorklistResource {
                            @PathParam("member") String member,
                            @HeaderParam("If-Match") @Nullable String ifMatch) {
         calling("unplan");
-        queryDeclares();
+        queryDeclares("unplan");
         context.at(new CallContext.Target(scope, selector, id, member));
         return ok(scope, verbs.unplan(caller.subject(), scope, selector, id, member,
             unquote(ifMatch).orElse(null)));
@@ -477,7 +478,7 @@ public class WorklistResource {
                                      @HeaderParam("If-Match") @Nullable String ifMatch,
                                      @Nullable String body) {
         calling(UPDATE);
-        queryDeclares();
+        queryDeclares(UPDATE);
         context.at(new CallContext.Target(scope, selector, id, member));
         return ok(scope, verbs.updateMembership(caller.subject(), scope, selector, id, member,
             unquote(ifMatch).orElse(null), ArgumentsPayload.object(json, body).map(a -> Payloads.fields(a.values())).orElse(null)));
@@ -503,15 +504,20 @@ public class WorklistResource {
     /**
      * Refuses a query parameter the call does not declare, a fault of form
      * decided before the scope (C1.3, C7.8): nothing a caller sends is dropped
-     * silently. The answer lists the parameters the call takes, which may be
-     * none, and never the name that arrived (DEC-0043 R19). {@code query}
+     * silently. The answer lists the arguments the verb declares under
+     * {@code accepts}, as the MCP adapter answers an argument a tool does not
+     * declare, and never the name that arrived (DEC-0043 R19). {@code query}
      * reads its parameters itself, filter and paging, and refuses the rest
      * there.
+     *
+     * @param verb     the verb the route named
+     * @param declared the query parameters the route takes for it
      */
-    private void queryDeclares(String... declared) {
-        List<String> accepts = List.of(declared);
-        if (!accepts.containsAll(uri.getQueryParameters().keySet())) {
-            throw SurfaceException.unknown(accepts);
+    private void queryDeclares(String verb, String... declared) {
+        if (!List.of(declared).containsAll(uri.getQueryParameters().keySet())) {
+            throw SurfaceException.unknown(SurfaceDeclaration.verb(verb)
+                .map(SurfaceDeclaration.Verb::argumentNames)
+                .orElse(List.of(declared)));
         }
     }
 
