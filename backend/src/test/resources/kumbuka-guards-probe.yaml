@@ -141,6 +141,7 @@ calls:
       arguments:
         scope: "{scope}"
         selector: item
-# The member the service assigns to every item it creates: its number in the
-# scope's number space, which differs between two otherwise equal creates.
-assigned: [fields.number]
+# The members the service assigns to every item it creates, which differ
+# between two otherwise equal creates: its number in the scope's number space,
+# and its identity.
+assigned: [fields.number, fields.id]
