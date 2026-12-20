@@ -232,18 +232,27 @@ class StateRefusalIT {
 
         Map<String, Object> refusal = Mcp.refusal(Mcp.call("worklist_close", Map.of(
             "address", iteration, "conflict_token", token(iteration), "produced", "early")));
-        List<AnswerChecks.Step> open = AnswerChecks.steps(Mcp.answer(Mcp.call("worklist_read",
-            Map.of("address", iteration))).get("next"));
+        // The calls open on an open iteration, as the declaration of the
+        // iteration's verbs words them (OpenCallService): read, update and
+        // close at its address, plan at its address while it has room -- one
+        // membership of many -- and advance at the iteration collection while
+        // an open iteration other than the current one stands. No class here
+        // advances, so the scope works no current iteration and this one is
+        // such an iteration.
+        List<AnswerChecks.Step> expected = NextSteps.of(iteration, List.of(
+            "worklist_read " + iteration, "worklist_update " + iteration,
+            "worklist_close " + iteration, "worklist_plan " + iteration,
+            "worklist_advance worklist://" + SCOPE + "/" + Selector.ITERATION));
 
-        assertThat(open).as("the iteration's own read names what is open on it")
-            .containsAll(NextSteps.of(iteration, List.of("worklist_read " + iteration,
-                "worklist_update " + iteration, "worklist_close " + iteration,
-                "worklist_plan " + iteration)));
         assertThat(AnswerChecks.stateRefusalOffences("close with a live membership", refusal,
-                "ITERATION_INCOMPLETE", "open", open, List.of(member)))
+                "ITERATION_INCOMPLETE", "open", expected, List.of(member)))
             .as("the refusal keeps its own code, names the open state and the open calls, "
                 + "and the live memberships under children")
             .isEmpty();
+        assertThat(AnswerChecks.steps(Mcp.answer(Mcp.call("worklist_read",
+                Map.of("address", iteration))).get("next")))
+            .as("and the iteration's own read names the same calls")
+            .containsExactlyInAnyOrderElementsOf(expected);
     }
 
     // =======================================================================
