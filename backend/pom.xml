@@ -684,10 +684,13 @@
                 of the kit on the test class path. Skipped with the integration
                 tests.
 
-                WITHOUT THE ARGUMENT check FOR NOW. The black-box probes of the
-                kit run in the Failsafe execution kumbuka-guards-probes above;
-                check is added once none of them is red against this service
-                but a declared departure.
+                WITH THE ARGUMENT check. The entry of a build that ran the
+                probes is the verdict over them: a bound probe that failed, or
+                left no report of this build, fails the build after the entry
+                is written, so a red probe cannot pass beside a green suite.
+                Departures stand declared in the profile, never as a red probe
+                the build lets through. The profile declaration, which deploys
+                without running the tests, skips this execution (below).
             -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
@@ -709,6 +712,7 @@
                                 <argument>Kumbuka-ai/kumbuka-worklist</argument>
                                 <argument>--base</argument>
                                 <argument>${project.basedir}</argument>
+                                <argument>--check</argument>
                             </arguments>
                         </configuration>
                     </execution>
@@ -909,6 +913,29 @@
                                             <message>target/declaration.json is missing or empty. It is written by DeclarationFileIT during `mvn verify`; deploy with -Pdeclaration only after the suite ran in the same workspace.</message>
                                         </requireFilesSize>
                                     </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!--
+                        No board in a deploy without tests. The release
+                        deploys with -Dmaven.test.skip=true after the green
+                        mvn verify of the suite; that still reaches
+                        post-integration-test and does not set skipITs, so the
+                        board would find only the reports of the build before
+                        it and, with check, fail the step (the kit's
+                        docs/adopting.md, "A build that publishes without
+                        tests"). Every other build keeps the board.
+                    -->
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>${exec-plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>kumbuka-guards-board</id>
+                                <configuration>
+                                    <skip>true</skip>
                                 </configuration>
                             </execution>
                         </executions>
