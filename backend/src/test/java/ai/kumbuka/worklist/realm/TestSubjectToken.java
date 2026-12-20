@@ -15,6 +15,7 @@ import io.quarkus.security.runtime.QuarkusSecurityIdentity;
 import io.quarkus.test.security.TestIdentityAssociation;
 import io.smallrye.mutiny.Uni;
 import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,13 +52,27 @@ public final class TestSubjectToken {
         // A token and the identity it stands for; nothing to instantiate.
     }
 
+    /** The kind of identity a token names when a test names none: a person. */
+    public static final String HUMAN = "human";
+
     /**
      * The identity of a subject holding these realm roles, with the facts of
-     * its calls attached by the binding's augmentor.
+     * its calls attached by the binding's augmentor. Its token names it a
+     * human identity, as a person's token does.
      */
     public static SecurityIdentity identity(String subject, Set<String> roles) {
+        return identity(subject, roles, HUMAN);
+    }
+
+    /**
+     * The identity of a subject holding these realm roles whose token names
+     * the kind given in its claim {@code identity_kind} -- human, technical or
+     * internal -- or none where the kind is {@code null}.
+     */
+    public static SecurityIdentity identity(String subject, Set<String> roles,
+                                            @Nullable String kind) {
         SecurityIdentity carried = QuarkusSecurityIdentity.builder()
-            .setPrincipal(new Token(subject, roles))
+            .setPrincipal(new Token(subject, roles, kind))
             .addRoles(roles)
             .build();
         AuthenticationRequestContext here = supplier -> Uni.createFrom().item(supplier);
@@ -75,28 +90,40 @@ public final class TestSubjectToken {
             Arc.container().instance(TestIdentityAssociation.class).get();
         SecurityIdentity held = association.getTestIdentity();
         if (held != null && held.getPrincipal() instanceof Token token) {
-            association.setTestIdentity(identity(token.getName(), token.roles()));
+            association.setTestIdentity(identity(token.getName(), token.roles(), token.kind()));
         }
     }
 
-    /** The claims of the test subject's token: its subject and its realm roles. */
+    /**
+     * The claims of the test subject's token: its subject, its realm roles and
+     * the kind of identity it names.
+     */
     static final class Token implements JsonWebToken {
 
         private final String subject;
         private final Set<String> roles;
+        private final @Nullable String kind;
         private final Map<String, Object> claims;
 
-        Token(String subject, Set<String> roles) {
+        Token(String subject, Set<String> roles, @Nullable String kind) {
             this.subject = subject;
             this.roles = Set.copyOf(roles);
+            this.kind = kind;
             Map<String, Object> carried = new LinkedHashMap<>();
             carried.put("sub", subject);
             carried.put("realm_access", Map.of("roles", List.copyOf(roles)));
+            if (kind != null) {
+                carried.put("identity_kind", kind);
+            }
             this.claims = Map.copyOf(carried);
         }
 
         Set<String> roles() {
             return roles;
+        }
+
+        @Nullable String kind() {
+            return kind;
         }
 
         @Override
