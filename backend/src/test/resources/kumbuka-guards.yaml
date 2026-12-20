@@ -28,6 +28,16 @@ exceptions:
     target: ai.kumbuka.worklist.tenancy.StringUuidConverter
     reason: The tenant converter is a class of the tenancy template (C19.1), which C17.1 does not name; reported as a gap of the contract.
 
+  # --- Applied migrations that unbind the tenant in their own text and run DDL
+  # --- after it (C18.1): an applied migration is never changed, so each stands
+  # --- as a departure named by its file; every later migration stays bound.
+  - guard: MigrationCallbackWitnessProbe
+    target: src/main/resources/db/migration/V9__workstream_membership.sql
+    reason: Applied before the rule; it resets app.tenant_id to the empty string in its own text (after each of its two backfills) and runs DDL after it, and an applied migration is never changed.
+  - guard: MigrationCallbackWitnessProbe
+    target: src/main/resources/db/migration/V12__milestone_workstream_decoupling.sql
+    reason: Applied before the rule; it resets app.tenant_id to the empty string in its own text after its backfill and runs DDL after it, and an applied migration is never changed.
+
   # --- Native SQL in the repository, each class with its count (C17.2).
   - guard: RawSqlArchitectureProbe
     target: ai.kumbuka.worklist.repository.ScopeAccessRepository native 6
