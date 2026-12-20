@@ -23,7 +23,7 @@ exceptions:
     reason: The binding before a migration is set_config on Flyway's connection, outside any entity manager.
   - guard: RefusalCatchProbe
     target: ai.kumbuka.worklist.tenancy.TenantRequestFilter
-    reason: AutoCloseable.close declares Exception, and a binding whose handle could not be stored must not outlive the request filter; both catches empty the thread and rethrow, so a failed unbind becomes a failure of the request and nothing is swallowed.
+    reason: AutoCloseable.close declares Exception, and a binding whose handle could not be stored must not outlive the request filter; both catches empty the thread and rethrow, so a failed unbind becomes a failure of the request and nothing is swallowed. The catch of a technical failure of the tenant resolver binds nothing and lets the request run on, so that the next access to the tenant asks the resolver again and a failure there reaches the adapter as UNEXPECTED_FAILURE; a WebApplicationException of the resolver is rethrown unchanged.
   - guard: PersistenceBoundaryProbe
     target: ai.kumbuka.worklist.tenancy.StringUuidConverter
     reason: The tenant converter is a class of the tenancy template (C19.1), which C17.1 does not name; reported as a gap of the contract.

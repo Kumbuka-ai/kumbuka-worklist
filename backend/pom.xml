@@ -92,7 +92,7 @@
         <!-- The permission check: contract and Quarkus binding, released together. -->
         <kumbuka-security.version>0.14.1</kumbuka-security.version>
         <!-- The conformance kit, pinned per repository (ADR-0027): test scope only. -->
-        <kumbuka-guards.version>0.1.5</kumbuka-guards.version>
+        <kumbuka-guards.version>0.1.7</kumbuka-guards.version>
         <!-- RFC 8785, for the canonical copy surface.CanonicalJson. -->
         <java-json-canonicalization.version>1.1</java-json-canonicalization.version>
         <exec-plugin.version>3.5.0</exec-plugin.version>
