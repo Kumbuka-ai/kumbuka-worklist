@@ -217,6 +217,22 @@ class IdempotencyLedgerAndExpiryIT {
             .doesNotContainKeys("caller_subject", "subject", "actor");
     }
 
+    @Test
+    void a_row_written_without_a_caller_answers_a_repeat_with_the_first_object() {
+        Map<String, Object> fields = Map.of("title", "spent before the caller was recorded",
+            "status", "open");
+        Map<String, Object> first = Mcp.answer(mcpCreate(Selector.ITEM, fields, key()));
+        String key = key();
+        spendWithoutCaller(first, key, "0 seconds");
+        long before = items();
+
+        Map<String, Object> again = Mcp.answer(mcpCreate(Selector.ITEM, fields, key));
+        assertThat(again.get("address"))
+            .as("a row of V25 speaks for its key to every caller until it expires")
+            .isEqualTo(first.get("address"));
+        assertThat(items()).as("no second object").isEqualTo(before);
+    }
+
     // ======================================================================
 
     private static String key() {
@@ -240,6 +256,21 @@ class IdempotencyLedgerAndExpiryIT {
     private static Response restCreate(Map<String, Object> fields, String key) {
         return given().contentType(ContentType.JSON).header(KEY_HEADER, key).body(fields)
             .post("/api/" + SCOPE + "/" + Selector.ITEM);
+    }
+
+    /**
+     * Writes a ledger row as V25 and an image before V37 wrote it: under
+     * {@code key}, with no caller, for the call that produced {@code first}
+     * and with its digest, spent {@code age} ago.
+     */
+    private static void spendWithoutCaller(Map<String, Object> first, String key, String age) {
+        long number = ((Number) fieldsOf(first).get("number")).longValue();
+        PlatformFixture.run("INSERT INTO worklist.idempotency_key (tenant_id, scope_id, "
+            + "idempotency_key, call_name, argument_digest, produced_view, produced_number, "
+            + "first_seen_at) SELECT tenant_id, scope_id, '" + key + "', call_name, "
+            + "argument_digest, produced_view, produced_number, now() - interval '" + age
+            + "' FROM worklist.idempotency_key WHERE scope_id = '" + SCOPE_ID
+            + "' AND produced_view = '" + Selector.ITEM + "' AND produced_number = " + number);
     }
 
     @SuppressWarnings("unchecked")
