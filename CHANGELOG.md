@@ -11,6 +11,15 @@ repository root for the full licence text.
 
 ### Changes on the wire
 
+- **`next` names each call once, by its name.** A step of `next` carries
+  under `call` the name of the call on the caller's surface alone -- the verb
+  over REST, the tool name over MCP and under `Kumbuka-Surface: assistant` --
+  and no address; it carried the verb and the address. A call made at the
+  answer's own address says so in `does`; a call made elsewhere names its
+  address at the end of `does`: `plan` of an item names its membership under
+  each open iteration with room for it, ascending, in one step where it stood
+  once per iteration, and `advance` names the iteration collection. The
+  `next` of a refusal is named against the address the refused call named.
 - **A reader's refusal carries no offenders.** `SCOPE_READ_ONLY` answers with
   `attempted` alone in `data`; it named the argument `scope` under `offenders`.
 - **A POST an object does not carry is `VERB_NOT_CARRIED`.** A colon verb no
@@ -42,6 +51,22 @@ repository root for the full licence text.
   `Idempotency-Key` (or `idempotency_key`) in one scope no longer collide: the
   second call creates its own object, where it was refused
   `IDEMPOTENCY_KEY_REUSED`.
+
+### Conformance kit
+
+- **Kit 0.1.7.** The pin of `kumbuka-guards` moves from 0.1.5 to 0.1.7; the
+  copy `tenancy/TenantRequestFilter.java` is taken in by `TemplateSync`: a
+  technical failure of the tenant resolver now reaches the adapter and is
+  answered as `UNEXPECTED_FAILURE`, where a `WebApplicationException` of the
+  resolver is still thrown at the HTTP boundary.
+- **Two applied migrations are declared departures.** `V9` and `V12` reset
+  the tenant binding in their own text and run DDL after it; as applied
+  migrations they stay unchanged and stand in the profile as departures of
+  `MigrationCallbackWitnessProbe`, named by their files (C18.1). Every later
+  migration stays bound.
+- **The board checks.** The board entry runs with `--check`: a bound probe
+  that fails or left no report fails the build. The deploy of the profile
+  `declaration`, which runs no tests, skips the board.
 
 ### Deployment
 

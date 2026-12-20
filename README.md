@@ -71,7 +71,7 @@ when it is submitted, and is corrected from then on by an addendum beside it.
 | **A lifecycle in four phases** | `draft`, `open`, `in_progress`, `closed`, moved by explicit transitions only; every declared status belongs to one phase. |
 | **Content freezes, history stays** | An item's content is fixed at submit; corrections are append-only addenda. Relations and references are cancelled with a reason, never deleted. |
 | **Planning built in** | Iterations, milestones and workstreams, with `plan` / `unplan` memberships and `advance`. |
-| **Every answer says what comes next** | Each answer names under `next` the calls open to the caller in the object's current state; a refusal names the state and those calls. |
+| **Every answer says what comes next** | Each answer names under `next` the calls open to the caller in the object's current state, each once by its name on the caller's surface (`call`) with a sentence of what it does (`does`); where a call is made at another address than the answer's -- `plan` of an item, `advance` -- the sentence names that address. A refusal names the state and those calls. |
 | **Tenant isolation that fails closed** | ORM filter plus PostgreSQL row-level security with `FORCE`; an unbound session sees nothing. |
 | **Operator boundary as a missing grant** | The provider's database role holds no privilege on this schema, and a probe watches that refusal. |
 | **Self-hostable** | One container image, configured entirely by `WORKLIST_*` environment variables; no hostname or credential baked in. |
