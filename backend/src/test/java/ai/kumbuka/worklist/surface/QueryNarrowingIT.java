@@ -536,9 +536,13 @@ class QueryNarrowingIT {
      * too, and a stranger who got {@code NOT_FOUND} would learn that the scope
      * exists.
      *
-     * <p>RED STATE, observed at {@code 224d82a} in CI: the invisible case
-     * answered {@code NOT_FOUND}, the position being read only after the
-     * scope was resolved.
+     * <p>RED STATE, observed in CI (run 50584221436, at {@code 9e6aefd}, whose
+     * cursor code is that of {@code 224d82a}): the invisible case answered
+     * {@code NOT_FOUND} 404 over REST and over MCP, the position being read
+     * only after the scope was resolved. The visible case answered
+     * {@code CURSOR_FOREIGN} there, the cursor then carrying fingerprints of
+     * no query; it now carries the bindings of the unfiltered item query of
+     * this scope, so that its position is the one thing wrong with it.
      */
     @ParameterizedTest
     @EnumSource(Transport.class)
@@ -943,13 +947,25 @@ class QueryNarrowingIT {
         "ARGUMENT_UNKNOWN", "ARGUMENT_INVALID");
 
     /**
-     * A cursor in the form version {@code v1} writes, eight fields, with a
-     * position no query writes: {@code x} where the sort {@code id} it names
-     * leads with the number.
+     * A cursor in the form version {@code v1} writes, eight fields, bound as
+     * the unfiltered item query of this scope by {@code id} ascending is --
+     * the scope and the empty filter as the first sixteen hex digits of their
+     * SHA-256 -- with a position no query writes: {@code x} where the sort
+     * {@code id} leads with the number.
      */
     private static final String UNREADABLE_POSITION = java.util.Base64.getUrlEncoder()
-        .withoutPadding().encodeToString("v1|0123456789abcdef|item|0123456789abcdef|id|asc|x|1"
-            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        .withoutPadding().encodeToString(("v1|" + fingerprint(SCOPE_ID.toString()) + "|item|"
+            + fingerprint("") + "|id|asc|x|1").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+    private static String fingerprint(String text) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest
+                .getInstance("SHA-256").digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                .substring(0, 16);
+        } catch (java.security.NoSuchAlgorithmException absent) {
+            throw new IllegalStateException(absent);
+        }
+    }
 
     /** One answer, whichever transport carried it. */
     record Answer(int status, String reason, List<String> offenders, List<String> addresses,
