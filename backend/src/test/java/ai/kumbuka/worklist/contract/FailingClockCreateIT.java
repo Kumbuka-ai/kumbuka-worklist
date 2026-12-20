@@ -58,7 +58,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTest
 @TestProfile(FailingClock.Profile.class)
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
-class UnexpectedFailureIT {
+class FailingClockCreateIT {
 
     private static final String SCOPE = "unexpected-failure-probe";
     private static final UUID SCOPE_ID = UUID.fromString("4f2a6c8e-1b3d-4e5f-9a7b-0c2d4e6f8a1b");

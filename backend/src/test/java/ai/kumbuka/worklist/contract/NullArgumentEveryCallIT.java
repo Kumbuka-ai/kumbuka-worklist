@@ -64,7 +64,7 @@ import static io.restassured.RestAssured.given;
  * over MCP, 500 over REST -- because the map was copied with
  * {@code Map.copyOf}, which refuses a null value. This class names
  * {@code UNEXPECTED_FAILURE} only as what no null may end in; the test that
- * raises it on the wire is {@code UnexpectedFailureIT}.
+ * raises it on the wire is {@code FailingClockCreateIT}.
  *
  * <p>RED STATE of the nested case, observed 2026-10-29: with the fields map
  * dropping {@code null} at the top only, as at {@code 0fb4862}, and
