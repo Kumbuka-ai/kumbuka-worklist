@@ -77,6 +77,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>A row written before the ledger recorded the caller answers every
  *       caller until it expires, and is then written over; two callers under
  *       one key each get their own object.</li>
+ *   <li>Where a key holds both a row without a caller and a row of the caller,
+ *       the caller's own row answers the caller and the row without a caller
+ *       answers every other caller; once both have expired, the caller's row
+ *       alone is written over.</li>
  * </ul>
  *
  * <p>RED STATE, observed 2026-10-29 with the repeat path made to create anew
@@ -357,6 +361,78 @@ class IdempotencyLedgerAndExpiryIT {
             .isEqualTo(mine.get("address"));
     }
 
+    @Test
+    void with_both_rows_standing_the_callers_own_row_answers_its_repeat_and_neither_changes() {
+        Map<String, Object> fields = Map.of("title", "one key, two rows, the caller's",
+            "status", "open");
+        Map<String, Object> unclaimed = Mcp.answer(mcpCreate(Selector.ITEM, fields, key()));
+        Map<String, Object> callers = Mcp.answer(mcpCreate(Selector.ITEM, fields, key()));
+        String key = key();
+        List<Map<String, Object>> laidDown = spendTwice(unclaimed, callers, key, "0 seconds");
+        long before = items();
+
+        Map<String, Object> again = Mcp.answer(mcpCreate(Selector.ITEM, fields, key));
+        assertThat(again.get("address")).as("the caller's own row answers, not the one "
+            + "without a caller").isEqualTo(callers.get("address"))
+            .isNotEqualTo(unclaimed.get("address"));
+        assertThat(items()).as("no further object").isEqualTo(before);
+        assertThat(ledger(key)).as("both rows unchanged").isEqualTo(laidDown);
+    }
+
+    @Test
+    void with_both_rows_standing_another_caller_is_answered_by_the_row_without_a_caller() {
+        SurfaceFixture.registerMutedMember();
+        Map<String, Object> fields = Map.of("title", "one key, two rows, another caller",
+            "status", "open");
+        Map<String, Object> unclaimed = Mcp.answer(mcpCreate(Selector.ITEM, fields, key()));
+        Map<String, Object> callers = Mcp.answer(mcpCreate(Selector.ITEM, fields, key()));
+        String key = key();
+        spendTwice(unclaimed, callers, key, "0 seconds");
+        long before = items();
+
+        SurfaceFixture.as(identity, SurfaceFixture.MUTED_MEMBER, SurfaceFixture.OWNER);
+        Response theirs = mcpCreate(Selector.ITEM, fields, key);
+        assertThat(Mcp.answer(theirs).get("address"))
+            .as("the row without a caller speaks for its key to every caller until it "
+                + "expires: %s", theirs.asString())
+            .isEqualTo(unclaimed.get("address"));
+        assertThat(items()).as("no further object").isEqualTo(before);
+    }
+
+    @Test
+    void with_both_rows_expired_the_call_creates_and_writes_over_the_callers_row_alone() {
+        Map<String, Object> fields = Map.of("title", "one key, two rows, both expired",
+            "status", "open");
+        Map<String, Object> unclaimed = Mcp.answer(mcpCreate(Selector.ITEM, fields, key()));
+        Map<String, Object> callers = Mcp.answer(mcpCreate(Selector.ITEM, fields, key()));
+        String key = key();
+        List<Map<String, Object>> laidDown =
+            spendTwice(unclaimed, callers, key, "24 hours 1 second");
+        long before = items();
+        long highest = highestItemNumber();
+
+        Map<String, Object> later = Mcp.answer(mcpCreate(Selector.ITEM, fields, key));
+        assertThat(items()).as("exactly one new object").isEqualTo(before + 1);
+        List<Map<String, Object>> made = select("SELECT number FROM worklist.item "
+            + "WHERE scope_id = '" + SCOPE_ID + "' AND number > " + highest);
+        assertThat(made).hasSize(1);
+        long madeNumber = ((Number) made.get(0).get("number")).longValue();
+        assertThat(later.get("address")).as("the call answers the new object")
+            .isNotEqualTo(unclaimed.get("address")).isNotEqualTo(callers.get("address"));
+
+        List<Map<String, Object>> rows = ledger(key);
+        assertThat(rows).as("still two rows for the scope and the key").hasSize(2);
+        assertThat(rows.get(0)).as("the row without a caller unchanged")
+            .isEqualTo(laidDown.get(0));
+        Map<String, Object> writtenOver = rows.get(1);
+        assertThat(writtenOver.get("id")).as("the caller's row is written over, not replaced")
+            .isEqualTo(laidDown.get(1).get("id"));
+        assertThat(writtenOver.get("caller_digest")).as("and still carries the caller's digest")
+            .isEqualTo(laidDown.get(1).get("caller_digest"));
+        assertThat(((Number) writtenOver.get("produced_number")).longValue())
+            .as("and names the new object").isEqualTo(madeNumber);
+    }
+
     // ======================================================================
 
     private static String key() {
@@ -395,6 +471,57 @@ class IdempotencyLedgerAndExpiryIT {
             + "argument_digest, produced_view, produced_number, now() - interval '" + age
             + "' FROM worklist.idempotency_key WHERE scope_id = '" + SCOPE_ID
             + "' AND produced_view = '" + Selector.ITEM + "' AND produced_number = " + number);
+    }
+
+    /**
+     * Writes a ledger row as an image since V37 writes it: under {@code key},
+     * for the caller and the call that produced {@code first}, with its
+     * digests, spent {@code age} ago.
+     */
+    private static void spendAsTheCaller(Map<String, Object> first, String key, String age) {
+        long number = ((Number) fieldsOf(first).get("number")).longValue();
+        PlatformFixture.run("INSERT INTO worklist.idempotency_key (tenant_id, scope_id, "
+            + "caller_digest, idempotency_key, call_name, argument_digest, produced_view, "
+            + "produced_number, first_seen_at) SELECT tenant_id, scope_id, caller_digest, '"
+            + key + "', call_name, argument_digest, produced_view, produced_number, now() - "
+            + "interval '" + age + "' FROM worklist.idempotency_key WHERE scope_id = '"
+            + SCOPE_ID + "' AND produced_view = '" + Selector.ITEM + "' AND produced_number = "
+            + number + " AND caller_digest IS NOT NULL");
+    }
+
+    /**
+     * Lays down both rows of one key: the row without a caller for
+     * {@code unclaimed}, the caller's row for {@code callers}, both spent
+     * {@code age} ago; answers them as {@link #ledger} reads them.
+     */
+    private static List<Map<String, Object>> spendTwice(Map<String, Object> unclaimed,
+                                                        Map<String, Object> callers, String key,
+                                                        String age) {
+        spendWithoutCaller(unclaimed, key, age);
+        spendAsTheCaller(callers, key, age);
+        List<Map<String, Object>> laidDown = ledger(key);
+        assertThat(laidDown).as("both rows of the key are laid down").hasSize(2);
+        assertThat(laidDown.get(0).get("caller_digest")).as("the first without a caller")
+            .isNull();
+        assertThat(laidDown.get(1).get("caller_digest")).as("the second the caller's")
+            .isNotNull();
+        assertThat(((Number) laidDown.get(0).get("produced_number")).longValue())
+            .isEqualTo(((Number) fieldsOf(unclaimed).get("number")).longValue());
+        assertThat(((Number) laidDown.get(1).get("produced_number")).longValue())
+            .isEqualTo(((Number) fieldsOf(callers).get("number")).longValue());
+        return laidDown;
+    }
+
+    /** The rows of a key in the scope, the one without a caller first, read by the superuser. */
+    private static List<Map<String, Object>> ledger(String key) {
+        return select("SELECT * FROM worklist.idempotency_key WHERE scope_id = '" + SCOPE_ID
+            + "' AND idempotency_key = '" + key + "' ORDER BY caller_digest NULLS FIRST");
+    }
+
+    /** The highest number an item of the scope carries, read by the superuser. */
+    private static long highestItemNumber() {
+        return ((Number) select("SELECT coalesce(max(number), 0) AS n FROM worklist.item "
+            + "WHERE scope_id = '" + SCOPE_ID + "'").get(0).get("n")).longValue();
     }
 
     @SuppressWarnings("unchecked")
