@@ -15,7 +15,7 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
-import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -62,18 +62,26 @@ public class SpentKeyRepository {
             + ":" + key;
     }
 
-    /** The row a caller spent a key under in a scope, if it did. */
+    /**
+     * The rows that speak for a caller's key in a scope: the caller's own row
+     * first, then the row written without a caller, where either exists.
+     *
+     * <p>A row without a caller was written by V25 or by an image before V37,
+     * which recorded no caller. It stays the key's for every caller that sends
+     * the key in the scope, as V25 kept it, until it expires; the caller that
+     * spends the key after it writes over it ({@code IdempotencyService}).
+     */
     @Transactional
-    public Optional<SpentKey> byKey(UUID scopeId, String callerDigest, String key) {
+    public List<SpentKey> byKey(UUID scopeId, String callerDigest, String key) {
         return em.createQuery(
-                "SELECT k FROM SpentKey k WHERE k.scopeId = :scope "
-                    + "AND k.callerDigest = :caller AND k.key = :key",
+                "SELECT k FROM SpentKey k WHERE k.scopeId = :scope AND k.key = :key "
+                    + "AND (k.callerDigest = :caller OR k.callerDigest IS NULL) "
+                    + "ORDER BY CASE WHEN k.callerDigest IS NULL THEN 1 ELSE 0 END",
                 SpentKey.class)
             .setParameter("scope", scopeId)
             .setParameter("caller", callerDigest)
             .setParameter("key", key)
-            .getResultStream()
-            .findFirst();
+            .getResultList();
     }
 
     /** Spends a key: inserts its row and flushes, so the table's constraints answer here. */

@@ -233,6 +233,60 @@ class IdempotencyLedgerAndExpiryIT {
         assertThat(items()).as("no second object").isEqualTo(before);
     }
 
+    @Test
+    void a_row_written_without_a_caller_refuses_a_repeat_with_other_arguments() {
+        Map<String, Object> first = Mcp.answer(mcpCreate(Selector.ITEM,
+            Map.of("title", "spent before the caller was recorded", "status", "open"), key()));
+        String key = key();
+        spendWithoutCaller(first, key, "0 seconds");
+        long before = items();
+
+        Response other = mcpCreate(Selector.ITEM,
+            Map.of("title", "other arguments under the same key", "status", "open"), key);
+        assertThat(Mcp.reason(other)).as(other.asString()).isEqualTo("IDEMPOTENCY_KEY_REUSED");
+        assertThat(items()).as("nothing was carried out").isEqualTo(before);
+    }
+
+    @Test
+    void an_expired_row_without_a_caller_is_written_over_and_becomes_the_callers() {
+        Map<String, Object> fields = Map.of("title", "spent long before", "status", "open");
+        Map<String, Object> first = Mcp.answer(mcpCreate(Selector.ITEM, fields, key()));
+        String key = key();
+        spendWithoutCaller(first, key, "24 hours 1 second");
+
+        Map<String, Object> later = Mcp.answer(mcpCreate(Selector.ITEM, fields, key));
+        assertThat(later.get("address")).as("a new object").isNotEqualTo(first.get("address"));
+        List<Map<String, Object>> rows = select("SELECT caller_digest, produced_number "
+            + "FROM worklist.idempotency_key WHERE idempotency_key = '" + key + "'");
+        assertThat(rows).as("the row is written over, not joined by a second").hasSize(1);
+        assertThat(rows.get(0).get("caller_digest")).as("and is the caller's now").isNotNull();
+        assertThat(((Number) rows.get(0).get("produced_number")).longValue())
+            .isEqualTo(((Number) fieldsOf(later).get("number")).longValue());
+    }
+
+    @Test
+    void two_callers_under_one_key_each_get_their_own_object() {
+        SurfaceFixture.registerMutedMember();
+        String key = key();
+        Map<String, Object> fields = Map.of("title", "one key, two callers", "status", "open");
+        Map<String, Object> mine = Mcp.answer(mcpCreate(Selector.ITEM, fields, key));
+        long before = items();
+
+        SurfaceFixture.as(identity, SurfaceFixture.MUTED_MEMBER, SurfaceFixture.OWNER);
+        Response theirs = mcpCreate(Selector.ITEM, fields, key);
+        Map<String, Object> answer = Mcp.answer(theirs);
+        assertThat(answer.get("address")).as("a key belongs to the caller that sent it: %s",
+            theirs.asString()).isNotEqualTo(mine.get("address"));
+        assertThat(items()).as("the second caller's own object").isEqualTo(before + 1);
+        assertThat(Mcp.answer(mcpCreate(Selector.ITEM, fields, key)).get("address"))
+            .as("and the key now speaks for it to that caller").isEqualTo(answer.get("address"));
+
+        SurfaceFixture.asMember(identity);
+        assertThat(Mcp.answer(mcpCreate(Selector.ITEM, fields, key)).get("address"))
+            .as("and still for the first object to the first caller")
+            .isEqualTo(mine.get("address"));
+    }
+
     // ======================================================================
 
     private static String key() {

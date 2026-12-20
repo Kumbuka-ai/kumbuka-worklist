@@ -22,8 +22,9 @@ import java.time.Instant;
  *
  * <p>The key, the call it was spent on, a digest of that call's arguments and
  * the object it produced, by view and number: its address in the scope.
- * Nothing the caller wrote is held, and no caller: a key is spent within its
- * scope (V25 gives the reason).
+ * Nothing the caller wrote is held, and the caller only as a digest that
+ * names nobody (V37). A row V25 or an image before V37 wrote carries no
+ * caller and is spent within its scope, as V25 kept it.
  * The row speaks for its call for {@link #REMEMBERED_FOR}; after that a use of
  * the key writes over it.
  */

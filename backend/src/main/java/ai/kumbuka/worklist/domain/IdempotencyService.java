@@ -39,11 +39,19 @@ import java.util.UUID;
  *
  * <p>A key belongs to the caller that sent it: two callers who choose the same
  * key never collide on it. The ledger tells them apart by a digest of the
- * calling subject, which names neither (V37).
+ * calling subject, which names neither (V37). A row written before V37
+ * carries no caller; it speaks for its key to every caller in its scope until
+ * it expires, as V25 kept it.
  */
 @ApplicationScoped
 @TenantBound
 public class IdempotencyService {
+
+    /**
+     * What the lock of a row without a caller is taken under. No digest is
+     * empty, so it is no caller's.
+     */
+    private static final String WITHOUT_CALLER = "";
 
     @Inject SpentKeyRepository keys;
     @Inject Clock clock;
@@ -55,7 +63,9 @@ public class IdempotencyService {
      *
      * <p>Takes the key's lock first and holds it to the end of the caller's
      * transaction, so that two overlapping calls under one key are decided one
-     * after the other.
+     * after the other; then the lock of the key's row without a caller, so
+     * that two callers who both find that row expired do not both write over
+     * it. The order is the same for every caller, so no two wait on each other.
      *
      * @throws WorklistException {@code IDEMPOTENCY_KEY_REUSED} where the key
      *                           was spent on another call or other arguments,
@@ -66,8 +76,10 @@ public class IdempotencyService {
                                       String digest) {
         String caller = callerDigest(subject);
         keys.lockKeyUse(scopeId, caller, key);
-        Optional<SpentKey> held = keys.byKey(scopeId, caller, key)
-            .filter(row -> row.standsAt(now()));
+        keys.lockKeyUse(scopeId, WITHOUT_CALLER, key);
+        Optional<SpentKey> held = keys.byKey(scopeId, caller, key).stream()
+            .filter(row -> row.standsAt(now()))
+            .findFirst();
         if (held.isEmpty()) {
             return Optional.empty();
         }
@@ -81,12 +93,14 @@ public class IdempotencyService {
 
     /**
      * Spends the calling subject's key on this call: what it produced, in which
-     * view. An expired row of the same caller and key is written over.
+     * view. An expired row of the same caller and key is written over; where
+     * the caller has none, an expired row of the key without a caller is, and
+     * becomes the caller's.
      */
     @Transactional
     public void remember(UUID scopeId, String subject, String key, Spent call) {
         String caller = callerDigest(subject);
-        Optional<SpentKey> held = keys.byKey(scopeId, caller, key);
+        Optional<SpentKey> held = keys.byKey(scopeId, caller, key).stream().findFirst();
         SpentKey row = held.orElseGet(SpentKey::new);
         row.scopeId = scopeId;
         row.callerDigest = caller;

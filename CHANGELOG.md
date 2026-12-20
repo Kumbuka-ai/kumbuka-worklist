@@ -78,3 +78,8 @@ repository root for the full licence text.
 - **V37** adds `caller_digest` to `worklist.idempotency_key` and makes a key
   unique per tenant, scope, caller and key. Additive: every earlier row
   satisfies the new constraint, and an image before it writes as before.
+  A row written before V37 carries no caller and answers for its key to every
+  caller in its scope until it expires, as before; the caller that spends the
+  key after it has expired writes over it. During the rollout, an image
+  before this one reads the ledger by key alone and may take either row where
+  a key has a row without a caller and one with a caller.
