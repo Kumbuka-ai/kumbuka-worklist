@@ -32,13 +32,28 @@ repository root for the full licence text.
   /api/<scope>/<view>/<n>/<anything>` under any view but `iteration` answers
   `NOT_FOUND` 404 without `data`, as an absent object does; it answered
   `ADDRESS_MALFORMED` 400.
-- **The paging's form before the scope.** On `query`, a page size that is no
-  number and a cursor of no form the service writes answer
-  `PAGE_SIZE_REJECTED` and `CURSOR_MALFORMED` on every scope, a scope the
-  caller cannot see included; there they answered `NOT_FOUND`.
+- **The paging's form before the scope.** On `query`, the form of the paging
+  and of the filter is decided before the scope is resolved, so each of these
+  answers alike on every scope, a scope the caller cannot see included, where
+  it answered `NOT_FOUND` there:
+  - A page size that is no number, no whole number (such as `2.5`), or lies
+    outside 1 to 200 answers `PAGE_SIZE_REJECTED`.
+  - A direction other than `asc` and `desc` answers `ARGUMENT_INVALID` naming
+    `direction`.
+  - A filter that is no object, or a filter value that is an object or a
+    list, answers `ARGUMENT_INVALID` naming `filter` or the filter's member.
+  - A cursor of no form the service writes answers `CURSOR_MALFORMED`. That
+    now includes a cursor of the right version and field count whose position
+    the sort it names cannot lead with (a leading field that is no number
+    under `id`, a number below 1, a lead other than the number under `id`).
+    Such a cursor answered `NOT_FOUND` on a scope the caller cannot see and
+    `CURSOR_MALFORMED` on one it can; where it also came from another query,
+    it answers `CURSOR_MALFORMED` where it answered `CURSOR_FOREIGN`.
 - **An MCP write without its token is `CONFLICT_TOKEN_MISSING`.** A tool call
   that leaves `conflict_token` out answers `CONFLICT_TOKEN_MISSING`, as REST
   answers a write without `If-Match`; it answered `ARGUMENT_MISSING`.
+  The refusal carries no `data.offenders`; the `ARGUMENT_MISSING` it replaces
+  named `conflict_token` there.
 - **An undeclared argument first.** A query parameter a REST call does not
   declare is `ARGUMENT_UNKNOWN` 400 with the arguments the verb declares under
   `data.accepts`, on every route of the verbs; only `query` refused one before,
