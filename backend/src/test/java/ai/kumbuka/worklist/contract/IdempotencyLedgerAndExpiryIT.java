@@ -89,6 +89,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code 0fb4862}, {@link #a_repeat_that_spells_an_absent_field_as_null_is_the_same_call}
  * turned red: the repeat was refused as {@code IDEMPOTENCY_KEY_REUSED}, its
  * digest reading the null label as another value.
+ *
+ * <p>RED STATE, observed in CI (run 50583171148, at {@code 6038fa7}, whose
+ * service is that of {@code 224d82a}):
+ * {@link #a_row_written_without_a_caller_answers_a_repeat_with_the_first_object}
+ * turned red, the repeat under the key of a row without a caller answering a
+ * second object ({@code item/6} where {@code item/5} is due), the ledger
+ * being read by the caller's digest alone.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
