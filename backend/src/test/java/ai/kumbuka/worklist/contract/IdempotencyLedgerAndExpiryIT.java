@@ -43,11 +43,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * What this service holds about the idempotency key of {@code create} (C10.4)
- * beyond what the conformance kit measures on the wire
- * (wire.IdempotencyProbe: a repeat answers the first result, other arguments
- * are refused, a key out of form is {@code ARGUMENT_INVALID}).
+ * beyond what the conformance kit measures on the wire.
+ *
+ * <p>The kit (wire.IdempotencyProbe, catalogue 0.1.7): a repeat with the same
+ * key and arguments answers the first result, as the object stands now; one
+ * key on REST and MCP; other arguments under a spent key are refused
+ * {@code IDEMPOTENCY_KEY_REUSED} 409 with nothing under {@code data} beyond
+ * {@code attempted}; another caller's key of the same spelling is another
+ * key; a key of 256 characters is {@code ARGUMENT_INVALID}. Its second case,
+ * a repeat after a removal, does not run here: the fixture names no removal.
+ *
+ * <p>This service:
  *
  * <ul>
+ *   <li>A repeat answers the first object with the same {@code Location}, and
+ *       neither the repeat nor a refused call lays down an object or a row of
+ *       the ledger.</li>
+ *   <li>A blank key and a key that is no text are {@code ARGUMENT_INVALID},
+ *       naming {@code idempotency_key} under {@code offenders}, and write
+ *       nothing.</li>
  *   <li>A repeat that spells an absent field as {@code null} is the same call.</li>
  *   <li>A repeat in another view of the scope is refused with
  *       {@code IDEMPOTENCY_KEY_REUSED} and creates nothing.</li>
@@ -60,6 +74,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       refused.</li>
  *   <li>After 24 hours the key speaks for nothing, and the call creates.</li>
  *   <li>The ledger holds a digest and a number and nothing the caller wrote.</li>
+ *   <li>A row written before the ledger recorded the caller answers every
+ *       caller until it expires, and is then written over; two callers under
+ *       one key each get their own object.</li>
  * </ul>
  *
  * <p>RED STATE, observed 2026-10-29 with the repeat path made to create anew
@@ -100,6 +117,52 @@ class IdempotencyLedgerAndExpiryIT {
             workstreams.requireDefault(SCOPE_ID);
             staged = true;
         }
+    }
+
+    @Test
+    void a_repeat_answers_the_first_object_at_its_location_and_lays_nothing_down() {
+        Map<String, Object> fields = Map.of("title", "made once", "status", "open");
+        long before = items();
+
+        String key = key();
+        Map<String, Object> first = Mcp.answer(mcpCreate(Selector.ITEM, fields, key));
+        Map<String, Object> again = Mcp.answer(mcpCreate(Selector.ITEM, fields, key));
+        assertThat(again.get("address")).isEqualTo(first.get("address"));
+        Response other = mcpCreate(Selector.ITEM,
+            Map.of("title", "other arguments", "status", "open"), key);
+        assertThat(Mcp.reason(other)).isEqualTo("IDEMPOTENCY_KEY_REUSED");
+
+        String restKey = key();
+        Response restFirst = restCreate(fields, restKey);
+        Response restAgain = restCreate(fields, restKey);
+        assertThat(restFirst.statusCode()).isEqualTo(201);
+        assertThat(restAgain.statusCode()).as("the first result, again: %s", restAgain.asString())
+            .isEqualTo(201);
+        assertThat(restAgain.header("Location")).as("at the first object's location")
+            .isNotBlank().isEqualTo(restFirst.header("Location"));
+
+        assertThat(items()).as("two keys, two objects, five calls").isEqualTo(before + 2);
+        assertThat(ledgerRows(key)).as("one row for the key, whatever followed").isEqualTo(1);
+        assertThat(ledgerRows(restKey)).isEqualTo(1);
+    }
+
+    @Test
+    void a_key_out_of_form_is_refused_naming_it_and_writes_nothing() {
+        Map<String, Object> fields = Map.of("title", "out of form", "status", "open");
+        long before = items();
+
+        Map<String, Object> arguments = createArguments(Selector.ITEM, fields);
+        arguments.put("idempotency_key", 7);
+        Map<String, Object> named = Map.of("attempted", "worklist_create",
+            "offenders", List.of("idempotency_key"));
+        assertThat(Mcp.refusal(mcpCreate(Selector.ITEM, fields, " ")))
+            .as("a blank key").containsEntry("reason", "ARGUMENT_INVALID")
+            .containsEntry("data", named);
+        assertThat(Mcp.refusal(Mcp.call("worklist_create", arguments)))
+            .as("a key that is a number, not a text").containsEntry("reason", "ARGUMENT_INVALID")
+            .containsEntry("data", named);
+        assertThat(items()).as("nothing was carried out").isEqualTo(before);
+        assertThat(ledgerRows(" ")).isZero();
     }
 
     @Test
@@ -336,6 +399,12 @@ class IdempotencyLedgerAndExpiryIT {
     private static long items() {
         return ((Number) select("SELECT count(*) AS n FROM worklist.item WHERE scope_id = '"
             + SCOPE_ID + "'").get(0).get("n")).longValue();
+    }
+
+    /** How many rows of the ledger carry the key, counted by the superuser. */
+    private static long ledgerRows(String key) {
+        return ((Number) select("SELECT count(*) AS n FROM worklist.idempotency_key "
+            + "WHERE idempotency_key = '" + key + "'").get(0).get("n")).longValue();
     }
 
     /** Rows read as the database's superuser, which the service never is. */
