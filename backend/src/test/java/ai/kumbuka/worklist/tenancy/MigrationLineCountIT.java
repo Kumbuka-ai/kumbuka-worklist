@@ -82,9 +82,9 @@ class MigrationLineCountIT {
      * edit that gets forgotten produces a failure describing the wrong thing.
      */
     private static long countVersionedMigrationFiles() throws IOException {
-        Path dir = Files.isDirectory(Paths.get("src/main/resources/db/migration"))
-            ? Paths.get("src/main/resources/db/migration")
-            : Paths.get("backend/src/main/resources/db/migration");
+        Path dir = Paths.get(Files.isDirectory(Paths.get("src/main/resources/db/migration"))
+            ? "src/main/resources/db/migration"
+            : "backend/src/main/resources/db/migration");
         try (Stream<Path> files = Files.list(dir)) {
             return files.map(f -> f.getFileName().toString())
                 .filter(n -> n.matches("V\\d+__.*\\.sql"))

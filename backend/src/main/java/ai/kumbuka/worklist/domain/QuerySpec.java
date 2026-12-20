@@ -104,18 +104,6 @@ public record QuerySpec(@Nullable Object filter, @Nullable Object pageSize, @Nul
     }
 
     /**
-     * The query read and checked against one view of one scope: no untaken
-     * argument, every filter name declared, every value in its form, the page
-     * size in range, the sort declared, the cursor one this query
-     * handed out.
-     *
-     * @throws WorklistException {@code ARGUMENT_UNKNOWN}, {@code PREDICATE_UNKNOWN},
-     *         {@code ARGUMENT_INVALID}, {@code PAGE_SIZE_REJECTED}, {@code SORT_UNDECLARED},
-     *         {@code CURSOR_MALFORMED} or {@code CURSOR_FOREIGN}, naming the
-     *         argument under its offenders — never a silent fallback to "no
-     *         filter", to the default page size or to the first page
-     */
-    /**
      * Refuses what is wrong with the paging and the filter's form before any
      * scope is resolved: a name that is no argument, a filter that is no map,
      * a page size outside its bounds, a direction that is none, a cursor of
@@ -133,6 +121,18 @@ public record QuerySpec(@Nullable Object filter, @Nullable Object pageSize, @Nul
         cursorOf(after).ifPresent(PageCursor::requireFormed);
     }
 
+    /**
+     * The query read and checked against one view of one scope: no untaken
+     * argument, every filter name declared, every value in its form, the page
+     * size in range, the sort declared, the cursor one this query
+     * handed out.
+     *
+     * @throws WorklistException {@code ARGUMENT_UNKNOWN}, {@code PREDICATE_UNKNOWN},
+     *         {@code ARGUMENT_INVALID}, {@code PAGE_SIZE_REJECTED}, {@code SORT_UNDECLARED},
+     *         {@code CURSOR_MALFORMED} or {@code CURSOR_FOREIGN}, naming the
+     *         argument under its offenders — never a silent fallback to "no
+     *         filter", to the default page size or to the first page
+     */
     public PageRequest pageFor(UUID scopeId, String view) {
         refuseUntaken(untaken);
         Map<QueryFilter, Object> filters = QueryFilter.parse(view, filterOf(filter));

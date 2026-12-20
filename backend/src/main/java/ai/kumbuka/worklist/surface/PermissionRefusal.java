@@ -62,8 +62,8 @@ public final class PermissionRefusal {
         if (held.isEmpty() || facts.get().scopes().isEmpty()) {
             return new WorklistException(WorklistException.Reason.SCOPE_UNRESOLVED);
         }
-        return held.stream().allMatch(permission -> permission.endsWith(READ))
-            ? new WorklistException(WorklistException.Reason.SCOPE_READ_ONLY)
-            : new WorklistException(WorklistException.Reason.ROLE_INSUFFICIENT);
+        return new WorklistException(held.stream().allMatch(permission -> permission.endsWith(READ))
+            ? WorklistException.Reason.SCOPE_READ_ONLY
+            : WorklistException.Reason.ROLE_INSUFFICIENT);
     }
 }

@@ -241,11 +241,6 @@ class ScopeKindAndMuteIT {
             .body(RefusalSpecification.REASON, is("VALUE_UNDECLARED"));
     }
 
-    /** The call a refusal names, which differs between the two forms by design (C6.2). */
-    private static String attempted(ValidatableResponse response) {
-        return response.extract().jsonPath().getString("data.attempted");
-    }
-
     /**
      * The refusal with the call it names taken out: what is left is what the
      * scope stage says, and that is the same on both forms. Each form names its

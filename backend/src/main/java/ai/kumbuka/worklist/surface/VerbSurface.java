@@ -496,10 +496,10 @@ public class VerbSurface {
         UUID id = resolve(in, target);
 
         VerbInput.Fields given = required(body, FIELDS);
-        // A member the view does not declare is a fault of the arguments' form
-        // and answers before the token is asked for (C1.3, C7.8): a caller who
-        // forgot the token and misspelt a field learns of the field first, as
-        // on a call that carries the token.
+        // A member the view does not declare is a fault of the form of the
+        // arguments and is answered before the token is asked for, after C1.3
+        // and C7.8. A caller who forgot the token and misspelt a field learns
+        // of the field first, as a caller who sent the token does.
         Field.resolve(addressed(in.view()), given.values());
         Map<String, Object> fields = given
             .withToken(Field.CONFLICT_TOKEN.canonicalName(), requireToken(conflictToken))
