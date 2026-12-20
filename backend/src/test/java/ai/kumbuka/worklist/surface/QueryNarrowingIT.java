@@ -528,6 +528,35 @@ class QueryNarrowingIT {
     }
 
     /**
+     * A cursor of the right version and field count whose position no query of
+     * this service can have written -- the leading field {@code x} under the
+     * sort {@code id} it names itself -- is malformed by its form alone, so it
+     * answers alike on a scope the caller sees and on one it does not (C1.3).
+     * The pair: the visible scope answers what the invisible one must answer
+     * too, and a stranger who got {@code NOT_FOUND} would learn that the scope
+     * exists.
+     *
+     * <p>RED STATE, observed at {@code 224d82a} in CI: the invisible case
+     * answered {@code NOT_FOUND}, the position being read only after the
+     * scope was resolved.
+     */
+    @ParameterizedTest
+    @EnumSource(Transport.class)
+    void a_cursor_with_an_unreadable_position_is_malformed_on_a_visible_scope(Transport via) {
+        SurfaceFixture.asMember(identity);
+        assertRefused(via.query(Selector.ITEM, Map.of(), 2, UNREADABLE_POSITION),
+            "CURSOR_MALFORMED", "after", "a cursor leading with x under id, scope visible");
+    }
+
+    @ParameterizedTest
+    @EnumSource(Transport.class)
+    void a_cursor_with_an_unreadable_position_is_malformed_on_an_invisible_scope(Transport via) {
+        SurfaceFixture.asStranger(identity);
+        assertRefused(via.query(Selector.ITEM, Map.of(), 2, UNREADABLE_POSITION),
+            "CURSOR_MALFORMED", "after", "a cursor leading with x under id, scope invisible");
+    }
+
+    /**
      * A cursor handed out by another query, through the surface and in the one
      * envelope. RED STATE, observed 2026-10-11 with every binding skipped in
      * {@code PageCursor.decode}: an item cursor on the milestone view was
@@ -912,6 +941,15 @@ class QueryNarrowingIT {
     private static final java.util.Set<String> REFUSED_WITHOUT_SCOPE = java.util.Set.of(
         "PAGE_SIZE_REJECTED", "CURSOR_MALFORMED", "CURSOR_FOREIGN", "SORT_UNDECLARED",
         "ARGUMENT_UNKNOWN", "ARGUMENT_INVALID");
+
+    /**
+     * A cursor in the form version {@code v1} writes, eight fields, with a
+     * position no query writes: {@code x} where the sort {@code id} it names
+     * leads with the number.
+     */
+    private static final String UNREADABLE_POSITION = java.util.Base64.getUrlEncoder()
+        .withoutPadding().encodeToString("v1|0123456789abcdef|item|0123456789abcdef|id|asc|x|1"
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
     /** One answer, whichever transport carried it. */
     record Answer(int status, String reason, List<String> offenders, List<String> addresses,
