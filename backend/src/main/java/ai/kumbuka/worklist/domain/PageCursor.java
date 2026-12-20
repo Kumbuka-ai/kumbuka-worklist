@@ -97,12 +97,12 @@ public final class PageCursor {
                            Map<QueryFilter, Object> filters, SortKey sort,
                            SortKey.Direction direction) {
         Formed formed = formed(cursor);
-        String[] parts = formed.parts();
-        refuseForeign(parts[1], fingerprint(scopeId.toString()));
-        refuseForeign(parts[2], view);
-        refuseForeign(parts[3], fingerprint(filters));
-        refuseForeign(parts[4], sort.wireName());
-        refuseForeign(parts[5], direction.wireName());
+        List<String> parts = formed.parts();
+        refuseForeign(parts.get(1), fingerprint(scopeId.toString()));
+        refuseForeign(parts.get(2), view);
+        refuseForeign(parts.get(3), fingerprint(filters));
+        refuseForeign(parts.get(4), sort.wireName());
+        refuseForeign(parts.get(5), direction.wireName());
         return formed.at();
     }
 
@@ -132,12 +132,12 @@ public final class PageCursor {
             throw malformed();
         }
         SortKey carried = SortKey.named(parts[4]).orElseThrow(PageCursor::malformed);
-        return new Formed(parts, position(carried, parts[6], parts[7])
+        return new Formed(List.of(parts), position(carried, parts[6], parts[7])
             .orElseThrow(PageCursor::malformed));
     }
 
     /** A cursor's fields, and the position they name under the sort they name. */
-    private record Formed(String[] parts, Position at) {
+    private record Formed(List<String> parts, Position at) {
     }
 
     /**
