@@ -19,14 +19,16 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The schema of this service holds exactly the relations its migration line
- * names, and none it retired.
+ * names, of every kind, and none it retired.
  *
  * <p>What the runtime role may do to each table, privilege by privilege, that
  * it owns nothing, that the history table is the migrator's and that it holds
@@ -106,6 +108,41 @@ class SchemaRelationInventoryIT {
         HISTORY_TABLE);
 
     /**
+     * Every sequence this schema is supposed to have, by name: the one each
+     * identity column owns, named by PostgreSQL after its table and column.
+     *
+     * <p>{@code pk} of seven tables from V18; {@code id} of the ledger from
+     * V25; {@code pk} of the criteria, the fulfilment ledger and the addenda
+     * from V29, V30 and V34. The identities the tables of V1 to V17 carried as
+     * {@code id} were uuids without a sequence, and V20 dropped them.
+     */
+    private static final Set<String> EXPECTED_SEQUENCES = Set.of(
+        "item_status_pk_seq", "relation_type_pk_seq", "selector_pk_seq",
+        "attribute_definition_pk_seq", "attribute_option_pk_seq", "number_space_pk_seq",
+        "item_reference_pk_seq",
+        "idempotency_key_id_seq",
+        "item_criterion_pk_seq", "item_fulfilment_pk_seq", "item_addendum_pk_seq");
+
+    /**
+     * Every relation this schema is supposed to have, by its kind in
+     * {@code pg_class.relkind}: tables and sequences as above, and no
+     * partitioned table, view, materialized view or foreign table -- no
+     * migration creates one.
+     */
+    private static final Map<String, Set<String>> EXPECTED_RELATIONS = expectedRelations();
+
+    private static Map<String, Set<String>> expectedRelations() {
+        Map<String, Set<String>> expected = new LinkedHashMap<>();
+        expected.put("table", EXPECTED_TABLES);
+        expected.put("partitioned table", Set.of());
+        expected.put("view", Set.of());
+        expected.put("materialized view", Set.of());
+        expected.put("sequence", EXPECTED_SEQUENCES);
+        expected.put("foreign table", Set.of());
+        return expected;
+    }
+
+    /**
      * Tables this schema once had and must not have again, each by name.
      *
      * <p>{@code claim}, the lease of V4, dropped by V31: the lease left the
@@ -122,32 +159,69 @@ class SchemaRelationInventoryIT {
     }
 
     /**
-     * The schema holds exactly the relations it is supposed to hold.
+     * The schema holds exactly the relations it is supposed to hold, kind by
+     * kind.
      *
-     * <p>Both directions, and both are real. A MISSING table means a
+     * <p>Both directions, and both are real. A MISSING relation means a
      * migration that was never written or never ran, and the service will
-     * fail on its first use of it rather than here. An EXTRA table means a
+     * fail on its first use of it rather than here. An EXTRA relation means a
      * relation nobody named — which, under this arrangement, is also a
-     * relation whose privileges nobody thought about.
+     * relation whose privileges nobody thought about. Every kind a migration
+     * can create is read, not the base tables alone: a view or a sequence
+     * nobody named carries grants as a table does.
      */
     @Test
     void the_schema_holds_exactly_the_relations_that_were_declared() throws SQLException {
-        List<String> tables;
+        Map<String, List<String>> relations;
         try (Connection c = admin()) {
-            tables = tablesIn(c, schema());
+            relations = relationsIn(c, schema());
         }
 
-        assertThat(tables)
-            .as("every declared relation of schema %s must exist. A missing one is a "
-                + "migration that was never written or never ran, and it surfaces at the "
-                + "first use of the table rather than here", schema())
-            .containsAll(EXPECTED_TABLES);
+        assertThat(relations.get("table"))
+            .as("the probe must have read the schema's tables")
+            .contains(HISTORY_TABLE);
+        EXPECTED_RELATIONS.forEach((kind, expected) -> {
+            List<String> found = relations.getOrDefault(kind, List.of());
+            assertThat(found)
+                .as("every declared %s of schema %s must exist. A missing one is a migration "
+                    + "that was never written or never ran, and it surfaces at the first use "
+                    + "rather than here", kind, schema())
+                .containsAll(expected);
+            assertThat(found)
+                .as("and no %s beyond them. Under enumerated privileges an unnamed relation "
+                    + "is a relation whose entitlement nobody decided, so an extra one is a "
+                    + "finding rather than a detail", kind)
+                .allSatisfy(name -> assertThat(expected).contains(name));
+        });
+    }
 
-        assertThat(tables)
-            .as("and nothing beyond them. Under enumerated privileges an unnamed relation "
-                + "is a relation whose entitlement nobody decided, so an extra table is a "
-                + "finding rather than a detail")
-            .allSatisfy(table -> assertThat(EXPECTED_TABLES).contains(table));
+    /**
+     * The inventory's own red state: a view and a sequence nobody named are
+     * in the schema for the length of one assertion, and the check must name
+     * each under its kind.
+     */
+    @Test
+    void the_check_reports_a_view_and_a_sequence_nobody_named() throws SQLException {
+        try (Connection c = admin()) {
+            try {
+                exec(c, "CREATE SEQUENCE " + schema() + ".planted_sequence");
+                exec(c, "CREATE VIEW " + schema() + ".planted_view AS SELECT 1 AS planted");
+
+                Map<String, List<String>> relations = relationsIn(c, schema());
+                assertThat(relations.get("sequence"))
+                    .as("RED STATE, observed: a sequence nobody named is reported")
+                    .contains("planted_sequence");
+                assertThat(EXPECTED_SEQUENCES)
+                    .as("and the inventory is what turns it into a finding")
+                    .doesNotContain("planted_sequence");
+                assertThat(relations.get("view"))
+                    .as("RED STATE, observed: and a view, which the base tables never showed")
+                    .containsExactly("planted_view");
+            } finally {
+                exec(c, "DROP VIEW IF EXISTS " + schema() + ".planted_view");
+                exec(c, "DROP SEQUENCE IF EXISTS " + schema() + ".planted_sequence");
+            }
+        }
     }
 
     /**
@@ -171,7 +245,7 @@ class SchemaRelationInventoryIT {
             .as("the probe must have read the schema's tables")
             .contains(HISTORY_TABLE);
         assertThat(tables)
-            .as("a retired table of schema %s is back as a base table, and with it a grant "
+            .as("a retired table of schema %s is back as a table, and with it a grant "
                 + "to the runtime role nobody decided", schema())
             .doesNotContainAnyElementsOf(RETIRED_TABLES);
         assertThat(present)
@@ -198,7 +272,7 @@ class SchemaRelationInventoryIT {
                         + "reported, by its name")
                     .containsExactly(table);
                 assertThat(tablesIn(c, schema()))
-                    .as("RED STATE, observed: and it is seen as a base table of the schema")
+                    .as("RED STATE, observed: and it is seen as a table of the schema")
                     .contains("claim");
             } finally {
                 exec(c, "DROP TABLE IF EXISTS " + table);
@@ -232,18 +306,36 @@ class SchemaRelationInventoryIT {
         }
     }
 
-    /** Every base table in the schema, from the catalog rather than from a list. */
+    /** Every table in the schema, from the catalog rather than from a list. */
     private static List<String> tablesIn(Connection c, String schema) throws SQLException {
-        List<String> out = new ArrayList<>();
+        return relationsIn(c, schema).getOrDefault("table", List.of());
+    }
+
+    /**
+     * Every relation in the schema of the kinds a migration creates, by kind,
+     * from {@code pg_class}: indexes, TOAST tables and composite types are not
+     * relations a grant is decided for, and are left out.
+     */
+    private static Map<String, List<String>> relationsIn(Connection c, String schema)
+            throws SQLException {
+        Map<String, List<String>> out = new LinkedHashMap<>();
         try (var st = c.prepareStatement("""
-                SELECT table_name FROM information_schema.tables
-                WHERE table_schema = ? AND table_type = 'BASE TABLE'
-                ORDER BY table_name
+                SELECT CASE c.relkind WHEN 'r' THEN 'table'
+                                      WHEN 'p' THEN 'partitioned table'
+                                      WHEN 'v' THEN 'view'
+                                      WHEN 'm' THEN 'materialized view'
+                                      WHEN 'S' THEN 'sequence'
+                                      WHEN 'f' THEN 'foreign table' END,
+                       c.relname
+                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = ? AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
+                ORDER BY 1, 2
                 """)) {
             st.setString(1, schema);
             try (ResultSet rs = st.executeQuery()) {
                 while (rs.next()) {
-                    out.add(rs.getString(1));
+                    out.computeIfAbsent(rs.getString(1), kind -> new ArrayList<>())
+                        .add(rs.getString(2));
                 }
             }
         }
