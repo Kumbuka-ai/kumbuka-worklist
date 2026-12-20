@@ -118,16 +118,18 @@ public record RefusalPayload(
      * @param attempted the call as the caller's surface names it (C6.2)
      * @param scope     the scope as the call named it, which the addresses of
      *                  the open calls carry
+     * @param here      the complete address the refused call named, against
+     *                  which the open calls name where they are made (C6.2)
      * @param current   the refused object, read now
      * @param toolNames whether the open calls are named by their tool names
      */
     public static RefusalPayload byState(WorklistException e, @Nullable String attempted,
-                                         String scope, VerbSurface.Result current,
+                                         String scope, String here, VerbSurface.Result current,
                                          boolean toolNames) {
         RefusalCode code = RefusalCode.of(e.reason());
         return new RefusalPayload(code.name(), message(code, null),
             new RefusalDataPayload(attempted, null, null, null, null, null, null, null,
-                current.state(), Payloads.next(scope, current.next(), toolNames),
+                current.state(), Payloads.next(scope, current.next(), toolNames, here),
                 present(e.children())));
     }
 
@@ -142,14 +144,16 @@ public record RefusalPayload(
      * @param attempted the call as the caller's surface names it (C6.2)
      * @param scope     the scope as the call named it, which the addresses of
      *                  the open calls carry
+     * @param here      the complete address the call named, against which the
+     *                  open calls name where they are made (C6.2)
      * @param current   the object the call named, read now
      * @param toolNames whether the open calls are named by their tool names
      */
     public static RefusalPayload withNext(WorklistException e, @Nullable String attempted,
-                                          String scope, VerbSurface.Result current,
+                                          String scope, String here, VerbSurface.Result current,
                                           boolean toolNames) {
         RefusalCode code = RefusalCode.of(e.reason());
-        List<NextPayload> next = Payloads.next(scope, current.next(), toolNames);
+        List<NextPayload> next = Payloads.next(scope, current.next(), toolNames, here);
         return new RefusalPayload(code.name(), message(code, null),
             new RefusalDataPayload(attempted, null, null, null, null, null, null, null,
                 null, next.isEmpty() ? null : next, null));
