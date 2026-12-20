@@ -28,7 +28,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The schema of this service holds exactly the relations its migration line
- * names, of every kind, and none it retired.
+ * names, of every kind, and none it retired; and no column of it carries a
+ * privilege of its own.
  *
  * <p>What the runtime role may do to each table, privilege by privilege, that
  * it owns nothing, that the history table is the migrator's and that it holds
@@ -38,6 +39,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * isolation.ServiceRoleConformanceProbe, isolation.MigratorAttributeProbe).
  * Which relations this schema is supposed to have is this service's fact, and
  * stays here.
+ *
+ * <p>The kit's catalogue leaves the column privileges of the runtime role to
+ * the service. This service grants none: every grant of its migrations is a
+ * table privilege. {@link #no_column_of_the_schema_carries_a_privilege_of_its_own}
+ * holds that rest of the catalogue, against PostgreSQL as the migrations left
+ * it.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -225,6 +232,45 @@ class SchemaRelationInventoryIT {
     }
 
     /**
+     * No column of a relation of the schema carries a privilege of its own:
+     * {@code pg_attribute.attacl} is NULL, or empty where a column grant was
+     * revoked again, for every column. What the runtime role may do is what
+     * the table privileges say, which the kit measures; a column privilege
+     * would widen or narrow that without standing in any table grant.
+     */
+    @Test
+    void no_column_of_the_schema_carries_a_privilege_of_its_own() throws SQLException {
+        List<String> granted;
+        try (Connection c = admin()) {
+            granted = columnsWithPrivileges(c, schema());
+        }
+
+        assertThat(granted)
+            .as("columns of schema %s carrying a privilege of their own, which no migration "
+                + "of this service grants", schema())
+            .isEmpty();
+    }
+
+    /** The column check's own red state: a column grant planted on a planted table. */
+    @Test
+    void the_check_reports_a_column_privilege() throws SQLException {
+        String table = schema() + ".planted_column_grant";
+        try (Connection c = admin()) {
+            try {
+                exec(c, "CREATE TABLE " + table + " (planted INT)");
+                exec(c, "GRANT SELECT (planted) ON " + table + " TO "
+                    + SubstrateDatabaseResource.SERVICE_ROLE);
+
+                assertThat(columnsWithPrivileges(c, schema()))
+                    .as("RED STATE, observed: a column grant is reported, by table and column")
+                    .containsExactly("planted_column_grant.planted");
+            } finally {
+                exec(c, "DROP TABLE IF EXISTS " + table);
+            }
+        }
+    }
+
+    /**
      * A retired table is absent, and the runtime role holds nothing on it.
      *
      * <p>Read from the catalog twice: as a base table of the schema, and
@@ -336,6 +382,29 @@ class SchemaRelationInventoryIT {
                 while (rs.next()) {
                     out.computeIfAbsent(rs.getString(1), kind -> new ArrayList<>())
                         .add(rs.getString(2));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Every column of the schema that carries a privilege of its own, as table.column. */
+    private static List<String> columnsWithPrivileges(Connection c, String schema)
+            throws SQLException {
+        List<String> out = new ArrayList<>();
+        try (var st = c.prepareStatement("""
+                SELECT c.relname || '.' || a.attname
+                FROM pg_attribute a
+                JOIN pg_class c ON c.oid = a.attrelid
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = ? AND a.attnum > 0 AND NOT a.attisdropped
+                  AND a.attacl IS NOT NULL AND cardinality(a.attacl) > 0
+                ORDER BY 1
+                """)) {
+            st.setString(1, schema);
+            try (ResultSet rs = st.executeQuery()) {
+                while (rs.next()) {
+                    out.add(rs.getString(1));
                 }
             }
         }
