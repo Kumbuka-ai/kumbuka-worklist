@@ -192,9 +192,10 @@ class TaggingIT {
         attached.then().statusCode(409);
         assertThat(attached.jsonPath().getString("reason")).isEqualTo("TRANSITION_REFUSED");
         assertThat(attached.jsonPath().getString("data.state")).isEqualTo("closed");
-        assertThat(attached.jsonPath().getList("data.next.call", String.class))
+        assertThat(AnswerChecks.steps(attached.jsonPath().get("data.next")))
             .as("a closed item opens read alone")
-            .containsExactly("read " + address(item));
+            .containsExactlyElementsOf(NextSteps.of(address(item),
+                List.of("read " + address(item))));
         Response detached = detach(item, BETA);
         detached.then().statusCode(409);
         assertThat(detached.jsonPath().getString("reason")).isEqualTo("TRANSITION_REFUSED");

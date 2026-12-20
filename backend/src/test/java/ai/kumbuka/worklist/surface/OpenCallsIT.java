@@ -70,6 +70,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * No object of this service waits for another party: no answer carries
  * {@code waiting_for}.
  *
+ * <p>The calls are written below as {@code <call> <address>}, so that each can
+ * be carried out; an answer names each call once, by its name alone (C6.2),
+ * and the address it is made at is the answer's own or stands in its text
+ * under {@code does}: {@code plan} of an item at its membership under each
+ * open iteration, {@code advance} at the iteration collection
+ * ({@link NextSteps}).
+ *
  * <p>Each test works in a scope of its own, because which calls are open on
  * an item or an iteration depends on every iteration of the scope.
  */
@@ -316,6 +323,53 @@ class OpenCallsIT {
             .as("MCP names tool names; REST names its verbs, and the tool names under "
                 + "Kumbuka-Surface: assistant")
             .isEmpty();
+    }
+
+    // =======================================================================
+    // One step per call name: plan into two open iterations (C6.2)
+    // =======================================================================
+
+    @Test
+    void plan_into_two_open_iterations_is_one_step_naming_both_memberships_in_does() {
+        Scope at = stage("open-calls-plan",
+            UUID.fromString("0c0a11e5-0000-4000-8000-000000000004"));
+        String item = address(at.open(Map.of("title", "plannable twice", "status", OPEN)));
+        long first = number(address(at.create(Selector.ITERATION, Map.of("title", "one",
+            "motto", "one", "description", "the first open iteration"))));
+        long second = number(address(at.create(Selector.ITERATION, Map.of("title", "two",
+            "motto", "two", "description", "the second open iteration"))));
+        long n = number(item);
+        String rest = "/api/" + item.substring("worklist://".length());
+
+        Map<String, Object> overMcp = at.read(item);
+        Map<String, Object> overRest = given().get(rest).jsonPath().getMap("$");
+
+        assertThat(AnswerChecks.calls(overMcp.get("next")))
+            .as("over MCP, the tool worklist_plan is one step, whatever the number of its "
+                + "targets, and no call names an address")
+            .containsExactly("worklist_read", "worklist_update", "worklist_relate",
+                "worklist_unrelate", "worklist_tag_attach", "worklist_tag_detach",
+                "worklist_addendum", "worklist_book", "worklist_close", "worklist_plan");
+        assertThat(AnswerChecks.steps(overMcp.get("next")))
+            .as("over MCP, the one step of plan names both memberships in does, ascending")
+            .contains(new AnswerChecks.Step("worklist_plan",
+                "Adds this item to an open iteration, at the end of its order, with the "
+                    + "iteration's conflict_token. Call it at one of these addresses: "
+                    + "worklist://open-calls-plan/iteration/" + first + "/" + n + ", "
+                    + "worklist://open-calls-plan/iteration/" + second + "/" + n + "."));
+        assertThat(AnswerChecks.calls(overRest.get("next")))
+            .as("over REST, the verb plan is one step")
+            .containsExactly("read", "update", "relate", "unrelate", "tag_attach",
+                "tag_detach", "addendum", "book", "close", "plan");
+        assertThat(AnswerChecks.steps(overRest.get("next")))
+            .as("over REST, the one step of plan names both memberships in does, ascending")
+            .contains(new AnswerChecks.Step("plan",
+                "Adds this item to an open iteration, at the end of its order, with the "
+                    + "iteration's conflict_token. Call it at one of these addresses: "
+                    + "worklist://open-calls-plan/iteration/" + first + "/" + n + ", "
+                    + "worklist://open-calls-plan/iteration/" + second + "/" + n + "."));
+        assertThat(first).as("the iterations are numbered in their order of creation")
+            .isLessThan(second);
     }
 
     // =======================================================================
@@ -652,9 +706,25 @@ class OpenCallsIT {
 
     // =======================================================================
 
+    /**
+     * Checks the steps an answer names against the open calls written as
+     * {@code <call> <address>}, the first of them the read of the object the
+     * answer is about: the answer stands at that address, and its
+     * {@code next} carries one step per call, as {@link NextSteps#of} words
+     * them.
+     */
     private static void check(List<String> offences, String where, Map<String, Object> answer,
                               List<String> expected) {
-        offences.addAll(AnswerChecks.nextOffences(where, answer, expected));
+        if (!expected.isEmpty() && !addressOf(expected.get(0)).equals(answer.get("address"))) {
+            offences.add(where + ": answers at " + answer.get("address") + ", not "
+                + addressOf(expected.get(0)));
+        }
+        offences.addAll(AnswerChecks.nextOffences(where, answer,
+            expected.isEmpty() ? List.of() : NextSteps.of(addressOf(expected.get(0)), expected)));
+    }
+
+    private static String addressOf(String call) {
+        return call.substring(call.indexOf(' ') + 1);
     }
 
     private static String address(Map<String, Object> answer) {

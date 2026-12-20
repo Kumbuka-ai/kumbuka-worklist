@@ -240,9 +240,9 @@ class PermissionCheckIT {
 
         SurfaceFixture.asMember(identity);
         assertThat(count(Selector.ITEM)).as("no item was filed").isEqualTo(items);
-        assertThat(given().get(path(at)).jsonPath().getList("next.call", String.class))
+        assertThat(AnswerChecks.steps(given().get(path(at)).jsonPath().get("next")))
             .as("and the iteration is closed: even its owner is offered the read alone")
-            .containsExactly("read " + at);
+            .containsExactlyElementsOf(NextSteps.of(at, List.of("read " + at)));
     }
 
     // ======================================================================
@@ -397,20 +397,22 @@ class PermissionCheckIT {
     void the_calls_an_answer_offers_follow_the_permissions() {
         SurfaceFixture.asMember(identity);
         String item = created(submittedOverRest(itemFields("offered")));
-        List<String> asOwner = given().get(path(item)).jsonPath().getList("next.call",
-            String.class);
+        List<AnswerChecks.Step> asOwner = AnswerChecks.steps(given().get(path(item))
+            .jsonPath().get("next"));
 
         SurfaceFixture.asReader(identity);
-        List<String> asReader = given().get(path(item)).jsonPath().getList("next.call",
-            String.class);
-        List<String> overMcp = Mcp.call("worklist_read", Map.of("address", item)).jsonPath()
-            .getList("result.structuredContent.next.call", String.class);
+        List<AnswerChecks.Step> asReader = AnswerChecks.steps(given().get(path(item))
+            .jsonPath().get("next"));
+        List<AnswerChecks.Step> overMcp = AnswerChecks.steps(Mcp.call("worklist_read",
+            Map.of("address", item)).jsonPath().get("result.structuredContent.next"));
 
         assertThat(asReader).as("the reader is offered reading calls alone")
-            .containsExactly("read " + item);
-        assertThat(overMcp).as("over MCP too").containsExactly("worklist_read " + item);
+            .containsExactlyElementsOf(NextSteps.of(item, List.of("read " + item)));
+        assertThat(overMcp).as("over MCP too")
+            .containsExactlyElementsOf(NextSteps.of(item, List.of("worklist_read " + item)));
         assertThat(asOwner).as("the owner is offered the writing calls too")
-            .contains("read " + item, "update " + item, "tag_attach " + item, "book " + item);
+            .containsAll(NextSteps.of(item, List.of("read " + item, "update " + item,
+                "tag_attach " + item, "book " + item)));
     }
 
     // ======================================================================
@@ -430,9 +432,9 @@ class PermissionCheckIT {
         assertThat(answered(Mcp.call("worklist_read", Map.of("address", item)))).isTrue();
         assertThat(answered(Mcp.call("worklist_query", Map.of("scope", SCOPE,
             "selector", Selector.ITEM)))).isTrue();
-        assertThat(read.jsonPath().getList("next.call", String.class))
+        assertThat(AnswerChecks.steps(read.jsonPath().get("next")))
             .as("the answer offers what the agent may do, and that is reading")
-            .containsExactly("read " + item);
+            .containsExactlyElementsOf(NextSteps.of(item, List.of("read " + item)));
     }
 
     // ------------------------------------------------------------------

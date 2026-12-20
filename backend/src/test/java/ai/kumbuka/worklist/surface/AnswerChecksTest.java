@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import ai.kumbuka.worklist.surface.AnswerChecks.Step;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -26,9 +27,10 @@ class AnswerChecksTest {
 
     private static final String ITEM = "worklist://planted/item/7";
 
-    private static final Map<String, Object> READ = step("worklist_read " + ITEM, "Reads it.");
-    private static final Map<String, Object> UPDATE =
-        step("worklist_update " + ITEM, "Changes it.");
+    private static final Map<String, Object> READ = step("worklist_read", "Reads it.");
+    private static final Map<String, Object> UPDATE = step("worklist_update", "Changes it.");
+    private static final Map<String, Object> PLAN = step("worklist_plan",
+        "Plans it. Call it at worklist://planted/iteration/2/7.");
 
     @Test
     void the_checks_report_each_offence_they_exist_for() {
@@ -41,19 +43,25 @@ class AnswerChecksTest {
 
         assertThat(AnswerChecks.nextOffences("planted", Map.of("address", ITEM,
                 "waiting_for", "somebody",
-                "next", List.of(READ, step("worklist_claim " + ITEM, " "), READ,
-                    Map.of("call", "worklist_relate " + ITEM))),
-                List.of("worklist_read " + ITEM, "worklist_update " + ITEM)))
+                "next", List.of(READ, step("worklist_claim", " "), READ,
+                    Map.of("call", "worklist_relate"), PLAN)),
+                List.of(new Step("worklist_read", "Reads it."),
+                    new Step("worklist_update", "Changes it."),
+                    new Step("worklist_plan",
+                        "Plans it. Call it at worklist://planted/iteration/3/7."))))
             .as("RED STATE, observed: a waiting_for, a step without a sentence, a call named "
-                + "twice, a step that is no {call, does}, a call lacking and a call beyond "
-                + "the open ones are each reported")
+                + "twice, a step that is no {call, does}, a call lacking, a call beyond the "
+                + "open ones and a call whose text names another target are each reported")
             .containsExactly(
                 "planted: carries waiting_for",
-                "planted: worklist_claim " + ITEM + " says nothing it does",
-                "planted: a step is no {call, does}: {call=worklist_relate " + ITEM + "}",
-                "planted: names worklist_read " + ITEM + " twice",
-                "planted: lacks worklist_update " + ITEM,
-                "planted: names worklist_claim " + ITEM + " beyond the open calls");
+                "planted: worklist_claim says nothing it does",
+                "planted: a step is no {call, does}: {call=worklist_relate}",
+                "planted: names worklist_read twice",
+                "planted: lacks worklist_update",
+                "planted: names worklist_claim beyond the open calls",
+                "planted: worklist_plan does \"Plans it. Call it at "
+                    + "worklist://planted/iteration/2/7.\", not \"Plans it. Call it at "
+                    + "worklist://planted/iteration/3/7.\"");
 
         assertThat(AnswerChecks.nextOffences("planted", Map.of("address", ITEM), List.of()))
             .as("RED STATE, observed: an answer without next is reported")
@@ -63,18 +71,20 @@ class AnswerChecksTest {
                 "reason", "ITERATION_CLOSED",
                 "data", Map.of("state", "open", "next", List.of(READ, UPDATE),
                     "children", List.of(ITEM))),
-                "TRANSITION_REFUSED", "closed", List.of("worklist_read " + ITEM), List.of()))
+                "TRANSITION_REFUSED", "closed", List.of(new Step("worklist_read", "Reads it.")),
+                List.of()))
             .as("RED STATE, observed: another code, another state, a write named on a "
                 + "refused object and children nobody expected are each reported")
             .containsExactly(
                 "planted: the code is ITERATION_CLOSED, not TRANSITION_REFUSED",
                 "planted: data.state is open, not closed",
-                "planted data: names worklist_update " + ITEM + " beyond the open calls",
+                "planted data: names worklist_update beyond the open calls",
                 "planted: data carries children");
 
         assertThat(AnswerChecks.stateRefusalOffences("planted", Map.of(
                 "reason", "TRANSITION_REFUSED"),
-                "TRANSITION_REFUSED", "closed", List.of("worklist_read " + ITEM), List.of()))
+                "TRANSITION_REFUSED", "closed", List.of(new Step("worklist_read", "Reads it.")),
+                List.of()))
             .as("RED STATE, observed: a refusal by state without data is reported")
             .containsExactly("planted: the refusal carries no data");
     }
@@ -85,16 +95,20 @@ class AnswerChecksTest {
             "next", List.of(READ, UPDATE));
         assertThat(AnswerChecks.leaseOffences("sound", answer)).isEmpty();
         assertThat(AnswerChecks.nextOffences("sound", answer,
-            List.of("worklist_update " + ITEM, "worklist_read " + ITEM))).isEmpty();
+            List.of(new Step("worklist_update", "Changes it."),
+                new Step("worklist_read", "Reads it.")))).isEmpty();
         assertThat(AnswerChecks.stateRefusalOffences("sound", Map.of(
                 "reason", "ITERATION_INCOMPLETE",
                 "data", Map.of("state", "open", "next", List.of(READ),
                     "children", List.of(ITEM))),
-                "ITERATION_INCOMPLETE", "open", List.of("worklist_read " + ITEM),
+                "ITERATION_INCOMPLETE", "open", List.of(new Step("worklist_read", "Reads it.")),
                 List.of(ITEM)))
             .isEmpty();
         assertThat(AnswerChecks.calls(answer.get("next")))
-            .containsExactly("worklist_read " + ITEM, "worklist_update " + ITEM);
+            .containsExactly("worklist_read", "worklist_update");
+        assertThat(AnswerChecks.steps(answer.get("next")))
+            .containsExactly(new Step("worklist_read", "Reads it."),
+                new Step("worklist_update", "Changes it."));
     }
 
     private static Map<String, Object> step(String call, String does) {

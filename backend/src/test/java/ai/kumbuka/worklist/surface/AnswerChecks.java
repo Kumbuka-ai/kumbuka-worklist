@@ -11,6 +11,7 @@ import ai.kumbuka.worklist.CounterProbe;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,6 +42,15 @@ public final class AnswerChecks {
 
     /** The members a step of {@code next} carries, and nothing else (C6.1). */
     private static final Set<String> STEP = Set.of("call", "does");
+
+    /**
+     * One step of {@code next} as an answer is due to carry it: the name of
+     * the call on the caller's surface, and the text of what it does, which
+     * names the address the call is made at wherever that is not the
+     * answer's own (C6.2).
+     */
+    public record Step(String call, String does) {
+    }
 
     private AnswerChecks() {
     }
@@ -75,19 +85,19 @@ public final class AnswerChecks {
     }
 
     /**
-     * The calls an answer's {@code next} names, against the ones expected:
+     * The steps an answer's {@code next} names, against the ones expected:
      * each step is {@code {call, does}} with a sentence under {@code does},
-     * the calls are exactly the expected ones, each once, and the answer
-     * carries no {@code waiting_for} (no object of this service waits for
-     * another party).
+     * the calls are exactly the expected ones, each once, each with the
+     * expected text, and the answer carries no {@code waiting_for} (no object
+     * of this service waits for another party).
      *
      * @param where    what the answer was, for the offence's text
      * @param answer   one object's answer, or one listing entry, as parsed
-     * @param expected the calls, verb and complete address, in the names of the
-     *                 surface the answer came over
+     * @param expected the steps, in the names of the surface the answer came
+     *                 over
      */
     public static List<String> nextOffences(String where, Map<String, Object> answer,
-                                            Collection<String> expected) {
+                                            Collection<Step> expected) {
         List<String> offences = new ArrayList<>();
         if (answer.containsKey("waiting_for")) {
             offences.add(where + ": carries waiting_for");
@@ -106,13 +116,14 @@ public final class AnswerChecks {
      * the calls open on it under {@code data.next}; where {@code children} is
      * expected, the complete addresses it names.
      *
+     * @param next     the steps expected under {@code data.next}
      * @param children the addresses expected under {@code data.children};
      *                 empty where the refusal names none, and then none may
      *                 stand
      */
     public static List<String> stateRefusalOffences(String where, Map<String, Object> refusal,
                                                     String code, String state,
-                                                    Collection<String> next,
+                                                    Collection<Step> next,
                                                     Collection<String> children) {
         List<String> offences = new ArrayList<>();
         if (!code.equals(refusal.get("reason"))) {
@@ -158,25 +169,49 @@ public final class AnswerChecks {
         return calls;
     }
 
+    /** Each step under {@code next}, as {@code {call, does}}, in their order. */
+    public static List<Step> steps(Object next) {
+        List<Step> steps = new ArrayList<>();
+        if (next instanceof List<?> list) {
+            for (Object step : list) {
+                if (step instanceof Map<?, ?> map) {
+                    steps.add(new Step(String.valueOf(map.get("call")),
+                        String.valueOf(map.get("does"))));
+                }
+            }
+        }
+        return steps;
+    }
+
     private static List<String> callOffences(String where, List<?> steps,
-                                             Collection<String> expected) {
+                                             Collection<Step> expected) {
         List<String> offences = new ArrayList<>();
-        List<String> named = new ArrayList<>();
+        Map<String, String> named = new LinkedHashMap<>();
+        List<String> twice = new ArrayList<>();
         for (Object step : steps) {
-            stepOffence(where, step).ifPresentOrElse(offences::add,
-                () -> named.add(String.valueOf(((Map<?, ?>) step).get("call"))));
+            stepOffence(where, step).ifPresentOrElse(offences::add, () -> {
+                Map<?, ?> map = (Map<?, ?>) step;
+                String call = String.valueOf(map.get("call"));
+                if (named.putIfAbsent(call, String.valueOf(map.get("does"))) != null) {
+                    twice.add(call);
+                }
+            });
             if (step instanceof Map<?, ?> map && map.keySet().equals(STEP)
                     && !(map.get("does") instanceof String does && !does.isBlank())) {
                 offences.add(where + ": " + map.get("call") + " says nothing it does");
             }
         }
-        Set<String> once = new TreeSet<>();
-        named.stream().filter(call -> !once.add(call))
-            .forEach(call -> offences.add(where + ": names " + call + " twice"));
-        new TreeSet<>(expected).stream().filter(call -> !named.contains(call))
+        new TreeSet<>(twice).forEach(call -> offences.add(where + ": names " + call + " twice"));
+        Map<String, String> due = new LinkedHashMap<>();
+        expected.forEach(step -> due.put(step.call(), step.does()));
+        new TreeSet<>(due.keySet()).stream().filter(call -> !named.containsKey(call))
             .forEach(call -> offences.add(where + ": lacks " + call));
-        new TreeSet<>(named).stream().filter(call -> !expected.contains(call))
+        new TreeSet<>(named.keySet()).stream().filter(call -> !due.containsKey(call))
             .forEach(call -> offences.add(where + ": names " + call + " beyond the open calls"));
+        new TreeSet<>(due.keySet()).stream()
+            .filter(call -> named.containsKey(call) && !due.get(call).equals(named.get(call)))
+            .forEach(call -> offences.add(where + ": " + call + " does \"" + named.get(call)
+                + "\", not \"" + due.get(call) + "\""));
         return offences;
     }
 

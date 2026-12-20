@@ -88,13 +88,15 @@ class PhaseSurfaceIT {
 
         Map<String, Object> read = Mcp.answer(Mcp.call("worklist_read", Map.of("address", address)));
         assertThat(fields(read).get("phase")).as("create makes a draft (D12)").isEqualTo("draft");
-        assertThat(calls(read))
+        assertThat(read.get("address")).isEqualTo(address);
+        assertThat(stepsOf(read))
             .as("a draft opens read, update, relate, unrelate, the tag verbs, submit and "
                 + "discard (Annex A1)")
-            .containsExactly("worklist_read " + address, "worklist_update " + address,
+            .containsExactlyElementsOf(NextSteps.of(address, List.of(
+                "worklist_read " + address, "worklist_update " + address,
                 "worklist_relate " + address, "worklist_unrelate " + address,
                 "worklist_tag_attach " + address, "worklist_tag_detach " + address,
-                "worklist_submit " + address, "worklist_discard " + address);
+                "worklist_submit " + address, "worklist_discard " + address)));
 
         Map<String, Object> submitted = Submitted.overMcp(read);
         assertThat(fields(submitted).get("phase")).isEqualTo("open");
@@ -178,7 +180,7 @@ class PhaseSurfaceIT {
         assertThat(refused.jsonPath().getList("data.next.call", String.class))
             .as("start is refused, and so it is not among the open calls")
             .isNotEmpty()
-            .noneMatch(call -> call.startsWith("start "));
+            .doesNotContain("start");
     }
 
     // ====================================================================
@@ -200,9 +202,10 @@ class PhaseSurfaceIT {
         @SuppressWarnings("unchecked")
         Map<String, Object> data = (Map<String, Object>) refusal.get("data");
         assertThat(data.get("state")).as("the refusal names the state").isEqualTo("open");
-        assertThat(callsOf(data))
+        assertThat(stepsOf(data))
             .as("and the calls open on the item, close among them")
-            .contains("worklist_close " + address, "worklist_update " + address);
+            .containsAll(NextSteps.of(address, List.of("worklist_close " + address,
+                "worklist_update " + address)));
 
         Map<String, Object> within = Mcp.answer(Mcp.call("worklist_update", Map.of(
             "address", address, "conflict_token", open.get("conflict_token"),
@@ -231,9 +234,9 @@ class PhaseSurfaceIT {
         @SuppressWarnings("unchecked")
         Map<String, Object> data = (Map<String, Object>) refusal.get("data");
         assertThat(data.get("state")).as("the refusal names the state (D8)").isEqualTo("open");
-        assertThat(callsOf(data))
+        assertThat(stepsOf(data))
             .as("and the open calls, the addendum among them")
-            .contains("worklist_addendum " + address);
+            .containsAll(NextSteps.of(address, List.of("worklist_addendum " + address)));
 
         Response rest = given().contentType(ContentType.JSON)
             .header("If-Match", "\"" + open.get("conflict_token") + "\"")
@@ -242,9 +245,9 @@ class PhaseSurfaceIT {
         assertThat(rest.statusCode()).as(rest.asString()).isEqualTo(409);
         assertThat(rest.jsonPath().getString("reason")).isEqualTo("TRANSITION_REFUSED");
         assertThat(rest.jsonPath().getString("data.state")).isEqualTo("open");
-        assertThat(rest.jsonPath().getList("data.next.call", String.class))
+        assertThat(AnswerChecks.steps(rest.jsonPath().get("data.next")))
             .as("REST names the calls in its own verb names")
-            .contains("addendum " + address);
+            .containsAll(NextSteps.of(address, List.of("addendum " + address)));
     }
 
     @Test
@@ -287,7 +290,7 @@ class PhaseSurfaceIT {
         assertThat(refused.jsonPath().getString("data.state")).isEqualTo("draft");
         assertThat(refused.jsonPath().getList("data.next.call", String.class))
             .as("a draft is edited: the addendum is no call of it")
-            .noneMatch(call -> call.startsWith("addendum "));
+            .doesNotContain("addendum");
 
         Response elsewhere = given().contentType(ContentType.JSON)
             .body(Map.of("text", "on an iteration"))
@@ -309,15 +312,9 @@ class PhaseSurfaceIT {
         return (Map<String, Object>) answer.get("fields");
     }
 
-    private static List<String> calls(Map<String, Object> answer) {
-        return callsOf(answer);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<String> callsOf(Map<String, Object> holder) {
-        return ((List<Map<String, Object>>) holder.get("next")).stream()
-            .map(step -> String.valueOf(step.get("call")))
-            .toList();
+    /** The steps under {@code next} of an answer or of a refusal's data. */
+    private static List<AnswerChecks.Step> stepsOf(Map<String, Object> holder) {
+        return AnswerChecks.steps(holder.get("next"));
     }
 
     private static String numberOf(String address) {
