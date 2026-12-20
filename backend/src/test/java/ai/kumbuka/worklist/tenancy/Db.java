@@ -129,6 +129,13 @@ public final class Db {
         }
     }
 
+    /** Runs one statement and answers the rows it changed. */
+    public static int update(Connection c, String sql) throws SQLException {
+        try (Statement s = c.createStatement()) {
+            return s.executeUpdate(sql);
+        }
+    }
+
     /**
      * Insert an item directly, bypassing the ORM, under the tenant named.
      * Used to plant rows a later read must or must not see.
@@ -154,10 +161,10 @@ public final class Db {
         long workstream = workstreamNumber(c, ensureDefaultWorkstream(c, tenant, scope));
         try (var st = c.prepareStatement("""
                 INSERT INTO worklist.item
-                    (tenant_id, scope_id, title, status_pk, number, workstream_number)
+                    (tenant_id, scope_id, title, status_pk, number, workstream_number, changed_at)
                 VALUES (?::uuid, ?::uuid, ?, ?,
                     (SELECT coalesce(max(number), 0) + 1 FROM worklist.item
-                      WHERE tenant_id = ?::uuid AND scope_id = ?::uuid), ?)
+                      WHERE tenant_id = ?::uuid AND scope_id = ?::uuid), ?, now())
                 RETURNING id
                 """)) {
             st.setString(1, tenant.toString());
@@ -260,10 +267,10 @@ public final class Db {
         }
         try (var st = c.prepareStatement("""
                 INSERT INTO worklist.workstream
-                    (tenant_id, scope_id, number, token, description, is_default)
+                    (tenant_id, scope_id, number, token, description, is_default, updated_at)
                 VALUES (?::uuid, ?::uuid, 1, 'default',
                     'test-fixture default workstream — the intake landing of every '
-                        || 'row a fixture plants directly', true)
+                        || 'row a fixture plants directly', true, now())
                 RETURNING id
                 """)) {
             st.setString(1, tenant.toString());
