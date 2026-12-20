@@ -165,6 +165,17 @@ public final class AddressParser {
     }
 
     /**
+     * The complete address a call named, from its parts as they arrived:
+     * {@code worklist://<scope>/<view>/<id>}, and {@code /<item>} where it
+     * names a membership. The address the open calls of a refusal are named
+     * against (C6.2).
+     */
+    public static String render(String scope, String view, String id, @Nullable String member) {
+        String head = SCHEME + "://" + scope + "/" + view + "/" + id;
+        return member == null ? head : head + "/" + member;
+    }
+
+    /**
      * The address of one view's collection, {@code worklist://<scope>/<view>}.
      *
      * <p>A truncated address, and the one named exception to "every address

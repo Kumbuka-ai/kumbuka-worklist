@@ -96,18 +96,55 @@ public final class PageCursor {
     static Position decode(String cursor, UUID scopeId, String view,
                            Map<QueryFilter, Object> filters, SortKey sort,
                            SortKey.Direction direction) {
+        Formed formed = formed(cursor);
+        List<String> parts = formed.parts();
+        refuseForeign(parts.get(1), fingerprint(scopeId.toString()));
+        refuseForeign(parts.get(2), view);
+        refuseForeign(parts.get(3), fingerprint(filters));
+        refuseForeign(parts.get(4), sort.wireName());
+        refuseForeign(parts.get(5), direction.wireName());
+        return formed.at();
+    }
+
+    /**
+     * Refuses a cursor this service cannot have handed out, by its form alone:
+     * what can be decided without the scope it is passed back to (C1.3).
+     *
+     * @throws WorklistException {@code CURSOR_MALFORMED} for a cursor of no
+     *         form this service writes
+     */
+    static void requireFormed(String cursor) {
+        formed(cursor);
+    }
+
+    /**
+     * The fields of a cursor in the form this service writes: version
+     * {@value #VERSION}, {@value #FIELDS} fields, a sort it declares and a
+     * position that sort can lead with. The position is read against the sort
+     * the cursor carries itself, so the check needs neither the scope nor the
+     * query; {@link #decode} then binds the sort to the query's.
+     *
+     * @throws WorklistException {@code CURSOR_MALFORMED} for any other text
+     */
+    private static Formed formed(String cursor) {
         String[] parts = plain(cursor).split("\\|", -1);
         if (parts.length != FIELDS || !VERSION.equals(parts[0])) {
             throw malformed();
         }
-        refuseForeign(parts[1], fingerprint(scopeId.toString()));
-        refuseForeign(parts[2], view);
-        refuseForeign(parts[3], fingerprint(filters));
-        refuseForeign(parts[4], sort.wireName());
-        refuseForeign(parts[5], direction.wireName());
-        return position(sort, parts[6], parts[7]).orElseThrow(PageCursor::malformed);
+        SortKey carried = SortKey.named(parts[4]).orElseThrow(PageCursor::malformed);
+        return new Formed(List.of(parts), position(carried, parts[6], parts[7])
+            .orElseThrow(PageCursor::malformed));
     }
 
+    /** A cursor's fields, and the position they name under the sort they name. */
+    private record Formed(List<String> parts, Position at) {
+    }
+
+    /**
+     * The position a sort leads with: the number for {@code id}, an instant
+     * for {@code created_at}, a rank for {@code rank}, then the number, a whole
+     * number from 1; under {@code id} the two are the same.
+     */
     private static Optional<Position> position(SortKey sort, String lead, String number) {
         try {
             long n = Long.parseLong(number);

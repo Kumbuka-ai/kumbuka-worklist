@@ -78,20 +78,25 @@ public final class Payloads {
      *                  assistant surface names them (C6.2)
      */
     public static ObjectPayload of(String scope, VerbSurface.Result result, boolean toolNames) {
-        return new ObjectPayload(AddressParser.render(scope, result.address()),
-            worded(result.fields()), result.conflictToken().orElse(null),
-            next(scope, result.next(), toolNames));
+        String address = AddressParser.render(scope, result.address());
+        return new ObjectPayload(address, worded(result.fields()),
+            result.conflictToken().orElse(null),
+            next(scope, result.next(), toolNames, address));
     }
 
     /**
-     * The open calls, as {@code next} carries them: the call in the names of
-     * the caller's surface, and the sentence of what it does.
+     * The open calls, as {@code next} carries them: the call by its name on
+     * the caller's surface, and the sentence of what it does, which names
+     * where the call is made wherever that is not {@code here} (C6.2).
+     *
+     * @param here the complete address the answer is about: the object it
+     *             stands at, or the address a refused call named
      */
     public static List<NextPayload> next(String scope, List<VerbSurface.NextStep> steps,
-                                         boolean toolNames) {
+                                         boolean toolNames, String here) {
         NextStepTexts texts = MessageBundles.get(NextStepTexts.class);
         return steps.stream()
-            .map(step -> new NextPayload(step.call(scope, toolNames), step.does().apply(texts)))
+            .map(step -> new NextPayload(step.call(toolNames), step.does(texts, scope, here)))
             .toList();
     }
 

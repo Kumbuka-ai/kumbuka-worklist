@@ -109,21 +109,26 @@ class StateRefusalIT {
         offences.addAll(AnswerChecks.stateRefusalOffences("update of a closed iteration",
             Mcp.refusal(Mcp.call("worklist_update", Map.of("address", iteration,
                 "conflict_token", token(iteration), "fields", Map.of("motto", "again")))),
-            "TRANSITION_REFUSED", "closed", List.of("worklist_read " + iteration), List.of()));
+            "TRANSITION_REFUSED", "closed",
+            NextSteps.of(iteration, List.of("worklist_read " + iteration)), List.of()));
         offences.addAll(AnswerChecks.stateRefusalOffences("a second close",
             Mcp.refusal(Mcp.call("worklist_close", Map.of("address", iteration,
                 "conflict_token", token(iteration), "produced", "again"))),
-            "TRANSITION_REFUSED", "closed", List.of("worklist_read " + iteration), List.of()));
+            "TRANSITION_REFUSED", "closed",
+            NextSteps.of(iteration, List.of("worklist_read " + iteration)), List.of()));
         offences.addAll(AnswerChecks.stateRefusalOffences("update of a membership",
             Mcp.refusal(Mcp.call("worklist_update", Map.of("address", member,
                 "conflict_token", token(iteration),
                 "fields", Map.of("membership_status", "dropped")))),
-            "TRANSITION_REFUSED", "closed", List.of("worklist_read " + member), List.of()));
+            "TRANSITION_REFUSED", "closed",
+            NextSteps.of(member, List.of("worklist_read " + member)), List.of()));
         offences.addAll(AnswerChecks.stateRefusalOffences("a plan into it",
             Mcp.refusal(Mcp.call("worklist_plan", Map.of(
                 "address", iteration + "/" + number(other),
                 "conflict_token", token(iteration)))),
-            "TRANSITION_REFUSED", "closed", List.of("worklist_read " + iteration), List.of()));
+            "TRANSITION_REFUSED", "closed", List.of(NextSteps.TOOLS.elsewhere("read",
+                "Reads the object at this address as it stands now.", List.of(iteration))),
+            List.of()));
 
         String rest = "/api/" + iteration.substring("worklist://".length());
         Response overRest = given().contentType(ContentType.JSON)
@@ -132,7 +137,7 @@ class StateRefusalIT {
         assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(409);
         offences.addAll(AnswerChecks.stateRefusalOffences("over REST",
             overRest.jsonPath().getMap("$"), "TRANSITION_REFUSED", "closed",
-            List.of("read " + iteration), List.of()));
+            NextSteps.of(iteration, List.of("read " + iteration)), List.of()));
 
         assertThat(offences)
             .as("a refusal by state names the state and the calls still open on the object")
@@ -149,18 +154,18 @@ class StateRefusalIT {
         offences.addAll(AnswerChecks.stateRefusalOffences("update of a closed milestone",
             Mcp.refusal(Mcp.call("worklist_update", Map.of("address", milestone,
                 "conflict_token", token(milestone), "fields", Map.of("title", "again")))),
-            "TRANSITION_REFUSED", "closed", List.of("worklist_read " + milestone),
-            List.of()));
+            "TRANSITION_REFUSED", "closed",
+            NextSteps.of(milestone, List.of("worklist_read " + milestone)), List.of()));
         offences.addAll(AnswerChecks.stateRefusalOffences("reopening a closed milestone",
             Mcp.refusal(Mcp.call("worklist_update", Map.of("address", milestone,
                 "conflict_token", token(milestone), "fields", Map.of("status", "active")))),
-            "TRANSITION_REFUSED", "closed", List.of("worklist_read " + milestone),
-            List.of()));
+            "TRANSITION_REFUSED", "closed",
+            NextSteps.of(milestone, List.of("worklist_read " + milestone)), List.of()));
         offences.addAll(AnswerChecks.stateRefusalOffences("a second close of a milestone",
             Mcp.refusal(Mcp.call("worklist_close", Map.of("address", milestone,
                 "conflict_token", token(milestone)))),
-            "TRANSITION_REFUSED", "closed", List.of("worklist_read " + milestone),
-            List.of()));
+            "TRANSITION_REFUSED", "closed",
+            NextSteps.of(milestone, List.of("worklist_read " + milestone)), List.of()));
 
         Response overRest = given().contentType(ContentType.JSON)
             .header("If-Match", "\"" + token(milestone) + "\"")
@@ -169,7 +174,7 @@ class StateRefusalIT {
         assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(409);
         offences.addAll(AnswerChecks.stateRefusalOffences("over REST",
             overRest.jsonPath().getMap("$"), "TRANSITION_REFUSED", "closed",
-            List.of("read " + milestone), List.of()));
+            NextSteps.of(milestone, List.of("read " + milestone)), List.of()));
 
         assertThat(offences)
             .as("a closed milestone takes no write, and the refusal names its state and read")
@@ -195,18 +200,19 @@ class StateRefusalIT {
         offences.addAll(AnswerChecks.stateRefusalOffences("update of a closed item",
             Mcp.refusal(Mcp.call("worklist_update", Map.of("address", item,
                 "conflict_token", token(item), "fields", Map.of("title", "again")))),
-            "TRANSITION_REFUSED", "closed", List.of("worklist_read " + item), List.of()));
+            "TRANSITION_REFUSED", "closed",
+            NextSteps.of(item, List.of("worklist_read " + item)), List.of()));
 
         String draft = address(create(Selector.ITEM, Map.of("title", "a draft",
             "status", OPEN)));
         offences.addAll(AnswerChecks.stateRefusalOffences("a closed status on a draft",
             Mcp.refusal(Mcp.call("worklist_update", Map.of("address", draft,
                 "conflict_token", token(draft), "fields", Map.of("status", DONE)))),
-            "TRANSITION_REFUSED", "draft", List.of("worklist_read " + draft,
+            "TRANSITION_REFUSED", "draft", NextSteps.of(draft, List.of("worklist_read " + draft,
                 "worklist_update " + draft, "worklist_relate " + draft,
                 "worklist_unrelate " + draft, "worklist_tag_attach " + draft,
                 "worklist_tag_detach " + draft, "worklist_submit " + draft,
-                "worklist_discard " + draft), List.of()));
+                "worklist_discard " + draft)), List.of()));
 
         assertThat(offences)
             .as("a refusal by state on an item names its phase and the calls open in it")
@@ -226,17 +232,27 @@ class StateRefusalIT {
 
         Map<String, Object> refusal = Mcp.refusal(Mcp.call("worklist_close", Map.of(
             "address", iteration, "conflict_token", token(iteration), "produced", "early")));
-        List<String> open = AnswerChecks.calls(Mcp.answer(Mcp.call("worklist_read",
-            Map.of("address", iteration))).get("next"));
+        // The calls open on an open iteration, as the declaration of the
+        // iteration's verbs words them (OpenCallService): read, update and
+        // close at its address, plan at its address while it has room -- one
+        // membership of many -- and advance at the iteration collection while
+        // an open iteration other than the current one stands. No class here
+        // advances, so the scope works no current iteration and this one is
+        // such an iteration.
+        List<AnswerChecks.Step> expected = NextSteps.of(iteration, List.of(
+            "worklist_read " + iteration, "worklist_update " + iteration,
+            "worklist_close " + iteration, "worklist_plan " + iteration,
+            "worklist_advance worklist://" + SCOPE + "/" + Selector.ITERATION));
 
-        assertThat(open).as("the iteration's own read names what is open on it")
-            .contains("worklist_read " + iteration, "worklist_update " + iteration,
-                "worklist_close " + iteration, "worklist_plan " + iteration);
         assertThat(AnswerChecks.stateRefusalOffences("close with a live membership", refusal,
-                "ITERATION_INCOMPLETE", "open", open, List.of(member)))
+                "ITERATION_INCOMPLETE", "open", expected, List.of(member)))
             .as("the refusal keeps its own code, names the open state and the open calls, "
                 + "and the live memberships under children")
             .isEmpty();
+        assertThat(AnswerChecks.steps(Mcp.answer(Mcp.call("worklist_read",
+                Map.of("address", iteration))).get("next")))
+            .as("and the iteration's own read names the same calls")
+            .containsExactlyInAnyOrderElementsOf(expected);
     }
 
     // =======================================================================

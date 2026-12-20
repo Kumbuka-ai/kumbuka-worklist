@@ -104,6 +104,24 @@ public record QuerySpec(@Nullable Object filter, @Nullable Object pageSize, @Nul
     }
 
     /**
+     * Refuses what is wrong with the paging and the filter's form before any
+     * scope is resolved: a name that is no argument, a filter that is no map,
+     * a page size outside its bounds, a direction that is none, a cursor of
+     * no form this service writes. Each is decided without knowing the scope
+     * and so says nothing about it (C1.3); {@link #pageFor} decides the rest,
+     * which depends on the view or the scope.
+     *
+     * @throws WorklistException as {@link #pageFor} does, for these faults
+     */
+    public void requireFormed() {
+        refuseUntaken(untaken);
+        filterOf(filter);
+        pageSizeOf(pageSize);
+        directionOf(direction);
+        cursorOf(after).ifPresent(PageCursor::requireFormed);
+    }
+
+    /**
      * The query read and checked against one view of one scope: no untaken
      * argument, every filter name declared, every value in its form, the page
      * size in range, the sort declared, the cursor one this query

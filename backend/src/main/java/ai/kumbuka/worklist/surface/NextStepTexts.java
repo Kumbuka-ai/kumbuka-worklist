@@ -76,4 +76,21 @@ public interface NextStepTexts {
     /** What {@code close} does on an item. */
     @Message
     String closeItem();
+
+    /**
+     * The words before the one address a call is made at, where that is
+     * another address than the answer's own (C6.2). The address follows from
+     * the surface, which renders it; it takes no placeholder, since an
+     * address is none of the placeholder types of C12.3.
+     */
+    @Message
+    String callAt();
+
+    /**
+     * The words before the addresses a call is made at, where it is made at
+     * several other addresses than the answer's own (C6.2); the addresses
+     * follow, ascending, as for {@link #callAt()}.
+     */
+    @Message
+    String callAtOneOf();
 }

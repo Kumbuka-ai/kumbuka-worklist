@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>The lease's members are {@link AnswerChecks#LEASE_MEMBERS}; the five
  * calls that left the surface and the lease's four codes are written here.
  * The store no longer holds a lease either: V31 dropped its table, and
- * {@code SchemaConstraintIT} and {@code ServiceRolePrivilegeIT} assert its
+ * {@code SchemaConstraintIT} and {@code SchemaRelationInventoryIT} assert its
  * absence from the catalog. What is probed here is the surface: that nothing
  * of a lease reaches a caller.
  */

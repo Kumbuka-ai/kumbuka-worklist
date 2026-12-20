@@ -10,7 +10,6 @@ package ai.kumbuka.worklist.surface;
 import ai.kumbuka.security.contract.CallFacts;
 import ai.kumbuka.worklist.domain.WorklistException;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -30,7 +29,8 @@ import java.util.stream.Collectors;
  *       scope it may address sees no scope of this service, and a call that
  *       names one is answered {@code NOT_FOUND}.</li>
  *   <li>A call whose permissions here are read permissions only is told so:
- *       {@code SCOPE_READ_ONLY}.</li>
+ *       {@code SCOPE_READ_ONLY}, whose {@code data} carries {@code attempted}
+ *       alone, as its row of the shared code table names no member.</li>
  *   <li>Every other call holds some permission of this service and not the one
  *       the door declares: {@code ROLE_INSUFFICIENT}.</li>
  * </ul>
@@ -47,9 +47,6 @@ public final class PermissionRefusal {
     /** The act every read permission ends in. */
     private static final String READ = ".read";
 
-    /** The argument a refusal about the addressed scope names. */
-    private static final String SCOPE_ARGUMENT = "scope";
-
     private PermissionRefusal() {
         // One mapping and nothing to instantiate.
     }
@@ -65,9 +62,8 @@ public final class PermissionRefusal {
         if (held.isEmpty() || facts.get().scopes().isEmpty()) {
             return new WorklistException(WorklistException.Reason.SCOPE_UNRESOLVED);
         }
-        return held.stream().allMatch(permission -> permission.endsWith(READ))
-            ? new WorklistException(WorklistException.Reason.SCOPE_READ_ONLY,
-                List.of(SCOPE_ARGUMENT))
-            : new WorklistException(WorklistException.Reason.ROLE_INSUFFICIENT);
+        return new WorklistException(held.stream().allMatch(permission -> permission.endsWith(READ))
+            ? WorklistException.Reason.SCOPE_READ_ONLY
+            : WorklistException.Reason.ROLE_INSUFFICIENT);
     }
 }

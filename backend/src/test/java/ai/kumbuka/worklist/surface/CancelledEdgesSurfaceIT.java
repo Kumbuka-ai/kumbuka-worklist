@@ -208,10 +208,14 @@ class CancelledEdgesSurfaceIT {
             "address", address(source),
             "conflict_token", fields(related).get("conflict_token"))));
         assertThat(fields(started).get("phase")).isEqualTo("in_progress");
-        assertThat(callsOf(started))
+        assertThat(started.get("address")).isEqualTo(address(source));
+        assertThat(AnswerChecks.calls(started.get("next")))
             .as("the open calls in progress name no unrelate (Annex A1)")
-            .doesNotContain("worklist_unrelate " + address(source))
-            .contains("worklist_relate " + address(source));
+            .doesNotContain("worklist_unrelate");
+        assertThat(AnswerChecks.steps(started.get("next")))
+            .as("and name relate, at the item's own address")
+            .containsAll(NextSteps.of(address(source),
+                List.of("worklist_relate " + address(source))));
 
         Map<String, Object> refusal = Mcp.refusal(Mcp.call("worklist_unrelate", Map.of(
             "address", address(source), "conflict_token", fields(started).get("conflict_token"),
@@ -221,10 +225,13 @@ class CancelledEdgesSurfaceIT {
         Map<String, Object> data = (Map<String, Object>) refusal.get("data");
         assertThat(data.get("state")).as("the refusal names the state (D8)")
             .isEqualTo("in_progress");
-        assertThat(callsOf(data))
-            .as("and the open calls: return is the way out, unrelate is none of them")
-            .contains("worklist_return " + address(source))
-            .doesNotContain("worklist_unrelate " + address(source));
+        assertThat(AnswerChecks.steps(data.get("next")))
+            .as("and the open calls: return is the way out, at the item's own address")
+            .containsAll(NextSteps.of(address(source),
+                List.of("worklist_return " + address(source))));
+        assertThat(AnswerChecks.calls(data.get("next")))
+            .as("and unrelate is none of them")
+            .doesNotContain("worklist_unrelate");
 
         Response rest = given().contentType(ContentType.JSON)
             .header("If-Match", "\"" + fields(started).get("conflict_token") + "\"")
@@ -282,12 +289,5 @@ class CancelledEdgesSurfaceIT {
     @SuppressWarnings("unchecked")
     private static List<String> offenders(Map<String, Object> refusal) {
         return (List<String>) ((Map<String, Object>) refusal.get("data")).get("offenders");
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<String> callsOf(Map<String, Object> holder) {
-        return ((List<Map<String, Object>>) holder.get("next")).stream()
-            .map(step -> String.valueOf(step.get("call")))
-            .toList();
     }
 }

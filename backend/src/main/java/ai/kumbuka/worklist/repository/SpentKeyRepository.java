@@ -15,7 +15,7 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
-import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -43,34 +43,45 @@ public class SpentKeyRepository {
      * nothing for each other.
      */
     @Transactional
-    public void lockKeyUse(UUID scopeId, String key) {
+    public void lockKeyUse(UUID scopeId, String callerDigest, String key) {
         em.createNativeQuery("""
                 SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(
                     CAST(:lock AS text), 0))) AS held
                 """)
-            .setParameter("lock", lockOf(scopeId, key))
+            .setParameter("lock", lockOf(scopeId, callerDigest, key))
             .getSingleResult();
     }
 
     /**
-     * The text the lock of a key is taken over: the scope, then the key as its
-     * length, a colon and the key, so that no two pairs write the same text
-     * whatever characters a key carries.
+     * The text the lock of a key is taken over: the scope, the caller's digest,
+     * then the key as its length, a colon and the key, so that no two triples
+     * write the same text whatever characters a key carries.
      */
-    static String lockOf(UUID scopeId, String key) {
-        return "worklist.idempotency_key:" + scopeId + ":" + key.length() + ":" + key;
+    static String lockOf(UUID scopeId, String callerDigest, String key) {
+        return "worklist.idempotency_key:" + scopeId + ":" + callerDigest + ":" + key.length()
+            + ":" + key;
     }
 
-    /** The row a key was spent under in a scope, if it was. */
+    /**
+     * The rows that speak for a caller's key in a scope: the caller's own row
+     * first, then the row written without a caller, where either exists.
+     *
+     * <p>A row without a caller was written by V25 or by an image before V37,
+     * which recorded no caller. It stays the key's for every caller that sends
+     * the key in the scope, as V25 kept it, until it expires; the caller that
+     * spends the key after it writes over it ({@code IdempotencyService}).
+     */
     @Transactional
-    public Optional<SpentKey> byKey(UUID scopeId, String key) {
+    public List<SpentKey> byKey(UUID scopeId, String callerDigest, String key) {
         return em.createQuery(
-                "SELECT k FROM SpentKey k WHERE k.scopeId = :scope AND k.key = :key",
+                "SELECT k FROM SpentKey k WHERE k.scopeId = :scope AND k.key = :key "
+                    + "AND (k.callerDigest = :caller OR k.callerDigest IS NULL) "
+                    + "ORDER BY CASE WHEN k.callerDigest IS NULL THEN 1 ELSE 0 END",
                 SpentKey.class)
             .setParameter("scope", scopeId)
+            .setParameter("caller", callerDigest)
             .setParameter("key", key)
-            .getResultStream()
-            .findFirst();
+            .getResultList();
     }
 
     /** Spends a key: inserts its row and flushes, so the table's constraints answer here. */

@@ -1,0 +1,147 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The probe fixture of the worklist service (the kit's README, "The probe
+# fixture" and "The database probes"): which calls of the image play which
+# role, the scopes the writer of the kit realm sees and does not see and the
+# locked one, what a deployment lays down before the service starts and after
+# it, and the table privileges of the runtime role.
+scopes:
+  visible: probe-worklist     # tenant A; every member of the kit realm sees it
+  invisible: other-worklist   # tenant B; its member sees it, no member of A does
+  locked: locked-worklist     # tenant A, locked; the writer and the reader see it
+addresses:
+  absent: worklist://probe-worklist/item/999999
+  invisible: worklist://other-worklist/item/1
+database:
+  # As the superuser of the database, before the image starts: what a
+  # deployment provisions. The platform chain of kumbuka-server, file for file
+  # as its release ships it (unpacked by the build, see pom.xml), which creates
+  # the platform's runtime role kumbuka and this service's runtime role
+  # kumbuka_worklist; the owner sweep of a deployment; the migrator of the
+  # schema worklist.
+  before:
+    - probe/platform-chain/db/migration/V1__init.sql
+    - probe/platform-chain/db/migration/V2__scope_settings_source.sql
+    - probe/platform-chain/db/migration/V3__tenancy_rls.sql
+    - probe/platform-chain/db/migration/V4__team_settings_surrogate_pk.sql
+    - probe/platform-chain/db/migration/V6__scope_stats_projection.sql
+    - probe/platform-chain/db/migration/V7__team_alias.sql
+    - probe/platform-chain/db/migration/V8__memory_reference.sql
+    - probe/platform-chain/db/migration/V9__user_account_muted.sql
+    - probe/platform-chain/db/migration/V10__memory_content_length.sql
+    - probe/platform-chain/db/migration/V11__user_account_locale.sql
+    - probe/platform-chain/db/migration/V12__memory_protected.sql
+    - probe/platform-chain/db/migration/V13__backfill_owner_subject_to_sub.sql
+    - probe/platform-chain/db/migration/V14__governance_audit.sql
+    - probe/platform-chain/db/migration/V15__user_account_onboarding.sql
+    - probe/platform-chain/db/migration/V16__contentunit_mnemonic_head.sql
+    - probe/platform-chain/db/migration/V17__user_account_first_mcp_connected_at.sql
+    - probe/platform-chain/db/migration/V18__user_account_settings.sql
+    - probe/platform-chain/db/migration/V19__content_unit_channel_and_deleted_flag.sql
+    - probe/platform-chain/db/migration/V20__drop_protected_delete_block.sql
+    - probe/platform-chain/db/migration/V21__platform_tenancy_directory.sql
+    - probe/platform-chain/db/migration/V22__memory_service_directory_reader.sql
+    - probe/platform-chain/db/migration/V23__relocate_to_platform.sql
+    - probe/platform-chain/db/migration/V24__platform_read_contract.sql
+    - probe/platform-chain/db/migration/V25__core_runtime_role_executes_alias_resolution.sql
+    - probe/platform-chain/db/migration/V26__platform_tag_vocabulary.sql
+    - probe/platform-owners.sql
+    - probe/migrator.sql
+  # As the superuser, once the image is ready: the directory of both tenants;
+  # the four scopes opened by this service's bootstrap script, as the
+  # migrator with the tenant bound (written by the build, see pom.xml); and
+  # rows of both tenants in every tenant-bound table.
+  after:
+    - probe/directory.sql
+    - probe/open/probe-worklist.sql
+    - probe/open/locked-worklist.sql
+    - probe/open/seed-worklist.sql
+    - probe/open/other-worklist.sql
+    - probe/seed.sql
+  # The table privileges of kumbuka_worklist: SELECT, INSERT and UPDATE on
+  # every table of the schema worklist (V2 and the migration that creates each
+  # table), DELETE where a row is removed by design (item, item_criterion,
+  # item_reference, item_relation, item_tag), no UPDATE on the append-only
+  # ledgers (item_fulfilment, item_addendum); SELECT on the two views the
+  # platform publishes to it (V21, V24 and V26 of the platform chain).
+  grants:
+    worklist.attribute_definition: SELECT, INSERT, UPDATE
+    worklist.attribute_option: SELECT, INSERT, UPDATE
+    worklist.idempotency_key: SELECT, INSERT, UPDATE
+    worklist.item: SELECT, INSERT, UPDATE, DELETE
+    worklist.item_addendum: SELECT, INSERT
+    worklist.item_criterion: SELECT, INSERT, UPDATE, DELETE
+    worklist.item_fulfilment: SELECT, INSERT
+    worklist.item_reference: SELECT, INSERT, UPDATE, DELETE
+    worklist.item_relation: SELECT, INSERT, UPDATE, DELETE
+    worklist.item_status: SELECT, INSERT, UPDATE
+    worklist.item_tag: SELECT, INSERT, UPDATE, DELETE
+    worklist.iteration: SELECT, INSERT, UPDATE
+    worklist.iteration_membership: SELECT, INSERT, UPDATE
+    worklist.milestone: SELECT, INSERT, UPDATE
+    worklist.number_space: SELECT, INSERT, UPDATE
+    worklist.relation_type: SELECT, INSERT, UPDATE
+    worklist.scope_setting: SELECT, INSERT, UPDATE
+    worklist.scope_usage: SELECT, INSERT, UPDATE
+    worklist.selector: SELECT, INSERT, UPDATE
+    worklist.view_preference: SELECT, INSERT, UPDATE
+    worklist.workstream: SELECT, INSERT, UPDATE
+    platform.scope_access: SELECT
+    platform.tag_access: SELECT
+# The calls on items, the one view every probe can create, read, change and
+# list. No remove: the worklist withdraws nothing since the cut of its
+# scheme's target; an item leaves its phase by a transition (discard, close)
+# and stays readable at its address, which is not the removal the role means.
+calls:
+  create:
+    rest:
+      method: POST
+      path: /api/{scope}/item
+      body:
+        title: probe {unique}
+        status: open
+    mcp:
+      tool: worklist_create
+      arguments:
+        scope: "{scope}"
+        selector: item
+        fields:
+          title: probe {unique}
+          status: open
+  read:
+    rest:
+      method: GET
+      path: "{path}"
+    mcp:
+      tool: worklist_read
+      arguments:
+        address: "{address}"
+  update:
+    rest:
+      method: PATCH
+      path: "{path}"
+      body:
+        title: changed {unique}
+    mcp:
+      tool: worklist_update
+      arguments:
+        address: "{address}"
+        fields:
+          title: changed {unique}
+  list:
+    rest:
+      method: GET
+      path: /api/{scope}/item
+    mcp:
+      tool: worklist_query
+      arguments:
+        scope: "{scope}"
+        selector: item
+# The members the service assigns to every item it creates, which differ
+# between two otherwise equal creates: its number in the scope's number space,
+# and its identity.
+assigned: [fields.number, fields.id]

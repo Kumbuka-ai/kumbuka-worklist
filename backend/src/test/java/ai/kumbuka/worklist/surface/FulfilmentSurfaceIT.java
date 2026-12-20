@@ -246,9 +246,9 @@ class FulfilmentSurfaceIT {
     @Test
     void book_is_open_to_a_writer_and_neither_named_to_nor_taken_from_a_reader() {
         long item = createItem(1);
-        assertThat(read(item).jsonPath().getList("next.call", String.class))
+        assertThat(AnswerChecks.steps(read(item).jsonPath().get("next")))
             .as("a caller holding worklist.item.update is named book on the item")
-            .contains("book " + address(item));
+            .containsAll(NextSteps.of(address(item), List.of("book " + address(item))));
 
         SurfaceFixture.asReader(identity);
         Response asReader = read(item);
@@ -256,9 +256,10 @@ class FulfilmentSurfaceIT {
             List.of(Map.of("criterion", 1, "status", "met", "evidence", "x"))));
         SurfaceFixture.asMember(identity);
 
-        assertThat(asReader.jsonPath().getList("next.call", String.class))
+        assertThat(AnswerChecks.steps(asReader.jsonPath().get("next")))
             .as("a caller holding the reader role alone is named the reading calls alone")
-            .containsExactly("read " + address(item));
+            .containsExactlyElementsOf(NextSteps.of(address(item),
+                List.of("read " + address(item))));
         refused.then().statusCode(403);
         assertThat(refused.jsonPath().getString("reason")).isEqualTo("SCOPE_READ_ONLY");
         assertThat(read(item).jsonPath().getList("fields.fulfilment")).isEmpty();
@@ -280,7 +281,7 @@ class FulfilmentSurfaceIT {
         assertThat(created.jsonPath().getList("next.call", String.class))
             .as("a draft is named its calls, and no book among them")
             .isNotEmpty()
-            .doesNotContain("book " + address(draft));
+            .doesNotContain("book");
 
         Response refused = bookOverRest(draft, Map.of("instance", INSTANCE, "entries",
             List.of(Map.of("criterion", 1, "status", "met", "evidence", "x"))));

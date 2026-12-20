@@ -219,10 +219,11 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
                 return RefusalPayload.stale(e, attempted,
                     Payloads.of(at.scope(), now.get(), context.toolNames()));
             }
+            String here = AddressParser.render(at.scope(), at.view(), at.id(), at.member());
             return insufficient
-                ? RefusalPayload.withNext(e, attempted, at.scope(), now.get(),
+                ? RefusalPayload.withNext(e, attempted, at.scope(), here, now.get(),
                     context.toolNames())
-                : RefusalPayload.byState(e, attempted, at.scope(), now.get(),
+                : RefusalPayload.byState(e, attempted, at.scope(), here, now.get(),
                     context.toolNames());
         }
 

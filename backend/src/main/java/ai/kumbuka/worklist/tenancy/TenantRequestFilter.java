@@ -10,6 +10,7 @@ package ai.kumbuka.worklist.tenancy;
 import jakarta.annotation.Priority;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Priorities;
+import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.container.ContainerResponseContext;
@@ -25,6 +26,22 @@ import java.util.UUID;
  * the unbind failed because a binding of the request was left open, and where
  * no handle is stored to close. A binding whose handle could not be stored
  * does not outlive the request filter.
+ *
+ * <p>The resolver fails in one of two ways, and the filter tells them apart.
+ * A {@link WebApplicationException} -- {@code NotAuthorizedException},
+ * {@code ForbiddenException} and their kin -- is a refusal of a request that
+ * is not entitled to a tenant or cannot be assigned one: the filter throws it
+ * unchanged, and the request is refused at the HTTP boundary. A resolver that
+ * means to refuse a request throws one. Any other {@link RuntimeException} is
+ * a technical failure, such as the tenant directory's database being out of
+ * reach: the filter binds nothing, stores no handle and lets the request run
+ * on. An {@link Error} is not caught. Without a binding there is no stand-in
+ * tenant: the next access to the tenant, {@link TenantContext#current()},
+ * asks the resolver again. Where the resolver fails again, that failure
+ * reaches the adapter, which answers it as an unexpected failure (C8.3),
+ * {@code UNEXPECTED_FAILURE} with its reference and the verb, on MCP as a tool
+ * error, instead of the transport failing; where it answers a tenant, the call
+ * runs under that tenant. A call that needs no tenant runs through.
  *
  * <p>Runs after authentication ({@code AUTHENTICATION + 100}) so the security
  * identity is established before the tenant is resolved against it.
@@ -48,7 +65,18 @@ public class TenantRequestFilter implements ContainerRequestFilter, ContainerRes
 
     @Override
     public void filter(ContainerRequestContext requestContext) {
-        UUID tenant = resolver.currentTenant();
+        UUID tenant;
+        try {
+            tenant = resolver.currentTenant();
+        } catch (RuntimeException failure) {
+            if (failure instanceof WebApplicationException) {
+                throw failure;
+            }
+            // A technical failure binds nothing. The next access to the
+            // tenant asks the resolver again; a failure there reaches the
+            // adapter's path, which answers it as an unexpected failure.
+            return;
+        }
         AutoCloseable handle = context.bind(tenant);
         try {
             requestContext.setProperty(CONTEXT_HANDLE, handle);

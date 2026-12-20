@@ -9,6 +9,7 @@ package ai.kumbuka.worklist.surface;
 
 import ai.kumbuka.worklist.domain.AddendumService;
 import ai.kumbuka.worklist.domain.AddressRegistry;
+import ai.kumbuka.worklist.domain.Addressed;
 import ai.kumbuka.worklist.domain.Field;
 import ai.kumbuka.worklist.domain.FulfilmentService;
 import ai.kumbuka.worklist.domain.IdempotencyService;
@@ -33,7 +34,10 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -239,7 +243,7 @@ public class VerbSurface {
             : Map.of(SELECTOR, in.view(), FIELDS, fields));
 
         Optional<Long> first = key.flatMap(given ->
-            idempotency.firstAnswer(in.scopeId(), given, CREATE, digest));
+            idempotency.firstAnswer(in.scopeId(), subject, given, CREATE, digest));
         if (first.isPresent()) {
             PlatformLog.createRepeated(in.scope());
             return opened(in, at(in.view(), produced(in, first.get())));
@@ -269,7 +273,7 @@ public class VerbSurface {
                 }, () -> { });
             default -> throw unreachableView(in.view());
         };
-        key.ifPresent(given -> idempotency.remember(in.scopeId(), given,
+        key.ifPresent(given -> idempotency.remember(in.scopeId(), subject, given,
             new IdempotencyService.Spent(CREATE, digest, in.view(), numberOf(created))));
 
         return opened(in, at(in.view(), created));
@@ -336,6 +340,10 @@ public class VerbSurface {
      */
     @Transactional
     public Listing query(String subject, String rawScope, String rawView, QuerySpec spec) {
+        // The paging and the filter's form are decided before the scope: a
+        // page size or a cursor out of form answers the same on a scope the
+        // caller cannot see as on one it can (C1.3).
+        spec.requireFormed();
         Entry in = entry(subject, rawScope, rawView, view -> entrance::query);
         addresses.requireView(in.scopeId(), in.view());
         PageRequest request = spec.pageFor(in.scopeId(), in.view());
@@ -487,7 +495,13 @@ public class VerbSurface {
         requireWritable(target);
         UUID id = resolve(in, target);
 
-        Map<String, Object> fields = required(body, FIELDS)
+        VerbInput.Fields given = required(body, FIELDS);
+        // A member the view does not declare is a fault of the form of the
+        // arguments and is answered before the token is asked for, after C1.3
+        // and C7.8. A caller who forgot the token and misspelt a field learns
+        // of the field first, as a caller who sent the token does.
+        Field.resolve(addressed(in.view()), given.values());
+        Map<String, Object> fields = given
             .withToken(Field.CONFLICT_TOKEN.canonicalName(), requireToken(conflictToken))
             .values();
 
@@ -769,7 +783,7 @@ public class VerbSurface {
         // call holds the permission to read, as every call an answer names.
         AddressParser.Target pointer = new AddressParser.Target(Selector.ITERATION, null, null);
         List<NextStep> next = in.permissions().contains(WorklistPermission.VIEW_READ)
-            ? List.of(new NextStep(declaredVerb(READ), Selector.ITERATION, pointer,
+            ? List.of(new NextStep(declaredVerb(READ), Selector.ITERATION, List.of(pointer),
                 NextStepTexts::read))
             : List.of();
         return new Result(pointer, setting, next, null);
@@ -1291,18 +1305,43 @@ public class VerbSurface {
                 default -> throw unreachableView(target.view());
             };
         }
-        List<NextStep> next = open.calls().stream()
-            .filter(in::offers)
-            .map(VerbSurface::step)
-            .toList();
+        List<NextStep> next = steps(open.calls().stream().filter(in::offers).toList());
         return new Result(target, answered.fields(), next, open.state());
     }
 
-    /** One open call as the surface names it: its declared verb, its address, its text. */
-    private static NextStep step(OpenCallService.Call call) {
+    /**
+     * The open calls as {@code next} names them: one step per verb, in the
+     * order the verb is first open, with every address it is open at,
+     * ascending (C6.2).
+     */
+    private static List<NextStep> steps(List<OpenCallService.Call> calls) {
+        Map<OpenCallService.Verb, List<OpenCallService.Call>> byVerb = new LinkedHashMap<>();
+        calls.forEach(call -> byVerb.computeIfAbsent(call.verb(), verb -> new ArrayList<>())
+            .add(call));
+        return byVerb.values().stream().map(VerbSurface::step).toList();
+    }
+
+    /** The number of an object a call is made at. */
+    private static long numberAt(OpenCallService.Call call) {
+        return Objects.requireNonNull(call.number());
+    }
+
+    /** The item of a membership; none sorts first. */
+    private static long memberOf(OpenCallService.Call call) {
+        Long member = call.member();
+        return member == null ? 0L : member;
+    }
+
+    /** The calls of one verb as one step: its declared verb, its addresses, its text. */
+    private static NextStep step(List<OpenCallService.Call> calls) {
+        OpenCallService.Call call = calls.get(0);
         VerbName verb = declaredVerb(call.verb().name().toLowerCase(Locale.ROOT));
-        AddressParser.Target at = call.number() == null ? null
-            : new AddressParser.Target(call.view(), call.number(), call.member());
+        List<AddressParser.Target> at = calls.stream()
+            .filter(each -> each.number() != null)
+            .sorted(Comparator.comparingLong(VerbSurface::numberAt)
+                .thenComparingLong(VerbSurface::memberOf))
+            .map(each -> new AddressParser.Target(each.view(), each.number(), each.member()))
+            .toList();
         Function<NextStepTexts, String> does = switch (call.verb()) {
             case READ -> NextStepTexts::read;
             case UPDATE -> NextStepTexts::update;
@@ -1468,6 +1507,16 @@ public class VerbSurface {
         return target;
     }
 
+    /** The thing a write addresses in a view that {@code update} carries. */
+    private static Addressed addressed(String view) {
+        return switch (view) {
+            case Selector.ITEM -> Addressed.ITEM;
+            case Selector.ITERATION -> Addressed.ITERATION;
+            case Selector.MILESTONE -> Addressed.MILESTONE;
+            default -> throw unreachableView(view);
+        };
+    }
+
     private static String requireToken(@Nullable String presented) {
         if (presented == null || presented.isBlank()) {
             throw new SurfaceException(RefusalCode.CONFLICT_TOKEN_MISSING);
@@ -1613,31 +1662,52 @@ public class VerbSurface {
 
     /**
      * One call open to the caller, as an answer names it under {@code next}:
-     * the declared verb, the address it is made at, and the text of what it
-     * does. The adapter words it in the names of the caller's surface (C6.2).
+     * the declared verb, the addresses it is made at, and the text of what it
+     * does. The adapter words it in the names of the caller's surface (C6.2):
+     * the call by its name alone, and where it is made at another address than
+     * the one the answer is about, that address in the text.
      *
-     * @param target the address the call is made at; absent where it is made
-     *               at the view's collection, which only {@code advance} is
+     * @param targets the addresses the call is made at, ascending; empty where
+     *                it is made at the view's collection, which only
+     *                {@code advance} is. More than one where one call has
+     *                several targets: {@code plan} of an item into each open
+     *                iteration with room for it
      */
-    public record NextStep(VerbName verb, String view, AddressParser.@Nullable Target target,
+    public record NextStep(VerbName verb, String view, List<AddressParser.Target> targets,
                            Function<NextStepTexts, String> does) {
 
-        /** The complete address the call is made at, or the view's collection. */
-        public String address(String scope) {
-            return target == null ? AddressParser.renderCollection(scope, view)
-                : AddressParser.render(scope, target);
+        /** The complete addresses the call is made at, or the view's collection. */
+        public List<String> addresses(String scope) {
+            return targets.isEmpty() ? List.of(AddressParser.renderCollection(scope, view))
+                : targets.stream().map(target -> AddressParser.render(scope, target)).toList();
         }
 
         /**
-         * The call as the caller's surface names it: the verb, a space, the
-         * address.
+         * The call as the caller's surface names it, without an address.
          *
          * @param toolNames whether the caller came through the assistant
          *                  surface, which names the tool ({@code worklist_read});
          *                  REST names the verb ({@code read})
          */
-        public String call(String scope, boolean toolNames) {
-            return (toolNames ? SurfaceDeclaration.toolName(verb) : verb.toString()) + " " + address(scope);
+        public String call(boolean toolNames) {
+            return toolNames ? SurfaceDeclaration.toolName(verb) : verb.toString();
+        }
+
+        /**
+         * What the call does, and, where it is made elsewhere than at
+         * {@code here}, where it is made.
+         *
+         * @param here the complete address the answer is about: the object it
+         *             stands at, or the address a refused call named
+         */
+        public String does(NextStepTexts texts, String scope, String here) {
+            List<String> at = addresses(scope);
+            String does = this.does.apply(texts);
+            if (at.equals(List.of(here))) {
+                return does;
+            }
+            return does + " " + (at.size() == 1 ? texts.callAt() : texts.callAtOneOf())
+                + " " + String.join(", ", at) + ".";
         }
     }
 

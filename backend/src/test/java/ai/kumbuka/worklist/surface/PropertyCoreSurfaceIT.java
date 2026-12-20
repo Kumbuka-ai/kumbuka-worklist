@@ -154,9 +154,10 @@ class PropertyCoreSurfaceIT {
         assertThat(refused.jsonPath().getString("data.state"))
             .as("the refusal names the item's state: its phase, closed (REA-0011 D11)")
             .isEqualTo("closed");
-        assertThat(refused.jsonPath().getList("data.next.call", String.class))
+        assertThat(AnswerChecks.steps(refused.jsonPath().get("data.next")))
             .as("and the calls open on it: a closed item opens read alone (REA-0011 D6)")
-            .containsExactly("read " + address(duplicate));
+            .containsExactlyElementsOf(NextSteps.of(address(duplicate),
+                List.of("read " + address(duplicate))));
     }
 
     @Test
@@ -171,10 +172,11 @@ class PropertyCoreSurfaceIT {
                 "type", "duplicate_of", "item", address(original))))));
 
         assertThat(Mcp.reason(refused)).isEqualTo("TRANSITION_REFUSED");
-        assertThat(refused.jsonPath().getList(
-                "result.structuredContent.data.next.call", String.class))
+        assertThat(AnswerChecks.steps(refused.jsonPath().get(
+                "result.structuredContent.data.next")))
             .as("the open calls name relate, which sets duplicate_of")
-            .anySatisfy(call -> assertThat(call).startsWith("worklist_relate"));
+            .containsAll(NextSteps.of(address(duplicate),
+                List.of("worklist_relate " + address(duplicate))));
         assertThat(read(duplicate).jsonPath().getString("fields.conflict_token"))
             .as("nothing was written")
             .isEqualTo(token);
