@@ -136,27 +136,28 @@ public final class PageCursor {
     static Position decode(String cursor, UUID scopeId, String view,
                            Map<QueryFilter, Object> filters, SortKey sort,
                            SortKey.Direction direction) {
-        return decode(cursor, scopeId, view, filters, Map.of(), sort, null, direction);
+        return decode(cursor, new PageRequest(scopeId, view, filters, QuerySpec.MIN_PAGE_SIZE,
+            sort, direction, null));
     }
 
     /**
-     * {@link #decode(String, UUID, String, Map, SortKey, SortKey.Direction)}
-     * for a query that may filter and sort by control fields.
+     * The position a cursor continues after, checked against the request it
+     * is passed back to: its scope, its view, its filters -- the control
+     * fields among them -- its sort, by a key or by a control field, and its
+     * direction. The page size and the position of the request are not read.
      *
-     * @param fields    the control fields the query filters by, with their values
-     * @param sortField the control field the query sorts by; absent for a sort by a key
+     * @throws WorklistException {@code CURSOR_MALFORMED} for a cursor this
+     *         service did not hand out, {@code CURSOR_FOREIGN} for one handed
+     *         out by a query other than this one
      */
-    static Position decode(String cursor, UUID scopeId, String view,
-                           Map<QueryFilter, Object> filters, Map<String, Object> fields,
-                           SortKey sort, @Nullable String sortField,
-                           SortKey.Direction direction) {
+    static Position decode(String cursor, PageRequest request) {
         Formed formed = formed(cursor);
         List<String> parts = formed.parts();
-        refuseForeign(parts.get(1), fingerprint(scopeId.toString()));
-        refuseForeign(parts.get(2), view);
-        refuseForeign(parts.get(3), fingerprint(filters, fields));
-        refuseForeign(parts.get(4), sortName(sort, sortField));
-        refuseForeign(parts.get(5), direction.wireName());
+        refuseForeign(parts.get(1), fingerprint(request.scopeId().toString()));
+        refuseForeign(parts.get(2), request.view());
+        refuseForeign(parts.get(3), fingerprint(request.filters(), request.fields()));
+        refuseForeign(parts.get(4), sortName(request.sort(), request.sortField()));
+        refuseForeign(parts.get(5), request.direction().wireName());
         return formed.at();
     }
 

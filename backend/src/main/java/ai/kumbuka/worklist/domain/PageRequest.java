@@ -56,6 +56,12 @@ public record PageRequest(UUID scopeId, String view, Map<QueryFilter, Object> fi
         this(scopeId, view, filters, Map.of(), pageSize, sort, null, direction, after);
     }
 
+    /** The same request, continuing after the position given. */
+    PageRequest after(PageCursor.Position position) {
+        return new PageRequest(scopeId, view, filters, fields, pageSize, sort, sortField,
+            direction, position);
+    }
+
     /** The value of one filter, when the caller named it. */
     public Optional<Object> value(QueryFilter filter) {
         return Optional.ofNullable(filters.get(filter));

@@ -318,19 +318,28 @@ public class ItemRepository {
     }
 
     /**
+     * Where the first part of a page sorted by a control field continues:
+     * after the item of this number, listed with this value.
+     *
+     * @param value  the value, of the Java type of the sorted column
+     * @param number the number of the item
+     */
+    public record ValuedAfter(Object value, long number) {
+    }
+
+    /**
      * One page's rows of the first part of a listing of items sorted by a
      * control field: the items with a value in force of the field under the
      * version they are of, by the value and then the number, in the direction
      * of the request, after the position given.
      *
-     * @param rows        how many rows to read at most
-     * @param afterValue  the value the rows continue after; absent for the first rows
-     * @param afterNumber the number the rows continue after, with the value
+     * @param rows  how many rows to read at most
+     * @param after the position the rows continue after; absent for the first rows
      */
     @Transactional
     public List<Valued> valued(UUID scopeId, java.util.Map<String, Object> filter,
                                List<FieldMatch> fields, PageRequest request, SortedBy sorted,
-                               int rows, @Nullable Object afterValue, long afterNumber) {
+                               int rows, @Nullable ValuedAfter after) {
         String value = "v." + sorted.column();
         StringBuilder jpql = new StringBuilder("SELECT i, " + value
             + " FROM ItemFieldValue v, Item i, ControlField c"
@@ -344,11 +353,11 @@ public class ItemRepository {
         boolean ascending = request.direction() == SortKey.Direction.ASC;
         String beyond = ascending ? " > " : " < ";
         String direction = ascending ? " ASC" : " DESC";
-        if (afterValue != null) {
+        if (after != null) {
             jpql.append(" AND (").append(value).append(", i.number)").append(beyond)
                 .append("(:afterValue, :afterNumber)");
-            params.put("afterValue", afterValue);
-            params.put("afterNumber", afterNumber);
+            params.put("afterValue", after.value());
+            params.put("afterNumber", after.number());
         }
         jpql.append(" ORDER BY ").append(value).append(direction).append(", i.number")
             .append(direction);

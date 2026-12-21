@@ -150,11 +150,11 @@ public record QuerySpec(@Nullable Object filter, @Nullable Object pageSize, @Nul
         String sortField = sortFieldOf(view, sort);
         SortKey key = sortField == null ? sortOf(view, sort) : SortKey.ID;
         SortKey.Direction way = directionOf(direction);
-        return new PageRequest(scopeId, view, filters, fields, size, key, sortField, way,
-            cursorOf(after)
-                .map(cursor -> PageCursor.decode(cursor, scopeId, view, filters, fields, key,
-                    sortField, way))
-                .orElse(null));
+        PageRequest first = new PageRequest(scopeId, view, filters, fields, size, key, sortField,
+            way, null);
+        return cursorOf(after)
+            .map(cursor -> first.after(PageCursor.decode(cursor, first)))
+            .orElse(first);
     }
 
     /**

@@ -331,29 +331,37 @@ public class ItemService {
                                                     List<ItemRepository.FieldMatch> fields,
                                                     ItemRepository.SortedBy sorted) {
         PageCursor.Position after = request.after();
-        @Nullable String lead = after == null ? null : (String) after.lead();
-        boolean amongValued = lead == null || !PageCursor.UNVALUED.equals(lead);
+        boolean amongValued = after == null || !PageCursor.UNVALUED.equals(after.lead());
         int rows = request.pageSize() + 1;
-        List<Positioned> read = new ArrayList<>();
-        if (amongValued) {
-            Object from = lead == null ? null
-                : typed(sorted.column(), lead.substring(PageCursor.VALUED.length()));
-            for (ItemRepository.Valued valued : items.valued(scopeId, filter, fields, request,
-                    sorted, rows, from, after == null ? 0 : after.number())) {
-                read.add(new Positioned(valued.item(), text(valued.value())));
-            }
-        }
+        List<Positioned> read = new ArrayList<>(amongValued
+            ? valued(scopeId, request, filter, fields, sorted, rows) : List.of());
         if (read.size() < rows) {
             Long from = amongValued ? null : Objects.requireNonNull(after).number();
-            for (Item item : items.unvalued(scopeId, filter, fields, request, sorted,
-                    rows - read.size(), from)) {
-                read.add(new Positioned(item, null));
-            }
+            items.unvalued(scopeId, filter, fields, request, sorted, rows - read.size(), from)
+                .forEach(item -> read.add(new Positioned(item, null)));
         }
         return request.page(read, positioned -> new PageCursor.Position(
                 positioned.value() == null ? PageCursor.UNVALUED
                     : PageCursor.VALUED + positioned.value(), positioned.item().number),
             positioned -> project(positioned.item()));
+    }
+
+    /**
+     * The rows of the first part of a page sorted by a control field: the
+     * items with a value, after the position of the request where it stands
+     * among them.
+     */
+    private List<Positioned> valued(UUID scopeId, PageRequest request,
+                                    Map<String, Object> filter,
+                                    List<ItemRepository.FieldMatch> fields,
+                                    ItemRepository.SortedBy sorted, int rows) {
+        PageCursor.Position after = request.after();
+        ItemRepository.ValuedAfter from = after == null ? null
+            : new ItemRepository.ValuedAfter(typed(sorted.column(),
+                ((String) after.lead()).substring(PageCursor.VALUED.length())), after.number());
+        return items.valued(scopeId, filter, fields, request, sorted, rows, from).stream()
+            .map(valued -> new Positioned(valued.item(), text(valued.value())))
+            .toList();
     }
 
     /**
