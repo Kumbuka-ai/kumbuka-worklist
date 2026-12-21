@@ -986,8 +986,9 @@ class ControlFieldConformanceIT {
             + "values below is no capture that saw nothing").isNotEmpty();
         assertThat(REFUSED).as("the case met refusals").isNotEmpty();
         for (String code : REFUSED) {
-            assertThat(lines).as("the capture saw the line of the refusal %s", code)
-                .anyMatch(line -> line.contains(code));
+            assertThat(lines).as("the capture saw the service's line of the refusal, "
+                    + "\"refusal: %s\"", code)
+                .anyMatch(line -> line.contains("refusal: " + code));
         }
         for (String value : values) {
             assertThat(lines).as("no log line carries a value sent")

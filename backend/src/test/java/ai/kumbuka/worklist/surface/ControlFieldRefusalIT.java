@@ -186,9 +186,9 @@ class ControlFieldRefusalIT {
         });
         assertThat(lines).as("lines were written while the cases ran").isNotEmpty();
         for (Case refused : cases()) {
-            assertThat(lines).as("the capture saw the line of the refusal of %s, by its code %s",
-                    refused.name(), refused.reason())
-                .anyMatch(line -> line.contains(refused.reason()));
+            assertThat(lines).as("the capture saw the service's line of the refusal of %s, "
+                    + "\"refusal: %s\"", refused.name(), refused.reason())
+                .anyMatch(line -> line.contains("refusal: " + refused.reason()));
         }
         for (String sentinel : SENTINELS) {
             assertThat(lines).as("no log line carries the value %s", sentinel)

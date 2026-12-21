@@ -66,6 +66,7 @@ public class ControlFieldRepository {
                 ItemType.class)
             .setParameter(P_SCOPE, scopeId)
             .setParameter("name", name)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .getResultStream()
             .findFirst();
     }
