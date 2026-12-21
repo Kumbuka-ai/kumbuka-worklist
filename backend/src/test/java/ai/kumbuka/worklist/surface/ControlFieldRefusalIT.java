@@ -185,6 +185,11 @@ class ControlFieldRefusalIT {
             each_refusal_over_mcp_names_the_field_and_the_item_and_carries_no_value();
         });
         assertThat(lines).as("lines were written while the cases ran").isNotEmpty();
+        for (Case refused : cases()) {
+            assertThat(lines).as("the capture saw the line of the refusal of %s, by its code %s",
+                    refused.name(), refused.reason())
+                .anyMatch(line -> line.contains(refused.reason()));
+        }
         for (String sentinel : SENTINELS) {
             assertThat(lines).as("no log line carries the value %s", sentinel)
                 .noneMatch(line -> line.contains(sentinel));

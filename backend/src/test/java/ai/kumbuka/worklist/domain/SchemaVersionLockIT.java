@@ -109,6 +109,34 @@ class SchemaVersionLockIT {
     }
 
     /**
+     * A define and an activation of one type at once are serialized on the
+     * row of the type alone: the define writes a new version, which the
+     * activation, waiting on no row of a version, would otherwise never meet.
+     * The activation therefore waits only while the lock of the type is
+     * taken, and this case turns red at its first assertion when that lock is
+     * removed, whatever the lock of the versions does.
+     */
+    @Test
+    void a_define_and_an_activation_of_one_type_at_once_wait_on_the_row_of_the_type()
+            throws Exception {
+        types.define(scope, TYPE, version());
+
+        Overlap overlap = overlap(() -> number(types.define(scope, TYPE, version()).answer()),
+            () -> number(types.activate(scope, TYPE, 1, true).answer()));
+
+        assertThat(overlap.waited())
+            .as("RED STATE, observed: without the lock of the type the activation locks the "
+                + "versions it sees, none of which the define holds, and never waits; with it, "
+                + "the activation waited on the row of the type the define held")
+            .isTrue();
+        assertThat(List.of(overlap.first(), overlap.second()))
+            .as("the define took number 2, the activation put number 1 in force")
+            .containsExactly(2, 1);
+        assertThat(versions()).as("version 1 in force, the version defined at once a draft")
+            .containsExactly("1 active", "2 draft");
+    }
+
+    /**
      * The lock asks the runtime role for UPDATE of one column of the type,
      * {@code created_at}; the service holds no other and never writes it: the
      * row of the type stands as declared after a define and an activation.

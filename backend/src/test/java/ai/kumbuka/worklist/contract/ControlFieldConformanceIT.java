@@ -209,6 +209,9 @@ class ControlFieldConformanceIT {
     /** The text no answer and no line may carry, fresh per test. */
     private String marker;
 
+    /** The code of every refusal a case met, in order, fresh per test. */
+    private static final List<String> REFUSED = new CopyOnWriteArrayList<>();
+
     @BeforeEach
     void aScopeWithTheCatalogueInForce() throws SQLException {
         SurfaceFixture.stage();
@@ -232,6 +235,7 @@ class ControlFieldConformanceIT {
             inForce = true;
         }
         marker = "zzmark" + UUID.randomUUID().toString().substring(0, 8);
+        REFUSED.clear();
     }
 
     // =======================================================================
@@ -733,6 +737,7 @@ class ControlFieldConformanceIT {
         assertThat(refusal.path("reason").asText())
             .as("%s over %s is refused by its code: %s", what, way, body)
             .isEqualTo(code);
+        REFUSED.add(code);
         List<String> named = new ArrayList<>();
         refusal.path("data").path("offenders").forEach(path -> named.add(path.asText()));
         if (UNDECLARED.equals(code)) {
@@ -971,10 +976,19 @@ class ControlFieldConformanceIT {
         return List.copyOf(lines);
     }
 
-    /** No captured line carries a value sent, and the capture saw lines at all. */
+    /**
+     * The capture saw the line of every refusal the case met, by its code, and
+     * no captured line carries a value sent: the absence of a value is asserted
+     * only of a capture that is shown to hold the refusals' own lines.
+     */
     private static void assertUnlogged(List<String> lines, String... values) {
         assertThat(lines).as("the capture saw the lines of the calls, so its silence on the "
             + "values below is no capture that saw nothing").isNotEmpty();
+        assertThat(REFUSED).as("the case met refusals").isNotEmpty();
+        for (String code : REFUSED) {
+            assertThat(lines).as("the capture saw the line of the refusal %s", code)
+                .anyMatch(line -> line.contains(code));
+        }
         for (String value : values) {
             assertThat(lines).as("no log line carries a value sent")
                 .noneMatch(line -> line.contains(value));
