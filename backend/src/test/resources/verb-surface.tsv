@@ -22,14 +22,15 @@
 #   depth     item | membership | collection | none
 #   repeat    the declared repetition behaviour
 #
-# THIRTY OF THE THIRTY-FIVE VERBS ARE HERE, in one of four classes: the
+# THIRTY-ONE OF THE THIRTY-SIX VERBS ARE HERE, in one of four classes: the
 # catalogue's twenty-four, the two tag verbs (tag_attach, tag_detach), which
 # worklist, dispatch and memory carry alike, book, the call of an item's
 # fulfilment ledger, the four transitions of an item beside close
 # (REA-0011 D1): submit, discard, start and return, addendum, the
-# append-only text on an item (REA-0011 D1, D13), and the three schema calls
-# of the item collection (REA-0019 D7): type_declare, define and activate;
-# less the five that left this scheme's surface with its target cut: accept,
+# append-only text on an item (REA-0011 D1, D13), the three schema calls
+# of the item collection (REA-0019 D7): type_declare, define and activate,
+# and history, the read of the acts that wrote a control field of an item
+# (REA-0019 D7); less the five that left this scheme's surface with its target cut: accept,
 # withdraw, claim, release and claim_next. They are decided too -- by their
 # absence: no route, no tool and no declared call names them; an item's
 # status changes within a phase through `update`, and its phase through the
@@ -37,7 +38,7 @@
 # about, which is the state this file exists to make impossible.
 #
 # ---------------------------------------------------------------------------
-# CARRIED -- the twenty-two this scheme has and this service has built
+# CARRIED -- the twenty-three this scheme has and this service has built
 # ---------------------------------------------------------------------------
 # Probed END TO END against a running service and a running database: each is
 # called and must be answered by the surface rather than by the framework's
@@ -74,6 +75,10 @@ carried	validate	POST	/api/{scope}/{selector}:validate	collection	none
 carried	type_declare	POST	/api/{scope}/{selector}:type_declare	collection	idempotent
 carried	define	POST	/api/{scope}/{selector}:define	collection	none
 carried	activate	POST	/api/{scope}/{selector}:activate	collection	transition-guard
+# The history of a control field of an item (REA-0019 D7): a read at the
+# item under worklist.view.read, the field and the paging as query
+# parameters, answered as one page of the acts that wrote the field.
+carried	history	GET	/api/{scope}/{selector}/{id}:history	item	none
 # The tags. A write on the item that presents no conflict token;
 # repeating either is a successful call that writes nothing. Only the item
 # view carries tags.
