@@ -11,6 +11,7 @@ import ai.kumbuka.worklist.tenancy.Db;
 import ai.kumbuka.worklist.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -69,7 +70,7 @@ class SchemaConstraintIT {
 
     /**
      * Fixture items take distinct numbers: an item's number is unique in its
-     * scope (V18), and every test of this class writes into the one scope.
+     * scope ({@code V4__items.sql}), and every test of this class writes into the one scope.
      * Started well clear of the numbers the probes choose themselves.
      */
     private static final AtomicLong NEXT_NUMBER = new AtomicLong(1000);
@@ -188,8 +189,8 @@ class SchemaConstraintIT {
      *
      * <p>ADR-0042 makes {@code (tenant_id, scope_id, number)} the target of
      * every key onto an item, so the number alone has to name one item in a
-     * scope. V18 replaced the rule this probe asserted before, that two
-     * selectors may share a number; V20 dropped the item's selector.
+     * scope. That replaced the rule this probe asserted before, that two
+     * selectors may share a number; the item carries no selector any more.
      */
     @Test
     void an_items_number_is_unique_in_its_scope()
@@ -429,7 +430,7 @@ class SchemaConstraintIT {
      *
      * <p>This case once asserted that the table refused a lease without a
      * positive duration. The lease left the surface first and its store left
-     * after it, by V31; what the schema holds now is that no relation named
+     * after it; what the schema holds now is that no relation named
      * {@code worklist.claim} exists, and that none of the table's constraints,
      * its index or its policy were left behind under their names.
      *
@@ -486,12 +487,13 @@ class SchemaConstraintIT {
      * Exactly one counter per view in a scope, none without a key, and none
      * for a view that is not one of the four.
      *
-     * <p>Since V24 the counter's key is {@code (tenant_id, scope_id, view)},
+     * <p>The counter's key is {@code (tenant_id, scope_id, view)},
      * unique by {@code uq_number_space_view} and bounded by
-     * {@code ck_number_space_view}. The selector key of V20,
+     * {@code ck_number_space_view} ({@code V2__vocabulary_and_planning.sql}). The selector key,
      * {@code uq_number_space_selector}, stands beside it until the contraction
      * release; the counters below are written the way the previous image
-     * writes them, by selector alone, and the V24 trigger fills the view.
+     * writes them, by selector alone, and the trigger of
+     * {@code V1__schema_and_roles.sql} fills the view.
      */
     @Test
     void a_scope_holds_exactly_one_counter_per_view() throws SQLException {
@@ -541,17 +543,17 @@ class SchemaConstraintIT {
     }
 
     // ==================================================================
-    // V7: the address is mandatory, and text fields carry an upper bound.
+    // The address is mandatory, and text fields carry an upper bound.
     // ==================================================================
 
     /**
      * An item's address is its number in its scope, and the store holds no
      * selector beside it.
      *
-     * <p>Through V18 an item carried the selector its number was drawn under,
-     * and this probe watched a missing one refused; V19 filled it from the
-     * view selector {@code item}, the only one any verb ever gave an item.
-     * V20 drops the column (ADR-0042 stage R3): the number is unique within
+     * <p>An item once carried the selector its number was drawn under, and
+     * this probe watched a missing one refused; it was always the view
+     * selector {@code item}, the only one any verb ever gave an item. The
+     * column is gone (ADR-0042 stage R3): the number is unique within
      * the scope and is the address, so a selector beside it would be a second
      * statement of the same fact.
      */
@@ -738,78 +740,94 @@ class SchemaConstraintIT {
     }
 
     // ==================================================================
-    // The attribute-definition type set (V14 widens it to include text_list).
+    // The type set of a control field, and its enumeration.
     // ==================================================================
 
     /**
-     * The type of a declared attribute is one of the eight the platform
-     * carries; anything else is refused at the check constraint.
+     * The type of a control field is one of the nine the platform carries
+     * (REA-0019 D3); anything else is refused at the check constraint.
      *
      * <p>The green half is what makes the constraint the shape it is meant to
-     * be: a text_list declaration goes through, as would any other admitted
-     * type — the refusal is not "any name for a type" but "one of these
-     * eight". Without both halves a constraint that refused everything would
-     * satisfy the red assertion without saying anything about the schema.
+     * be: a list of texts goes through, as would any other admitted type --
+     * the refusal is not "any name for a type" but "one of these nine".
+     * Without both halves a constraint that refused everything would satisfy
+     * the red assertion without saying anything about the schema.
      */
     @Test
-    void an_unknown_attribute_type_is_refused_and_text_list_goes_through()
+    void an_unknown_control_field_type_is_refused_and_a_text_list_goes_through()
             throws SQLException {
         try (Connection c = Db.asService()) {
             Db.bindTenant(c, tenant);
+            long version = insertSchemaVersion(c);
 
-            assertThatThrownBy(() -> insertAttributeDefinition(c, "colour_attr", "colour",
-                    false))
+            assertThatThrownBy(() -> insertControlField(c, version, "colour_field", "colour",
+                    true, null))
                 .as("RED STATE, observed: a type outside the platform's set must be "
                     + "refused. The set is closed at the platform level and a new type "
                     + "would be a schema change here")
                 .isInstanceOf(SQLException.class)
-                .hasMessageContaining("ck_attribute_definition_type");
+                .hasMessageContaining("ck_control_field_type");
             c.rollback();
 
             Db.bindTenant(c, tenant);
-            insertAttributeDefinition(c, "steps_attr", "text_list", false);
+            long admitted = insertSchemaVersion(c);
+            insertControlField(c, admitted, "steps", "text", true, null);
             c.commit();
 
-            assertThat(count(c, "attribute_definition"))
-                .as("a text_list declaration is admitted — the eighth type the "
-                    + "constraint now names")
+            assertThat(count(c, "control_field"))
+                .as("a list of texts is admitted -- a type the constraint names, many")
                 .isEqualTo(1);
             c.commit();
         }
     }
 
     /**
-     * A text_list declaration with {@code sortable = true} is refused;
-     * {@code sortable = false} goes through.
+     * A choice field names its enumeration and a field of any other type
+     * names none; each half of the rule is refused on its own, and a choice
+     * with its enumeration stands.
      *
-     * <p>An expression index that ordered a list would pick whichever total
-     * order the operator class happened to have — and no such order is the
-     * value's own. A rule with no mechanism above the schema is exactly the
-     * class this project keeps finding, so the refusal lives here.
+     * <p>A choice without an enumeration would be a field whose every value is
+     * outside the declared set, and a text with one would be a promise of a
+     * check the write never makes. A rule with no mechanism above the schema
+     * is exactly the class this project keeps finding, so the refusal lives
+     * here.
      */
     @Test
-    void a_sortable_text_list_declaration_is_refused_and_a_non_sortable_one_stands()
+    void a_choice_without_its_enumeration_is_refused_and_one_with_it_stands()
             throws SQLException {
         try (Connection c = Db.asService()) {
             Db.bindTenant(c, tenant);
+            long version = insertSchemaVersion(c);
+            insertEnumeration(c, version);
 
-            assertThatThrownBy(() -> insertAttributeDefinition(c, "sorted_steps",
-                    "text_list", true))
-                .as("RED STATE, observed: a text_list with sortable = true must be "
-                    + "refused. Ordering by a list would be a promise the value cannot "
-                    + "keep, and the read path would pick whichever total order the "
-                    + "operator class had, silently")
+            assertThatThrownBy(() -> insertControlField(c, version, "level", "choice", false,
+                    null))
+                .as("RED STATE, observed: a choice that names no enumeration must be "
+                    + "refused. Its every value would lie outside a declared set nobody "
+                    + "declared")
                 .isInstanceOf(SQLException.class)
-                .hasMessageContaining("ck_attribute_definition_text_list_not_sortable");
+                .hasMessageContaining("ck_control_field_enumeration");
             c.rollback();
 
             Db.bindTenant(c, tenant);
-            insertAttributeDefinition(c, "unsorted_steps", "text_list", false);
+            long text = insertSchemaVersion(c);
+            long textEnumeration = insertEnumeration(c, text);
+            assertThatThrownBy(() -> insertControlField(c, text, "note", "text", false,
+                    textEnumeration))
+                .as("and a text that names an enumeration must be refused too")
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("ck_control_field_enumeration");
+            c.rollback();
+
+            Db.bindTenant(c, tenant);
+            long admitted = insertSchemaVersion(c);
+            insertControlField(c, admitted, "level", "choice", false,
+                insertEnumeration(c, admitted));
             c.commit();
 
-            assertThat(count(c, "attribute_definition"))
-                .as("and a non-sortable list is admitted — the constraint refuses the "
-                    + "combination, not the type on its own")
+            assertThat(count(c, "control_field"))
+                .as("and a choice naming its enumeration is admitted -- the constraint "
+                    + "refuses the combination, not the type on its own")
                 .isEqualTo(1);
             c.commit();
         }
@@ -820,20 +838,57 @@ class SchemaConstraintIT {
     // tenant, so a refusal is the constraint and never the policy.
     // ==================================================================
 
-    private void insertAttributeDefinition(Connection c, String key, String type,
-            boolean sortable) throws SQLException {
+    /** A draft version of a fresh item type of the scope; answers its id. */
+    private long insertSchemaVersion(Connection c) throws SQLException {
+        long type = returningId(c, """
+                INSERT INTO worklist.item_type (tenant_id, scope_id, name, created_at)
+                VALUES (?, ?, 'type ' || gen_random_uuid(), now())
+                RETURNING id
+                """);
+        return returningId(c, """
+                INSERT INTO worklist.type_schema_version
+                    (tenant_id, scope_id, item_type_id, version, state, created_at)
+                VALUES (?, ?, %d, 1, 'draft', now())
+                RETURNING id
+                """.formatted(type));
+    }
+
+    private long insertEnumeration(Connection c, long version) throws SQLException {
+        return returningId(c, """
+                INSERT INTO worklist.enumeration (tenant_id, scope_id, definition_version_id, name)
+                VALUES (?, ?, %d, 'level')
+                RETURNING id
+                """.formatted(version));
+    }
+
+    private void insertControlField(Connection c, long version, String name, String type,
+            boolean many, @Nullable Long enumeration) throws SQLException {
         try (var st = c.prepareStatement("""
-                INSERT INTO worklist.attribute_definition
-                    (tenant_id, scope_id, key, name, type, sortable)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO worklist.control_field
+                    (tenant_id, scope_id, definition_version_id, name, type, many,
+                     enumeration_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """)) {
             st.setObject(1, tenant);
             st.setObject(2, SCOPE);
-            st.setString(3, key);
-            st.setString(4, "Attribute " + key);
+            st.setLong(3, version);
+            st.setString(4, name);
             st.setString(5, type);
-            st.setBoolean(6, sortable);
+            st.setBoolean(6, many);
+            st.setObject(7, enumeration);
             st.executeUpdate();
+        }
+    }
+
+    /** Runs an insert bound to the tenant and the scope, and answers the id it returns. */
+    private long returningId(Connection c, String insert) throws SQLException {
+        try (var st = c.prepareStatement(insert)) {
+            st.setObject(1, tenant);
+            st.setObject(2, SCOPE);
+            try (ResultSet rs = st.executeQuery()) {
+                rs.next();
+                return rs.getLong(1);
+            }
         }
     }
 
@@ -910,8 +965,9 @@ class SchemaConstraintIT {
         UUID id = UUID.randomUUID();
         try (var st = c.prepareStatement("""
                 INSERT INTO worklist.item
-                    (id, tenant_id, scope_id, title, status_pk, number, workstream_number)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                    (id, tenant_id, scope_id, title, status_pk, number, workstream_number,
+                     changed_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, now())
                 """)) {
             st.setObject(1, id);
             st.setObject(2, tenant);
@@ -1039,8 +1095,8 @@ class SchemaConstraintIT {
             String vision) throws SQLException {
         try (var st = c.prepareStatement("""
                 INSERT INTO worklist.milestone
-                    (id, tenant_id, scope_id, number, title, kind, status, vision)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    (id, tenant_id, scope_id, number, title, kind, status, vision, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, now())
                 """)) {
             st.setObject(1, UUID.randomUUID());
             st.setObject(2, tenant);
@@ -1058,8 +1114,8 @@ class SchemaConstraintIT {
         UUID id = UUID.randomUUID();
         try (var st = c.prepareStatement("""
                 INSERT INTO worklist.iteration
-                    (id, tenant_id, scope_id, number, title, motto, description)
-                VALUES (?, ?, ?, 1, 'a title', 'a motto', 'a description')
+                    (id, tenant_id, scope_id, number, title, motto, description, updated_at)
+                VALUES (?, ?, ?, 1, 'a title', 'a motto', 'a description', now())
                 """)) {
             st.setObject(1, id);
             st.setObject(2, tenant);
@@ -1142,8 +1198,9 @@ class SchemaConstraintIT {
             throws SQLException {
         try (var st = c.prepareStatement("""
                 INSERT INTO worklist.item
-                    (id, tenant_id, scope_id, title, status_pk, number, workstream_number)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                    (id, tenant_id, scope_id, title, status_pk, number, workstream_number,
+                     changed_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, now())
                 """)) {
             st.setObject(1, UUID.randomUUID());
             st.setObject(2, tenant);
@@ -1175,8 +1232,8 @@ class SchemaConstraintIT {
             throws SQLException {
         try (var st = c.prepareStatement("""
                 INSERT INTO worklist.milestone
-                    (id, tenant_id, scope_id, number, title, kind, status, mission)
-                VALUES (?, ?, ?, ?, ?, 'milestone', 'planned', ?)
+                    (id, tenant_id, scope_id, number, title, kind, status, mission, updated_at)
+                VALUES (?, ?, ?, ?, ?, 'milestone', 'planned', ?, now())
                 """)) {
             st.setObject(1, UUID.randomUUID());
             st.setObject(2, tenant);

@@ -28,15 +28,15 @@ exceptions:
     target: ai.kumbuka.worklist.tenancy.StringUuidConverter
     reason: The tenant converter is a class of the tenancy template (C19.1), which C17.1 does not name; reported as a gap of the contract.
 
-  # --- Applied migrations that unbind the tenant in their own text and run DDL
-  # --- after it (C18.1): an applied migration is never changed, so each stands
-  # --- as a departure named by its file; every later migration stays bound.
-  - guard: MigrationCallbackWitnessProbe
-    target: src/main/resources/db/migration/V9__workstream_membership.sql
-    reason: Applied before the rule; it resets app.tenant_id to the empty string in its own text (after each of its two backfills) and runs DDL after it, and an applied migration is never changed.
-  - guard: MigrationCallbackWitnessProbe
-    target: src/main/resources/db/migration/V12__milestone_workstream_decoupling.sql
-    reason: Applied before the rule; it resets app.tenant_id to the empty string in its own text after its backfill and runs DDL after it, and an applied migration is never changed.
+  # --- The type checks of the store line that name the enterprise types
+  # --- (DEC-0060 C11; CATALOGUE.md, edition.EnterpriseCatalogueAbsenceProbe,
+  # --- admissible for a migration alone since the kit 0.1.6).
+  - guard: EnterpriseCatalogueAbsenceProbe
+    target: src/main/resources/db/migration/V3__item_types_and_schema_versions.sql
+    reason: The store line widens the type checks of control fields to record and versioned_ref, as the template store line of dispatch does in its V11; DEC-0060 C11 counts writing and reading a value as a tree expressly as no logic of the enterprise part. The migration carries the two type names as values of its type column alone; the main sources hold no logic for record or versioned_ref but their refusal, and name them only in the documentation of that refusal.
+  - guard: EnterpriseCatalogueAbsenceProbe
+    target: src/main/resources/db/migration/V5__acts_and_control_field_values.sql
+    reason: The store line widens the type checks of control fields to record and versioned_ref, as the template store line of dispatch does in its V11; DEC-0060 C11 counts writing and reading a value as a tree expressly as no logic of the enterprise part. The migration carries the two type names as values of its type column alone; the main sources hold no logic for record or versioned_ref but their refusal, and name them only in the documentation of that refusal.
 
   # --- Native SQL in the repository, each class with its count (C17.2).
   - guard: RawSqlArchitectureProbe
@@ -52,23 +52,6 @@ exceptions:
     target: ai.kumbuka.worklist.repository.SpentKeyRepository native 1
     reason: The lock of one caller's key is pg_advisory_xact_lock, a function of PostgreSQL that JPQL has no form for; it serialises two first uses of one key, which no row exists yet to lock.
 
-  # --- Time (C20.1).
-  - guard: ClockUsageProbe
-    target: item.changed_at default
-    reason: The default of V1 stamps no token the service hands out; the service writes changed_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
-  - guard: ClockUsageProbe
-    target: iteration.updated_at default
-    reason: The default of V4 stamps no token the service hands out; the service writes updated_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
-  - guard: ClockUsageProbe
-    target: milestone.updated_at default
-    reason: The default of V4 stamps no token the service hands out; the service writes updated_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
-  - guard: ClockUsageProbe
-    target: scope_setting.updated_at default
-    reason: The default of V4 stamps no token the service hands out; the service writes updated_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
-  - guard: ClockUsageProbe
-    target: workstream.updated_at default
-    reason: The default of V8 stamps no token the service hands out; the service writes updated_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
-
   # --- The rows of the shared code table whose condition the worklist
   # --- service does not have (CATALOGUE.md, "The shared code table").
   - guard: SharedCodeTableProbe
@@ -76,10 +59,10 @@ exceptions:
     reason: No caller names the address it creates; the service assigns the number of every object in its scope's number space.
   - guard: SharedCodeTableProbe
     target: CLAIM_HELD not carried
-    reason: No call of the worklist holds an item; the claim and its lease left the surface with the cut of the scheme's target (V31 dropped them).
+    reason: No call of the worklist holds an item; the claim and its lease left the surface with the cut of the scheme's target, and the store holds neither.
   - guard: SharedCodeTableProbe
     target: CLAIM_ABSENT not carried
-    reason: No call of the worklist needs a hold; the claim and its lease left the surface (V31 dropped them).
+    reason: No call of the worklist needs a hold; the claim and its lease left the surface and the store.
   - guard: SharedCodeTableProbe
     target: RECEIPT_WRONG not carried
     reason: No call of the worklist takes a receipt.
@@ -91,7 +74,7 @@ exceptions:
     reason: The worklist carries no process rule; the transitions of an item are refused by its lifecycle (TRANSITION_REFUSED).
   - guard: SharedCodeTableProbe
     target: ACTOR_DELEGATED not carried
-    reason: No call of the worklist is reserved for a person acting directly; the community edition knows no delegated actor (platform.CommunityCallFacts).
+    reason: The one call of the worklist reserved for a person, activate, refuses an identity of another kind with ROLE_INSUFFICIENT as the wire of the worklist fixes it (REA-0019 D7); the community edition knows no delegated actor (platform.CommunityCallFacts).
 
   # --- Declared codes no call raises (C8.8): the set of codes is part of the
   # --- published declaration and changes only with the contract.
@@ -103,7 +86,7 @@ exceptions:
     reason: No call withdraws a view of a scope, so no view is ever withdrawn and every call on an absent view answers SELECTOR_UNDECLARED; the code stays declared beside it as the shared table names it (C8.7).
   - guard: RefusalCoverageProbe
     target: WORKSTREAM_MILESTONE_MISMATCH
-    reason: A milestone belongs to no workstream since its workstream edge was retracted (V12, V17), so an item and its milestone can no longer lie in different workstreams; the declared code has no condition left that raises it.
+    reason: A milestone belongs to no workstream since its workstream edge was retracted, and the store holds none, so an item and its milestone can no longer lie in different workstreams; the declared code has no condition left that raises it.
 
 settings:
   # The tokens the writes check (C10.1).
@@ -116,9 +99,9 @@ settings:
     administrationSurface: true
   PermissionConformanceProbe:
     gates: surface.ScopeEntrance
-    catalogue: ScopeEntrance.read=worklist.view.read, ScopeEntrance.query=worklist.view.read, ScopeEntrance.validate=worklist.view.read, ScopeEntrance.readMembership=worklist.view.read, ScopeEntrance.createItem=worklist.item.create, ScopeEntrance.createIteration=worklist.plan.create, ScopeEntrance.createMilestone=worklist.plan.create, ScopeEntrance.updateItem=worklist.item.update, ScopeEntrance.relate=worklist.item.update, ScopeEntrance.unrelate=worklist.item.update, ScopeEntrance.book=worklist.item.update, ScopeEntrance.addendum=worklist.item.update, ScopeEntrance.submit=worklist.item.update, ScopeEntrance.start=worklist.item.update, ScopeEntrance.returnItem=worklist.item.update, ScopeEntrance.closeItem=worklist.item.update, ScopeEntrance.discard=worklist.item.withdraw, ScopeEntrance.updateIteration=worklist.plan.update, ScopeEntrance.updateMilestone=worklist.plan.update, ScopeEntrance.updateMembership=worklist.plan.update, ScopeEntrance.plan=worklist.plan.update, ScopeEntrance.unplan=worklist.plan.update, ScopeEntrance.advance=worklist.plan.update, ScopeEntrance.closeIteration=worklist.plan.close, ScopeEntrance.closeMilestone=worklist.plan.close, ScopeEntrance.tagAttach=worklist.item.tag, ScopeEntrance.tagDetach=worklist.item.tag, ScopeEntrance.readVocabulary=worklist.vocabulary.manage, ScopeEntrance.keepVocabulary=worklist.vocabulary.manage, ScopeEntrance.uncarried=worklist.view.read, ScopeEntrance.unbuilt=worklist.view.read, ScopeEntrance.requireVisible=worklist.view.read
+    catalogue: ScopeEntrance.read=worklist.view.read, ScopeEntrance.query=worklist.view.read, ScopeEntrance.validate=worklist.view.read, ScopeEntrance.readMembership=worklist.view.read, ScopeEntrance.createItem=worklist.item.create, ScopeEntrance.createIteration=worklist.plan.create, ScopeEntrance.createMilestone=worklist.plan.create, ScopeEntrance.updateItem=worklist.item.update, ScopeEntrance.relate=worklist.item.update, ScopeEntrance.unrelate=worklist.item.update, ScopeEntrance.book=worklist.item.update, ScopeEntrance.addendum=worklist.item.update, ScopeEntrance.submit=worklist.item.update, ScopeEntrance.start=worklist.item.update, ScopeEntrance.returnItem=worklist.item.update, ScopeEntrance.closeItem=worklist.item.update, ScopeEntrance.discard=worklist.item.withdraw, ScopeEntrance.updateIteration=worklist.plan.update, ScopeEntrance.updateMilestone=worklist.plan.update, ScopeEntrance.updateMembership=worklist.plan.update, ScopeEntrance.plan=worklist.plan.update, ScopeEntrance.unplan=worklist.plan.update, ScopeEntrance.advance=worklist.plan.update, ScopeEntrance.closeIteration=worklist.plan.close, ScopeEntrance.closeMilestone=worklist.plan.close, ScopeEntrance.tagAttach=worklist.item.tag, ScopeEntrance.tagDetach=worklist.item.tag, ScopeEntrance.declareType=worklist.schema.manage, ScopeEntrance.define=worklist.schema.manage, ScopeEntrance.activate=worklist.schema.manage, ScopeEntrance.readVocabulary=worklist.vocabulary.manage, ScopeEntrance.keepVocabulary=worklist.vocabulary.manage, ScopeEntrance.uncarried=worklist.view.read, ScopeEntrance.unbuilt=worklist.view.read, ScopeEntrance.requireVisible=worklist.view.read
     roleSource: platform.SystemRoles
-    roles: owner=worklist.view.read worklist.item.create worklist.item.update worklist.item.withdraw worklist.item.claim worklist.item.accept worklist.item.tag worklist.plan.create worklist.plan.update worklist.plan.close worklist.vocabulary.manage; worklist-reader=worklist.view.read; worklist-item-author=worklist.item.create worklist.item.update worklist.item.tag; worklist-planner=worklist.item.update worklist.item.withdraw worklist.item.claim worklist.item.accept worklist.plan.create worklist.plan.update worklist.plan.close
+    roles: owner=worklist.view.read worklist.item.create worklist.item.update worklist.item.withdraw worklist.item.claim worklist.item.accept worklist.item.tag worklist.plan.create worklist.plan.update worklist.plan.close worklist.vocabulary.manage worklist.schema.manage; worklist-reader=worklist.view.read; worklist-item-author=worklist.item.create worklist.item.update worklist.item.tag; worklist-planner=worklist.item.update worklist.item.withdraw worklist.item.claim worklist.item.accept worklist.plan.create worklist.plan.update worklist.plan.close
     rolesWithoutPermission: administration, admin, member, memory-reader, memory-author, memory-curator, memory-personal, dispatch-reader, dispatch-commissioner, dispatch-decider, dispatch-executor, platform-tag-steward
   # The marked test of C8.8 raises every code the staged scope can provoke on
   # the wire and names it; a code that needs a state of its own is raised by
@@ -128,7 +111,7 @@ settings:
     marked: surface/MarkerProbeIT.java
     marker: MARKER
     raised: '[rR]aised\(soft, "([A-Z][A-Z_]+)"'
-    elsewhere: SELECTOR_UNDECLARED=surface/QueryRefusalWordingIT.java, PREDICATE_UNKNOWN=surface/QueryRefusalWordingIT.java, PAGE_SIZE_REJECTED=surface/QueryRefusalWordingIT.java, CURSOR_MALFORMED=surface/QueryRefusalWordingIT.java, CURSOR_FOREIGN=surface/QueryRefusalWordingIT.java, SORT_UNDECLARED=surface/QueryRefusalWordingIT.java, UNEXPECTED_FAILURE=contract/FailingClockCreateIT.java, IDEMPOTENCY_KEY_REUSED=contract/IdempotencyLedgerAndExpiryIT.java, SESSION_NOT_BOUND=platform/ScopeDirectoryIT.java, SCOPE_KIND_UNSUPPORTED=platform/ScopeDirectoryIT.java, VIEW_UNKNOWN=domain/SelectorViewProbeIT.java, MARK_REGRESSION=domain/ItemDomainIT.java, ITERATION_INCOMPLETE=domain/PlanningRefusalIT.java, ITERATION_ABSENT=domain/PlanningRefusalIT.java, SETTING_ABSENT=domain/PlanningRefusalIT.java, SETTING_PRESENT=domain/PlanningRefusalIT.java, ITEM_UNPLANNABLE=domain/PlanningDomainIT.java, CARDINALITY_EXCEEDED=domain/PlanningDomainIT.java, WORKSTREAM_WITHDRAWN=domain/WorkstreamAxisIT.java, WORKSTREAM_HAS_REFERENCES=domain/WorkstreamAxisIT.java, WORKSTREAM_DEFAULT_LOCKED=domain/WorkstreamAxisIT.java, ITEM_WORKSTREAM_MISSING=domain/ItemWorkstreamInvariantIT.java, ITERATION_PRODUCED_MISSING=domain/IterationProducedCloseIT.java, TAG_WITHDRAWN=surface/TaggingIT.java, TAG_ITEM_ONLY=surface/TaggingIT.java
+    elsewhere: SELECTOR_UNDECLARED=surface/QueryRefusalWordingIT.java, PREDICATE_UNKNOWN=surface/QueryRefusalWordingIT.java, PAGE_SIZE_REJECTED=surface/QueryRefusalWordingIT.java, CURSOR_MALFORMED=surface/QueryRefusalWordingIT.java, CURSOR_FOREIGN=surface/QueryRefusalWordingIT.java, SORT_UNDECLARED=surface/QueryRefusalWordingIT.java, UNEXPECTED_FAILURE=contract/FailingClockCreateIT.java, IDEMPOTENCY_KEY_REUSED=contract/IdempotencyLedgerAndExpiryIT.java, SESSION_NOT_BOUND=platform/ScopeDirectoryIT.java, SCOPE_KIND_UNSUPPORTED=platform/ScopeDirectoryIT.java, VIEW_UNKNOWN=domain/SelectorViewProbeIT.java, MARK_REGRESSION=domain/ItemDomainIT.java, ITERATION_INCOMPLETE=domain/PlanningRefusalIT.java, ITERATION_ABSENT=domain/PlanningRefusalIT.java, SETTING_ABSENT=domain/PlanningRefusalIT.java, SETTING_PRESENT=domain/PlanningRefusalIT.java, ITEM_UNPLANNABLE=domain/PlanningDomainIT.java, CARDINALITY_EXCEEDED=domain/PlanningDomainIT.java, WORKSTREAM_WITHDRAWN=domain/WorkstreamAxisIT.java, WORKSTREAM_HAS_REFERENCES=domain/WorkstreamAxisIT.java, WORKSTREAM_DEFAULT_LOCKED=domain/WorkstreamAxisIT.java, ITEM_WORKSTREAM_MISSING=domain/ItemWorkstreamInvariantIT.java, ITERATION_PRODUCED_MISSING=domain/IterationProducedCloseIT.java, TAG_WITHDRAWN=surface/TaggingIT.java, TAG_ITEM_ONLY=surface/TaggingIT.java, CONTRACT_FIELD_UNDECLARED=surface/ControlFieldRefusalIT.java, CONTRACT_FIELD_MISSING=surface/ControlFieldRefusalIT.java, CONTRACT_FIELD_MISTYPED=surface/ControlFieldRefusalIT.java, CONTRACT_VALUE_UNENUMERATED=surface/ControlFieldRefusalIT.java
   # --- The black-box probes (the kit's README, "The black-box probes").
   # The pipeline builds the shipped image after mvn verify, so the probes build
   # theirs from the runtime stage of the shipped Dockerfile, held equal to it

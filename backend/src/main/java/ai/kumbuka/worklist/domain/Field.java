@@ -138,7 +138,8 @@ public enum Field {
      *
      * <p>The item carries {@link #CHANGED_AT} instead, as the target schema
      * names it. The inconsistency is known and is not levelled here: a
-     * uniform name would mean rewriting a column V4 created, and what it
+     * uniform name would mean rewriting a column of {@code V4__items.sql}, and
+     * what it
      * would buy is tidiness.
      */
     UPDATED_AT("updated_at",
@@ -238,15 +239,27 @@ public enum Field {
     PREDICATES("predicates", Set.of(ITEM), Set.of()),
 
     /**
-     * The declared attributes, as a map from a definition's stable key to its
-     * value.
-     *
-     * <p>Keyed by the KEY and not by the identity, unlike the stored column:
-     * the key is immutable and unique in its scope, so it is what a caller can
-     * hold on to, while the storage form keys by identity so that a rename of
-     * the key would not be a data migration either.
+     * The item type of the scope the item is of, by its name (REA-0026 D15,
+     * REA-0019 D8); absent where it carries none. Written in a draft and in an
+     * open item; in an open item the change takes the version in force of the
+     * new type and is an act ({@link ControlFieldService#retype}).
      */
-    ATTRIBUTES("attributes", Set.of(ITEM), Set.of(ITEM)),
+    TYPE("type", Set.of(ITEM), Set.of(ITEM)),
+
+    /**
+     * The number of the version of the schema of its type the item took at
+     * its submit or its intake; absent in a draft. Read-only.
+     */
+    SCHEMA_VERSION("schema_version", Set.of(ITEM), Set.of()),
+
+    /**
+     * The control fields of the item, an object from field name to value
+     * (REA-0019 D7, D8): in a draft the workspace as written, otherwise the
+     * value in force of every field an act wrote. A write names the fields it
+     * writes; in a draft they go into the workspace, in an open item or one in
+     * progress they are one act, checked against the version of the item.
+     */
+    VALUES("values", Set.of(ITEM), Set.of(ITEM)),
 
     /**
      * The external pointers, as an ordered list of entries carrying an
@@ -378,10 +391,10 @@ public enum Field {
      *
      * <p>Ratified 2026-09-08. An item carries a workstream as an
      * OBLIGATION: created without it, the create resolves the scope's
-     * default, and V10 turns the column NOT NULL.
+     * default, and the column is NOT NULL ({@code V4__items.sql}).
      *
      * <p><strong>A milestone carries none.</strong> It did between
-     * 2026-09-08 and V12, and the edge was retracted — TAR-0002 section 4
+     * 2026-09-08 and 2026-09-09, and the edge was retracted — TAR-0002 section 4
      * (accepted) states that a milestone belongs to no workstream, and
      * REQ-0148 is obsolete for the same reason. The name is therefore in
      * {@link #RETRACTED} for a milestone rather than merely absent from
@@ -600,7 +613,7 @@ public enum Field {
      */
     // A milestone belongs to no workstream, and several workstreams reach one
     // milestone together (TAR-0002 section 4). The edge was retracted in the
-    // database by V12 and is off the surface too; the edge that stands is the
+    // database and is off the surface too; the edge that stands is the
     // item's. The sentence a caller reads is the catalogue's FIELD_RETRACTED.
     private static final Map<Addressed, Set<String>> RETRACTED = Map.of(
         MILESTONE, Set.of("workstream"));

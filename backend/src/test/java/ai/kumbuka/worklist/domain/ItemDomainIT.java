@@ -46,10 +46,11 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * The probes below used to characterise items with four fixed attribute axes
  * and a status drawn from five literals this service knew by name. Both are
  * gone: a status is a value the SCOPE declared, carrying the four predicates,
- * and cluster, type, priority and size are declared attributes travelling in
- * one document column. Every probe that stood on those two is rewritten
- * against the declaration rather than dropped — the guarantee each one made
- * survives, and only what it is made of has changed.
+ * and what was an axis is a control field of the schema of the item's type,
+ * written by the acts of the item. Every probe that stood on those two is
+ * rewritten against the declaration rather than dropped — the guarantee each
+ * one made survives, and only what it is made of has changed. The probes of
+ * the attributes of wave B stand on the control fields now (REA-0026 D10).
  *
  * <p>The most visible consequence is that every item needs a declared status
  * before it can exist at all, which is why {@link #openStatus()} is the first
@@ -78,6 +79,7 @@ class ItemDomainIT {
     @Inject ItemService items;
     @Inject SelectorRegistry selectors;
     @Inject VocabularyRegistry vocabulary;
+    @Inject ItemTypeService itemTypes;
 
     /** The tenant the ORM binds, read from the same setting the service runs on. */
     private static UUID boundTenant() {
@@ -173,18 +175,19 @@ class ItemDomainIT {
      * reported success.
      *
      * <p>The item is given one of each kind of composite field — a
-     * description, a declared attribute, a reference entry — so that the
+     * description, a control field, a reference entry — so that the
      * comparison is exercised on the shapes that can most easily be normalised
      * wrongly, rather than only on a scalar.
      */
     @Test
     void an_update_that_changes_nothing_writes_nothing() throws SQLException {
-        String key = attribute("text");
+        String type = typeWith("text", false);
         Map<String, Object> created = items.create(SCOPE, "probe-subject", Map.of(
             "title", "no-op probe",
             "status", statusNameOf(openStatus()),
             "description", "what it is and why",
-            "attributes", Map.of(key, "a declared value"),
+            "type", type,
+            "values", Map.of(FIELD, "a declared value"),
             "references", List.of(Map.of("label", "the design", "target", "docs/thing.md")))).answer();
         UUID id = (UUID) created.get("id");
 
@@ -258,7 +261,7 @@ class ItemDomainIT {
      * is the same defect arriving by a different road.
      *
      * <p>This probe used to stand on the component tag array, which was a set
-     * for the same reason. Component tags are a declared attribute now, so the
+     * for the same reason. Component tags are a control field now, so the
      * property is asserted where a set still lives.
      */
     @Test
@@ -334,15 +337,15 @@ class ItemDomainIT {
     }
 
     /**
-     * A scope's own attribute is not a field, and misspelling one is caught by
-     * the declaration rather than by this enum.
+     * A control field of the item's type is not a field, and misspelling one is
+     * caught by the schema rather than by this enum.
      *
-     * <p>The distinction matters and is new. {@code cluster} used to be a
-     * field name; it is a declared attribute now, so sending it as a top-level
-     * argument is an unknown FIELD, while sending an undeclared key inside
-     * {@code attributes} is an undeclared VALUE. Two different mistakes, two
-     * different refusals, and a caller that confused them would look for the
-     * fix in the wrong place.
+     * <p>The distinction matters. {@code cluster} used to be a field name; it
+     * is a control field now, so sending it as a top-level argument is an
+     * unknown FIELD, while sending a field the version does not declare inside
+     * {@code values} is an undeclared control field. Two different mistakes,
+     * two different refusals, and a caller that confused them would look for
+     * the fix in the wrong place.
      */
     @Test
     void every_unknown_field_is_named_at_once() {
@@ -360,9 +363,9 @@ class ItemDomainIT {
 
         assertThat(refusal.accepts())
             .as("a caller that misspelt three fields learns in one round trip which fields "
-                + "the item declares, and a declared attribute sent as a field is outside "
-                + "them: it travels inside `attributes` under the key it was declared with")
-            .contains("fields.title", "fields.status", "fields.attributes")
+                + "the item declares, and a control field sent as a field is outside "
+                + "them: it travels inside `values` under the name its version declares")
+            .contains("fields.title", "fields.status", "fields.values")
             .doesNotContain("Titel", "Status", "cluster");
     }
 
@@ -551,11 +554,9 @@ class ItemDomainIT {
     }
 
     // A withdrawn view used to be probed here: a selector row set to
-    // `withdrawn` refused every create with SELECTOR_WITHDRAWN. Since V24 the
-    // views are constants and no selector row is read, so a withdrawn view is
-    // a state the service cannot be in — V24 refuses to run over one, and
-    // that refusal is what `NumberSpaceViewMigrationIT
-    // #a_withdrawn_selector_stops_the_migration` observes. No surface ever
+    // `withdrawn` refused every create with SELECTOR_WITHDRAWN. The views are
+    // constants and no selector row is read, so a withdrawn view is a state
+    // the service cannot be in. No surface ever
     // withdrew a view; the registry's `withdraw` had no caller outside tests.
 
     /**
@@ -587,84 +588,87 @@ class ItemDomainIT {
     }
 
     // ==================================================================
-    // The declared attributes, which are the vocabulary one level down.
+    // The control fields, which are the vocabulary one level down.
     // ==================================================================
 
-    /** An attribute that was never declared in this scope is refused by key. */
+    /**
+     * A field the version of the item does not declare is refused, and the
+     * refusal names the fields it declares instead of the name that arrived
+     * (DEC-0060 C5, DEC-0043 R19).
+     */
     @Test
-    void an_undeclared_attribute_is_refused_by_key() {
-        UUID id = createdId("vocabulary probe");
+    void an_undeclared_control_field_is_refused_naming_the_declared_ones() {
+        UUID id = openOf(typeWith("text", false), "vocabulary probe");
         String conflictToken = (String) items.read(SCOPE, id).get("conflict_token");
 
         WorklistException refusal = catchWorklistException(() -> items.update(SCOPE, id, Map.of(
-            "attributes", Map.of("not_declared", "anything"),
+            "values", Map.of("not_declared", "anything"),
             "conflict_token", conflictToken), "probe-subject"));
 
-        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.VALUE_UNDECLARED);
+        assertThat(refusal.reason())
+            .isEqualTo(WorklistException.Reason.CONTRACT_FIELD_UNDECLARED);
         assertThat(refusal.offenders())
-            .as("the refusal names the key, because a scope's attribute set is a "
-                + "declaration and a value under an undeclared key is one nothing can "
-                + "read back")
-            .containsExactly("fields.attributes");
+            .as("the refusal names the fields the version declares, because the schema "
+                + "is a declaration and a value under an undeclared name is one nothing "
+                + "can read back; the name that arrived is the caller's")
+            .containsExactly("fields.values." + FIELD);
     }
 
     /**
-     * A declared attribute is accepted and reads back under its key.
+     * A declared control field is accepted and reads back under its name.
      *
-     * <p>Under its KEY and not its identity, which is the round trip that
-     * makes a rename cheap: the column keys by identity, the answer keys by
-     * the key, and a scope renaming the display name moves neither.
+     * <p>Under its NAME, the one its version declares: one naming, in both
+     * directions, whatever rows the act writes.
      */
     @Test
-    void a_declared_attribute_is_accepted_and_reads_back_under_its_key() {
-        String key = attribute("text");
-        UUID id = createdId("declared attribute probe");
+    void a_declared_control_field_is_accepted_and_reads_back_under_its_name() {
+        UUID id = openOf(typeWith("text", false), "declared field probe");
 
-        Map<String, Object> after = updateField(id, "attributes", Map.of(key, "SEC"));
+        Map<String, Object> after = updateField(id, "values", Map.of(FIELD, "SEC"));
 
-        assertThat(attributesOf(after))
-            .as("an attribute is written under its declared key and read back under the "
-                + "same one — one naming, in both directions, whatever the column holds")
-            .containsEntry(key, "SEC");
+        assertThat(valuesOf(after))
+            .as("a control field is written under its declared name and read back under "
+                + "the same one")
+            .containsEntry(FIELD, "SEC");
     }
 
     /**
-     * An enumerated attribute takes an option's identity, and an identity from
-     * another declaration is refused.
+     * A choice takes a value of its own enumeration, and a value of another
+     * enumeration is refused.
      *
-     * <p>The five other types are stored as given: the platform asks no
-     * question about what a {@code text} or a {@code number} means. It can ask
-     * about an option, because an option that was never declared is a value
-     * nothing can render.
+     * <p>The other types are typed against their type: the platform asks what
+     * a value is, not what it means. It can ask about a choice, because a
+     * choice that its enumeration never declared is a value nothing can render.
      */
     @Test
-    void an_enumerated_attribute_takes_a_declared_option_and_nothing_else() {
-        String size = attribute("choice");
-        String other = attribute("choice");
-        vocabulary.declareOption(SCOPE, size, "S", 1);
-        vocabulary.declareOption(SCOPE, other, "XL", 1);
+    void a_choice_takes_a_value_of_its_enumeration_and_nothing_else() {
+        String type = "t" + shortId().toLowerCase();
+        Schemas.inForce(itemTypes, SCOPE, type, Schemas.version(
+            List.of(Schemas.field("size", "choice", false, false, "size"),
+                Schemas.field("other", "choice", false, false, "other")),
+            List.of(Schemas.enumeration("size", "S"), Schemas.enumeration("other", "XL"))));
 
-        UUID id = createdId("option probe");
-        Map<String, Object> after = updateField(id, "attributes", Map.of(size, "S"));
-        assertThat(attributesOf(after))
-            .as("an option travels by its name in both directions (ADR-0042); the store "
-                + "keeps the option's surrogate, so the option can be renamed without "
-                + "touching a single item")
-            .containsEntry(size, "S");
+        UUID id = openOf(type, "choice probe");
+        Map<String, Object> after = updateField(id, "values", Map.of("size", "S"));
+        assertThat(valuesOf(after))
+            .as("a choice travels by its value in both directions; the store keeps the "
+                + "identity of the enumeration value")
+            .containsEntry("size", "S");
 
         WorklistException refusal = catchWorklistException(() ->
-            updateField(id, "attributes", Map.of(size, "XL")));
+            updateField(id, "values", Map.of("size", "XL")));
         assertThat(refusal.reason())
-            .as("an option of another declaration is not an option of this one: the name "
-                + "is resolved within the attribute it is written under")
-            .isEqualTo(WorklistException.Reason.VALUE_UNDECLARED);
+            .as("a value of another enumeration is no value of this one: the value is "
+                + "resolved within the enumeration of the field it is written under")
+            .isEqualTo(WorklistException.Reason.CONTRACT_VALUE_UNENUMERATED);
+        assertThat(refusal.offenders()).containsExactly("fields.values.size");
 
         WorklistException byUuid = catchWorklistException(() ->
-            updateField(id, "attributes", Map.of(size, UUID.randomUUID().toString())));
+            updateField(id, "values", Map.of("size", UUID.randomUUID().toString())));
         assertThat(byUuid.reason())
-            .as("a uuid where an option's name is expected is a form refusal, as it is for "
-                + "a status: the identity is not what a reader sees")
-            .isEqualTo(WorklistException.Reason.INVALID_VALUE);
+            .as("a uuid where a value is expected is a text outside the enumeration: the "
+                + "identity is not what a reader sees")
+            .isEqualTo(WorklistException.Reason.CONTRACT_VALUE_UNENUMERATED);
     }
 
     // ==================================================================
@@ -855,7 +859,8 @@ class ItemDomainIT {
      * again, and no second row appears. A delete-and-reinsert would be
      * indistinguishable from the outside, which is why the guarantee is
      * carried by the write path, which withdraws, rather than by this test;
-     * the runtime role deletes an edge only with a discarded draft (V33).
+     * the runtime role deletes an edge only with a discarded draft
+     * ({@code V4__items.sql}).
      */
     @Test
     void relations_are_set_as_a_whole_and_a_removed_edge_comes_back() {
@@ -1296,303 +1301,302 @@ class ItemDomainIT {
     // ==================================================================
 
     /**
-     * There is no ninth attribute type: the types are structure, the values
-     * are data.
+     * There is no type outside the catalogue: the types are structure, the
+     * values are data.
      *
      * <p>This is what the four fixed axes became. The axis set was structure
      * because each axis was a column, so a fifth was a migration; the TYPE set
      * is structure because the platform has to know what it can do with a
-     * value. The difference is that a fifth ATTRIBUTE is now a row, which was
-     * the whole point of the change.
+     * value (DEC-0060 C1). A fifth FIELD is a new version of a schema.
      */
     @Test
-    void there_is_no_attribute_type_beyond_the_eight() {
-        WorklistException refusal = catchWorklistException(() ->
-            vocabulary.declareAttribute(SCOPE, "urgency", "Urgency", "colour", 1, false));
+    void there_is_no_control_field_type_outside_the_catalogue() {
+        String type = "t" + shortId().toLowerCase();
+        itemTypes.declare(SCOPE, type);
 
-        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
-        assertThat(refusal.getMessage())
-            .isEqualTo("INVALID_VALUE");
+        WorklistException refusal = catchWorklistException(() -> itemTypes.define(SCOPE, type,
+            Schemas.version(Schemas.optional("urgency", "colour"))));
+
+        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.CONTRACT_FIELD_MISTYPED);
+        assertThat(refusal.offenders()).containsExactly("fields.schema[0]");
+        assertThat(refusal.getMessage()).isEqualTo("CONTRACT_FIELD_MISTYPED");
     }
 
     // ==================================================================
-    // text_list — the eighth type.
+    // A field marked many: a list written whole.
     // ==================================================================
 
     /**
-     * A text_list attribute stores its entries in the order given, keeps
-     * duplicates, and reads back what was written.
+     * A list of texts stores its entries in the order given, keeps duplicates,
+     * and reads back what was written.
      *
-     * <p>Order and duplicates are part of the value. The concept says so
-     * because the alternative is a value the reader cannot check against
-     * anything: a scope declaring an attribute for "steps taken" has no way
-     * to tell "started" from "started, again" if the list was silently
-     * deduplicated, and no way to tell a sequence from a set if the order
-     * were dropped.
+     * <p>Order and duplicates are part of the value. A field for "steps taken"
+     * has no way to tell "started" from "started, again" if the list was
+     * silently deduplicated, and no way to tell a sequence from a set if the
+     * order were dropped.
      */
     @Test
-    void a_text_list_attribute_roundtrips_with_order_and_duplicates_preserved() {
-        String key = attribute("text_list");
-        UUID id = createdId("text_list roundtrip probe");
+    void a_list_of_texts_roundtrips_with_order_and_duplicates_preserved() {
+        UUID id = openOf(typeWith("text", true), "list roundtrip probe");
 
-        Map<String, Object> after = updateField(id, "attributes",
-            Map.of(key, List.of("second", "first", "second")));
+        Map<String, Object> after = updateField(id, "values",
+            Map.of(FIELD, List.of("second", "first", "second")));
 
-        assertThat(attributesOf(after))
+        assertThat(valuesOf(after))
             .as("the entries come back in the order they went in and duplicates are "
                 + "not squashed — a list where the writer's order was thrown away is a "
                 + "list only a reader who never wrote to it would recognise")
-            .containsEntry(key, List.of("second", "first", "second"));
+            .containsEntry(FIELD, List.of("second", "first", "second"));
 
         Map<String, Object> reRead = items.read(SCOPE, id);
-        assertThat(attributesOf(reRead))
+        assertThat(valuesOf(reRead))
             .as("and a fresh read gives the same thing — the roundtrip is the write's "
                 + "return AND the next reader's, or the store has two answers to one "
                 + "question")
-            .containsEntry(key, List.of("second", "first", "second"));
+            .containsEntry(FIELD, List.of("second", "first", "second"));
     }
 
     /**
-     * A text_list whose value is not an array is refused by INVALID_VALUE
-     * naming the attribute key.
+     * A single value to a field marked many is refused, naming the field by
+     * its path.
      *
-     * <p>Named by the KEY rather than the field, because a caller writing
-     * several attributes at once needs to know WHICH of them was refused;
-     * saying only "attributes" would leave the caller to guess.
+     * <p>Named by the FIELD, because a caller writing several fields at once
+     * needs to know WHICH of them was refused.
      */
     @Test
-    void a_text_list_value_that_is_not_an_array_is_refused() {
-        String key = attribute("text_list");
-        UUID id = createdId("text_list scalar probe");
+    void a_single_value_to_a_list_field_is_refused() {
+        UUID id = openOf(typeWith("text", true), "list scalar probe");
 
         WorklistException refusal = catchWorklistException(() ->
-            updateField(id, "attributes", Map.of(key, "one string, not a list")));
+            updateField(id, "values", Map.of(FIELD, "one string, not a list")));
 
-        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
+        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.CONTRACT_FIELD_MISTYPED);
         assertThat(refusal.offenders())
-            .as("the refusal names the key so a caller writing several attributes at "
-                + "once can tell which one was refused")
-            .containsExactly("fields.attributes");
+            .as("the refusal names the field so a caller writing several fields at once "
+                + "can tell which one was refused")
+            .containsExactly("fields.values." + FIELD);
         assertThat(refusal.getMessage())
-            .as("and the message says why: a text_list is a JSON array of strings, and "
-                + "a string on its own is not one")
-            .isEqualTo("INVALID_VALUE")
-            .doesNotContain(key);
+            .as("and the message carries no value")
+            .isEqualTo("CONTRACT_FIELD_MISTYPED")
+            .doesNotContain("one string");
     }
 
     /**
-     * A text_list entry that is not a string is refused: numbers and booleans
-     * are not coerced.
+     * An element of a list that is not of the field's type is refused:
+     * numbers and booleans are not coerced into texts.
      *
-     * <p>The concept fixes that in one line — "keine Umwandlung von Zahlen
-     * oder Booleans" — and the reason is the same one the identity-carrying
-     * fields answer to: two different values would spell the same one, and a
-     * reader would have no way to tell them apart.
+     * <p>Two different values would spell the same one, and a reader would
+     * have no way to tell them apart.
      */
     @Test
-    void a_text_list_entry_that_is_not_a_string_is_refused() {
-        String key = attribute("text_list");
-        UUID id = createdId("text_list non-string probe");
+    void a_list_entry_of_another_type_is_refused() {
+        UUID id = openOf(typeWith("text", true), "list non-string probe");
 
         WorklistException refusal = catchWorklistException(() ->
-            updateField(id, "attributes", Map.of(key, List.of("first", 42, "third"))));
+            updateField(id, "values", Map.of(FIELD, List.of("first", 42, "third"))));
 
-        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
-        assertThat(refusal.offenders()).containsExactly("fields.attributes");
-        assertThat(refusal.getMessage())
-            .as("a number is not a string and the value in question is named — a "
-                + "refusal saying only 'wrong type' is a refusal the caller has to "
-                + "guess through")
-            .doesNotContain(key);
+        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.CONTRACT_FIELD_MISTYPED);
+        assertThat(refusal.offenders()).containsExactly("fields.values." + FIELD);
     }
 
     /**
-     * A text_list entry that trims to nothing is refused.
+     * An element of a list of texts is stored as written, blank and spaces
+     * included, at its place.
      *
-     * <p>A position occupied by whitespace would read as content where none
-     * is, and the reader has no way to tell a genuine blank from a value the
-     * writer meant to be there. Refused rather than trimmed away: trimming
-     * would move the position of every later entry silently.
+     * <p>A text of the catalogue is any text within its bound (DEC-0060 C1);
+     * the list keeps what was written rather than trimming it, which would
+     * move the position of every later entry silently.
      */
     @Test
-    void a_text_list_entry_that_trims_to_nothing_is_refused() {
-        String key = attribute("text_list");
-        UUID id = createdId("text_list blank probe");
+    void a_blank_list_entry_is_stored_as_written_at_its_place() {
+        UUID id = openOf(typeWith("text", true), "list blank probe");
 
-        WorklistException refusal = catchWorklistException(() ->
-            updateField(id, "attributes", Map.of(key, List.of("first", "   ", "third"))));
+        Map<String, Object> after = updateField(id, "values",
+            Map.of(FIELD, List.of("first", "   ", "third")));
 
-        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
-        assertThat(refusal.offenders()).containsExactly("fields.attributes");
+        assertThat(valuesOf(after)).containsEntry(FIELD, List.of("first", "   ", "third"));
     }
 
     /**
-     * A text_list of 51 entries is refused; 50 go through.
+     * A list of 1001 entries is refused; 1000 go through.
      *
-     * <p>The boundary case is the case. A cap only ever observed rejecting
-     * "obviously too long" is a cap ungoverned at its own edge — the same
-     * lesson the title-length probe drew, moved to a list.
+     * <p>The boundary case is the case. A bound only ever observed rejecting
+     * "obviously too long" is a bound ungoverned at its own edge.
      */
     @Test
-    void a_text_list_of_51_entries_is_refused_and_50_go_through() {
-        String key = attribute("text_list");
-        UUID id = createdId("text_list count probe");
+    void a_list_of_1001_entries_is_refused_and_1000_go_through() {
+        UUID id = openOf(typeWith("text", true), "list count probe");
 
-        List<String> overCap = java.util.stream.IntStream.range(0, 51)
+        List<String> overCap = java.util.stream.IntStream.range(0, 1001)
             .mapToObj(i -> "entry-" + i).toList();
         WorklistException refusal = catchWorklistException(() ->
-            updateField(id, "attributes", Map.of(key, overCap)));
+            updateField(id, "values", Map.of(FIELD, overCap)));
 
-        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
-        assertThat(refusal.offenders()).containsExactly("fields.attributes");
+        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.CONTRACT_FIELD_MISTYPED);
+        assertThat(refusal.offenders()).containsExactly("fields.values." + FIELD);
 
-        List<String> atCap = java.util.stream.IntStream.range(0, 50)
+        List<String> atCap = java.util.stream.IntStream.range(0, 1000)
             .mapToObj(i -> "entry-" + i).toList();
-        Map<String, Object> after = updateField(id, "attributes", Map.of(key, atCap));
-        assertThat(attributesOf(after))
-            .as("exactly 50 entries go through — the equality case that a cap-at-51 "
-                + "would have missed")
-            .containsEntry(key, atCap);
+        Map<String, Object> after = updateField(id, "values", Map.of(FIELD, atCap));
+        assertThat(valuesOf(after))
+            .as("exactly 1000 entries go through — the equality case that a bound at "
+                + "1001 would have missed")
+            .containsEntry(FIELD, atCap);
     }
 
     /**
-     * A text_list entry of 1501 characters is refused; 1500 go through.
+     * A text of 4097 code points is refused; 4096 go through.
      *
-     * <p>Same reason as the item-title cap: a cap that only rejected 2000
-     * would leave 1501 to 1999 unchecked, and the drift lives at the edge.
+     * <p>A bound that only rejected far longer texts would leave the edge
+     * unchecked, and the drift lives at the edge.
      */
     @Test
-    void a_text_list_entry_of_1501_is_refused_and_1500_goes_through() {
-        String key = attribute("text_list");
-        UUID id = createdId("text_list length probe");
+    void a_text_of_4097_code_points_is_refused_and_4096_go_through() {
+        UUID id = openOf(typeWith("text", true), "text length probe");
 
-        String overCap = "x".repeat(1501);
+        String overCap = "x".repeat(4097);
         WorklistException refusal = catchWorklistException(() ->
-            updateField(id, "attributes", Map.of(key, List.of("short", overCap))));
+            updateField(id, "values", Map.of(FIELD, List.of("short", overCap))));
 
-        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
-        assertThat(refusal.offenders()).containsExactly("fields.attributes");
+        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.CONTRACT_FIELD_MISTYPED);
+        assertThat(refusal.offenders()).containsExactly("fields.values." + FIELD);
 
-        String atCap = "x".repeat(1500);
+        String atCap = "x".repeat(4096);
         Map<String, Object> after =
-            updateField(id, "attributes", Map.of(key, List.of("short", atCap)));
-        assertThat(attributesOf(after))
-            .as("exactly 1500 characters go through, and the read gives the same string")
-            .containsEntry(key, List.of("short", atCap));
+            updateField(id, "values", Map.of(FIELD, List.of("short", atCap)));
+        assertThat(valuesOf(after))
+            .as("exactly 4096 code points go through, and the read gives the same text")
+            .containsEntry(FIELD, List.of("short", atCap));
     }
 
     /**
-     * A text_list with an empty array is the absence of the attribute — not
-     * stored, not read back — matching the behaviour of a key with a null
-     * value.
+     * An optional list written empty is in force as an empty list, and is
+     * distinct from a field never written (REA-0019 S3).
      *
-     * <p>Otherwise clearing an attribute and never having set it would be
-     * two different states that read the same, which is exactly the class of
-     * defect the round-trip guarantees are designed against. And the concept
-     * says so directly: "ein leeres Array ist die Abwesenheit des Attributs
-     * und wird wie null behandelt".
+     * <p>A list is written whole: the empty list is a value of the field, the
+     * list in force until a later act writes another, and a reader tells it
+     * from a field nobody wrote, which the answer leaves out.
      */
     @Test
-    void an_empty_text_list_reads_as_absence() {
-        String key = attribute("text_list");
-        UUID id = createdId("text_list absence probe");
+    void an_empty_optional_list_is_in_force_and_distinct_from_a_field_never_written() {
+        UUID id = openOf(typeWith("text", true), "list absence probe");
+        assertThat(valuesOf(items.read(SCOPE, id)))
+            .as("a field never written is not in the answer")
+            .doesNotContainKey(FIELD);
 
-        // First set a real value, so we can then observe the empty array
-        // clearing it back to absence.
-        updateField(id, "attributes", Map.of(key, List.of("held")));
-        assertThat(attributesOf(items.read(SCOPE, id)))
-            .as("the value is there before the empty array clears it")
-            .containsEntry(key, List.of("held"));
+        updateField(id, "values", Map.of(FIELD, List.of("held")));
+        assertThat(valuesOf(items.read(SCOPE, id)))
+            .as("the value is there before the empty list replaces it")
+            .containsEntry(FIELD, List.of("held"));
 
-        Map<String, Object> after = updateField(id, "attributes",
-            new HashMap<>(Map.of(key, List.of())));
+        Map<String, Object> after = updateField(id, "values",
+            new HashMap<>(Map.of(FIELD, List.of())));
 
-        assertThat(attributesOf(after))
-            .as("the key is not in the answer — an empty array is absence, and absence "
-                + "is what a caller sees when the attribute was never set")
-            .doesNotContainKey(key);
-        assertThat(attributesOf(items.read(SCOPE, id)))
-            .as("and a fresh read confirms it: the row does not carry the attribute")
-            .doesNotContainKey(key);
+        assertThat(valuesOf(after))
+            .as("the empty list is the list in force, answered as an empty list")
+            .containsEntry(FIELD, List.of());
+        assertThat(valuesOf(items.read(SCOPE, id)))
+            .as("and a fresh read confirms it")
+            .containsEntry(FIELD, List.of());
     }
 
-    /** An attribute key is a token: lower case, no whitespace, not empty. */
+    /** The name of a control field is a token: lower case, no whitespace, not empty. */
     @Test
-    void a_malformed_attribute_key_is_refused() {
-        assertThat(catchWorklistException(() ->
-            vocabulary.declareAttribute(SCOPE, "two words", "Two", "text", 1, false)).reason())
-            .isEqualTo(WorklistException.Reason.INVALID_VALUE);
-        assertThat(catchWorklistException(() ->
-            vocabulary.declareAttribute(SCOPE, "  ", "Blank", "text", 1, false)).reason())
-            .isEqualTo(WorklistException.Reason.INVALID_VALUE);
-        assertThat(catchWorklistException(() ->
-            vocabulary.declareAttribute(SCOPE, "1st", "Leading digit", "text", 1, false))
-            .reason())
-            .isEqualTo(WorklistException.Reason.INVALID_VALUE);
+    void a_malformed_control_field_name_is_refused() {
+        String type = "t" + shortId().toLowerCase();
+        itemTypes.declare(SCOPE, type);
+        for (String name : List.of("two words", "  ", "1st")) {
+            WorklistException refusal = catchWorklistException(() -> itemTypes.define(SCOPE, type,
+                Schemas.version(Schemas.optional(name, "text"))));
+            assertThat(refusal.reason()).as("'%s'", name)
+                .isEqualTo(WorklistException.Reason.ARGUMENT_INVALID);
+            assertThat(refusal.offenders()).containsExactly("fields.schema[0].name");
+        }
     }
 
     /**
-     * A withdrawn attribute stays resolvable on the items already carrying it.
+     * A field a newer version of the schema leaves out still reads back on the
+     * items of the version that declares it (REA-0026 D13).
      *
-     * <p>That is why withdrawal is a status here rather than a deletion: an
-     * item characterised two years ago has to keep saying what it was
-     * characterised as, or its own history stops being legible.
+     * <p>That is why an item keeps the version it took: an item characterised
+     * two years ago has to keep saying what it was characterised as, or its
+     * own history stops being legible.
      */
     @Test
-    void a_withdrawn_attribute_still_reads_back_on_the_items_that_carry_it() {
-        String key = attribute("text");
-        UUID id = createdId("withdrawn attribute probe");
-        updateField(id, "attributes", Map.of(key, "CORE"));
+    void a_field_a_newer_version_leaves_out_still_reads_back_on_the_items_of_its_version() {
+        String type = typeWith("text", false);
+        UUID id = openOf(type, "retired field probe");
+        updateField(id, "values", Map.of(FIELD, "CORE"));
 
-        vocabulary.withdrawAttribute(SCOPE, key);
+        int second = ((Number) itemTypes.define(SCOPE, type,
+            Schemas.version(Schemas.optional("other", "text"))).answer().get("version")).intValue();
+        itemTypes.activate(SCOPE, type, second, true);
 
-        assertThat(attributesOf(items.read(SCOPE, id)))
+        Map<String, Object> read = items.read(SCOPE, id);
+        assertThat(valuesOf(read))
             .as("the item keeps reading back the value it was characterised with")
-            .containsEntry(key, "CORE");
-        assertThat(vocabulary.attributes(SCOPE).stream().map(d -> d.key).toList())
-            .as("and the declaration is still there, with its status changed rather than "
-                + "its row removed — the key stays occupied so it cannot come to mean "
-                + "something else")
-            .contains(key);
+            .containsEntry(FIELD, "CORE");
+        assertThat(read.get("schema_version"))
+            .as("under the version it took")
+            .isEqualTo(1);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> versions = (List<Map<String, Object>>) itemTypes
+            .typeWithVersions(SCOPE, itemTypes.requireType(SCOPE, type)).get("versions");
+        assertThat(versions)
+            .as("and the version that declares the field stays readable, out of force")
+            .first()
+            .satisfies(first -> assertThat(first)
+                .containsEntry("version", 1)
+                .containsEntry("state", "retired"));
     }
 
-    /** Declaring an attribute twice is idempotent, like declaring a selector. */
+    /** Declaring an item type twice is idempotent, like declaring a selector. */
     @Test
-    void declaring_an_attribute_twice_returns_the_one_that_exists() {
-        String key = "k" + shortId().toLowerCase();
-        Long first = vocabulary.declareAttribute(SCOPE, key, "First", "text", 1, false).pk;
-        assertThat(vocabulary.declareAttribute(SCOPE, key, "Second", "number", 9, true).pk)
-            .isEqualTo(first);
+    void declaring_an_item_type_twice_returns_the_one_that_exists() {
+        String type = "k" + shortId().toLowerCase();
+        Written<Map<String, Object>, ItemType> first = itemTypes.declare(SCOPE, type);
+        Written<Map<String, Object>, ItemType> second = itemTypes.declare(SCOPE, type);
+
+        assertThat(first.stored()).as("the first declaration writes the type").isNotNull();
+        assertThat(second.stored()).as("the second writes nothing").isNull();
+        assertThat(second.answer()).isEqualTo(first.answer());
+        assertThat(itemTypes.typesIn(SCOPE).stream().filter(t -> t.name.equals(type)).count())
+            .isEqualTo(1);
     }
 
     /**
-     * Declaring an option twice under one attribute returns the one that
-     * exists: its name is unique within the attribute (V18), so the name says
-     * which option it is.
+     * A value given twice in one enumeration is refused: the value is how a
+     * choice travels, so a second of the same text would make it ambiguous. A
+     * version is written whole, so the repeat is refused rather than folded.
      */
     @Test
-    void declaring_an_option_twice_under_one_attribute_returns_the_one_that_exists() {
-        String size = attribute("choice");
-        Long first = vocabulary.declareOption(SCOPE, size, "M", 1).pk;
-        assertThat(vocabulary.declareOption(SCOPE, size, "M", 5).pk)
-            .as("a second option of the same name would make the name ambiguous, and "
-                + "the name is how an option travels")
-            .isEqualTo(first);
+    void a_value_given_twice_in_one_enumeration_is_refused() {
+        String type = "t" + shortId().toLowerCase();
+        itemTypes.declare(SCOPE, type);
+
+        WorklistException refusal = catchWorklistException(() -> itemTypes.define(SCOPE, type,
+            Schemas.version(List.of(Schemas.field("size", "choice", false, false, "size")),
+                List.of(Schemas.enumeration("size", "M", "M")))));
+
+        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.ARGUMENT_INVALID);
+        assertThat(refusal.offenders()).containsExactly("fields.enumerations[0].values");
     }
 
-    /** An option belongs to an enumerated attribute and to no other. */
+    /** An enumeration belongs to a choice field and to no other. */
     @Test
-    void an_option_belongs_to_an_enumerated_attribute() {
-        String free = attribute("text");
+    void an_enumeration_belongs_to_a_choice_field() {
+        String type = "t" + shortId().toLowerCase();
+        itemTypes.declare(SCOPE, type);
 
-        WorklistException refusal = catchWorklistException(() ->
-            vocabulary.declareOption(SCOPE, free, "S", 1));
+        WorklistException refusal = catchWorklistException(() -> itemTypes.define(SCOPE, type,
+            Schemas.version(List.of(Schemas.field("free", "text", false, false, "size")),
+                List.of(Schemas.enumeration("size", "S")))));
 
-        assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
-        assertThat(refusal.getMessage())
-            .as("a free-text attribute draws its values from no declared set, so an "
-                + "option under it would be a declaration nothing reads")
-            .isEqualTo("INVALID_VALUE");
+        assertThat(refusal.reason())
+            .as("a free text draws its values from no declared set, so an enumeration "
+                + "under it would be a declaration nothing reads")
+            .isEqualTo(WorklistException.Reason.ARGUMENT_INVALID);
+        assertThat(refusal.offenders()).containsExactly("fields.schema[0].enumeration");
     }
 
     // ==================================================================
@@ -1609,7 +1613,7 @@ class ItemDomainIT {
                 + "handles one shape rather than two")
             .anySatisfy(item -> {
                 assertThat(item.get("id")).isEqualTo(id);
-                assertThat(item).containsKeys("title", "description", "status", "attributes",
+                assertThat(item).containsKeys("title", "description", "status", "type", "values",
                     "references", "relations", "tags", "milestone", "conflict_token",
                     "created_at", "changed_at",
                     "cancelled_references_count", "cancelled_relations_count");
@@ -1654,11 +1658,30 @@ class ItemDomainIT {
         return vocabulary.requireStatus(SCOPE, statusId).name;
     }
 
-    /** A freshly declared attribute of that type, returning its key. */
-    private String attribute(String type) {
-        String key = "a" + shortId().toLowerCase();
-        vocabulary.declareAttribute(SCOPE, key, "Attribute " + key, type, 1, false);
-        return key;
+    /** The one control field of the item types {@link #typeWith} declares. */
+    private static final String FIELD = "f";
+
+    /**
+     * A freshly declared item type with a version in force that declares the
+     * one control field {@link #FIELD} of the type given, marked many where
+     * asked; a choice takes the enumeration {@code f} of S, M and L.
+     */
+    private String typeWith(String fieldType, boolean many) {
+        String type = "t" + shortId().toLowerCase();
+        boolean choice = "choice".equals(fieldType);
+        Schemas.inForce(itemTypes, SCOPE, type, Schemas.version(
+            List.of(Schemas.field(FIELD, fieldType, many, false, choice ? FIELD : null)),
+            choice ? List.of(Schemas.enumeration(FIELD, "S", "M", "L")) : List.of()));
+        return type;
+    }
+
+    /** An open item of the type, created and submitted in one act. */
+    private UUID openOf(String type, String title) {
+        itemView();
+        return (UUID) items.create(SCOPE, "probe-subject", Map.of(
+            "title", title,
+            "status", statusNameOf(openStatus()),
+            "type", type), true).answer().get("id");
     }
 
     /**
@@ -1688,10 +1711,10 @@ class ItemDomainIT {
         return "worklist://" + scopeSlug + "/item/" + number;
     }
 
-    /** The declared attributes of a projection, typed. */
+    /** The control fields of a projection, typed. */
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> attributesOf(Map<String, Object> projection) {
-        return (Map<String, Object>) projection.get("attributes");
+    private static Map<String, Object> valuesOf(Map<String, Object> projection) {
+        return (Map<String, Object>) projection.get("values");
     }
 
     /** The relation entries of a projection, typed. */

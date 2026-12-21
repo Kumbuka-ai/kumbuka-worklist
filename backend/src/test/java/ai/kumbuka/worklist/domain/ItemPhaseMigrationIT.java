@@ -27,41 +27,41 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * V33 places every item that existed before it by its status, and binds every
- * status to a phase (REA-0011 S9, acceptance K6; section 4: "The data
- * migration of S9 places existing items by status and creates no draft").
+ * The phase of an item and of a status as the store line holds them (REA-0011
+ * D11, TAR-0002 B2, B3): every item is in one of the four phases, an item
+ * inserted without one is open and never a draft, and every status is bound
+ * to the phase its predicates project.
  *
  * <h2>Why the service is not booted</h2>
  *
- * The question is what V33 does to a store V32 left behind, so the store is
- * built at V32 and migrated past it, as {@code NumberSpaceViewMigrationIT}
- * builds its own: the real migration chain with Flyway against a database of
- * this class's own, stopped at V32, a scope planted the way the previous image
- * leaves one, and then the rest of the chain.
- *
- * <h2>What is planted</h2>
- *
- * One item per status of the concept's example binding (section 9): an
- * {@code open} status, an {@code in_progress} status, a {@code done} status
- * closed and successful, a {@code dropped} status closed and unsuccessful. The
- * expectation is written here from S9: closed for the two closed statuses,
- * open for every other -- the item whose status answers {@code in_progress}
- * included -- and no draft.
- *
- * <p>The red probe: with the data migration of V33 taken out, the two items
- * of a closed status read {@code open}, and
- * {@link #every_item_is_placed_by_its_status_and_none_becomes_a_draft} fails on
+ * The question is what the store line itself holds, so the store is built by
+ * the real migration chain with Flyway against a database of this class's
+ * own, and rows are planted as a writer naming only the older columns plants
  * them.
+ *
+ * <h2>What this case was</h2>
+ *
+ * It was the probe of the data migration of the line of wave B that
+ * introduced the phase, which placed the items a store held before it by
+ * their status. The store line
+ * that replaced that line starts on an empty schema and migrates no data
+ * (REA-0019 section 4), so no migration places an item any more; what that
+ * migration
+ * made true -- the four phases, the default of the column, the generated
+ * phase of a status -- the line carries from its first version, and that is
+ * what this case probes now.
+ *
+ * <p>The red probe: with {@code ck_item_phase} widened to a fifth phase,
+ * {@link #the_phase_of_an_item_is_one_of_four_and_an_item_planted_without_one_is_open}
+ * fails on the planted fifth.
  */
 class ItemPhaseMigrationIT {
 
     private static final String MIGRATOR = "phase_migrator";
     private static final String MIGRATOR_PASSWORD = "test-only-phase-password";
-
-    /** The last version before the phase. */
-    private static final String BEFORE = "32";
 
     private static MigrationHarness postgres;
     private static String tenant;
@@ -82,32 +82,34 @@ class ItemPhaseMigrationIT {
     }
 
     @Test
-    void every_item_is_placed_by_its_status_and_none_becomes_a_draft() throws SQLException {
+    void the_phase_of_an_item_is_one_of_four_and_an_item_planted_without_one_is_open()
+            throws SQLException {
         String url = freshDatabase("phase_items");
-        migrate(url, BEFORE);
+        migrate(url);
         UUID scope = UUID.randomUUID();
         plantScope(url, scope);
 
-        migrate(url, null);
-
         assertThat(itemPhases(url, scope))
-            .as("an item whose status answers closed is closed, every other is open, the one "
-                + "whose status answers in_progress included; none is a draft (S9)")
+            .as("an item planted without a phase is open whatever its status answers, and "
+                + "none is a draft: a draft is made by create alone (REA-0011 D12)")
             .containsExactlyInAnyOrderEntriesOf(Map.of(
                 "an open item", "open",
                 "an item in progress", "open",
-                "a done item", "closed",
-                "a dropped item", "closed"));
+                "a done item", "open",
+                "a dropped item", "open"));
+        assertThatThrownBy(() -> asSuperuser(url, "UPDATE worklist.item SET phase = 'parked' "
+                + "WHERE scope_id = '" + scope + "'"))
+            .as("a phase outside the four is refused by the store")
+            .isInstanceOf(SQLException.class)
+            .hasMessageContaining("ck_item_phase");
     }
 
     @Test
     void every_status_is_bound_to_the_phase_its_predicates_project() throws SQLException {
         String url = freshDatabase("phase_statuses");
-        migrate(url, BEFORE);
+        migrate(url);
         UUID scope = UUID.randomUUID();
         plantScope(url, scope);
-
-        migrate(url, null);
 
         assertThat(statusPhases(url, scope))
             .as("closed binds the phase closed, in_progress the phase in progress, every "
@@ -118,15 +120,15 @@ class ItemPhaseMigrationIT {
     }
 
     /**
-     * The previous image after a rollback: its inserts name neither column,
-     * and the store answers an item in the phase open and a status bound by
-     * its predicates (S9, rollback).
+     * Inserts that name neither column store an item in the phase open and a
+     * status bound by its predicates: the default of the column and the
+     * generated phase of a status.
      */
     @Test
-    void the_inserts_of_the_previous_image_store_an_open_item_and_a_bound_status()
+    void inserts_naming_no_phase_store_an_open_item_and_a_bound_status()
             throws SQLException {
         String url = freshDatabase("phase_previous_image");
-        migrate(url, null);
+        migrate(url);
         UUID scope = UUID.randomUUID();
         plantScope(url, scope);
 
@@ -143,10 +145,9 @@ class ItemPhaseMigrationIT {
     // ------------------------------------------------------------------
 
     /**
-     * A scope as the image before V33 holds it: its selectors, a default
-     * workstream, four statuses and one item in each, every statement naming
-     * only the columns that image knows. Written as the superuser, which no
-     * policy binds.
+     * A scope with its selectors, a default workstream, four statuses and one
+     * item in each, every statement naming neither phase column. Written as
+     * the superuser, which no policy binds.
      */
     private static void plantScope(String url, UUID scope) throws SQLException {
         try (Connection c = DriverManager.getConnection(url,
@@ -156,8 +157,8 @@ class ItemPhaseMigrationIT {
                     + "VALUES (?::uuid, ?, ?)", tenant, scope, view);
             }
             execute(c, "INSERT INTO worklist.workstream "
-                + "(tenant_id, scope_id, number, token, description, is_default) "
-                + "VALUES (?::uuid, ?, 1, 'default', 'planted', true)", tenant, scope);
+                + "(tenant_id, scope_id, number, token, description, is_default, updated_at) "
+                + "VALUES (?::uuid, ?, 1, 'default', 'planted', true, now())", tenant, scope);
             Map<String, Long> statuses = new LinkedHashMap<>();
             statuses.put("open", status(c, scope, "open", 1, true, false, false, false));
             statuses.put("in_progress",
@@ -187,7 +188,7 @@ class ItemPhaseMigrationIT {
     private static void item(Connection c, UUID scope, long number, String title, long status)
             throws SQLException {
         execute(c, "INSERT INTO worklist.item (tenant_id, scope_id, title, number, status_pk, "
-            + "workstream_number) VALUES (?::uuid, ?, ?, ?, ?, 1)",
+            + "workstream_number, changed_at) VALUES (?::uuid, ?, ?, ?, ?, 1, now())",
             tenant, scope, title, number, status);
     }
 
@@ -227,8 +228,8 @@ class ItemPhaseMigrationIT {
     // The harness.
     // ------------------------------------------------------------------
 
-    /** The real chain, to {@code target} or to the end when it is null. */
-    private static void migrate(String url, String target) {
+    /** The real chain, to its end. */
+    private static void migrate(String url) {
         var configuration = Flyway.configure()
             .dataSource(url, MIGRATOR, MIGRATOR_PASSWORD)
             .schemas("worklist")
@@ -236,9 +237,6 @@ class ItemPhaseMigrationIT {
             .createSchemas(true)
             .locations("classpath:db/migration")
             .callbacks(new TenantMigrationCallback());
-        if (target != null) {
-            configuration.target(target);
-        }
         configuration.load().migrate();
     }
 

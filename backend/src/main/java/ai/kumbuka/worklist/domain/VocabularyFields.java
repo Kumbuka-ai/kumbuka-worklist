@@ -20,12 +20,13 @@ import java.util.Map;
  *
  * <p>A status names its phase beside its predicates (REA-0011 D11): the phase
  * is read off {@code closed} and {@code in_progress} by
- * {@link ItemStatus#phase()}, the same binding the column of V33 stores, and
+ * {@link ItemStatus#phase()}, the same binding the column {@code phase}
+ * of {@code V2__vocabulary_and_planning.sql} stores, and
  * it is answered so that a caller reads which phase a status belongs to
  * without deriving it.
  *
  * <p>The surrogate keys stay out of every map (ADR-0042): a declared value is
- * named by its name, an attribute by its key, as the work surface names them.
+ * named by its name, as the work surface names it.
  */
 public final class VocabularyFields {
 
@@ -51,32 +52,6 @@ public final class VocabularyFields {
         fields.put("approved", status.approved);
         fields.put("verified", status.verified);
         described(fields, status);
-        return fields;
-    }
-
-    /**
-     * An attribute definition with its options, the type of an item among
-     * them where the scope declares the attribute {@code type}.
-     */
-    public static Map<String, Object> of(AttributeDefinition definition,
-                                         List<AttributeOption> options) {
-        Map<String, Object> fields = new LinkedHashMap<>();
-        fields.put("key", definition.key);
-        fields.put(NAME, definition.name);
-        fields.put("type", definition.type);
-        fields.put(RANK, definition.rank);
-        fields.put("sortable", definition.sortable);
-        described(fields, definition);
-        fields.put("options", options.stream().map(VocabularyFields::of).toList());
-        return fields;
-    }
-
-    /** One option of an attribute. */
-    public static Map<String, Object> of(AttributeOption option) {
-        Map<String, Object> fields = new LinkedHashMap<>();
-        fields.put(NAME, option.name);
-        fields.put(RANK, option.rank);
-        described(fields, option);
         return fields;
     }
 

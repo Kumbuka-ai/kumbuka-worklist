@@ -41,10 +41,11 @@ class TriggerFunctionSecurityGuardIT {
 
     /**
      * The functions ADR-0042 leaves in the schema, named here rather than read
-     * from it. The sync functions of V18 were scaffolding and went with V20;
-     * the immutability guard of a primary object's address stays. V24 adds the
-     * trigger that fills a counter's view or selector from the other, until the
-     * contraction release drops the selector.
+     * from it ({@code V1__schema_and_roles.sql}). The sync functions of the
+     * earlier line were scaffolding and are gone; the immutability guard of a
+     * primary object's address stays, beside the trigger that fills a counter's
+     * view or selector from the other, until the contraction release drops the
+     * selector.
      */
     private static final List<String> REFERENCE_FUNCTIONS = List.of(
         "primary_address_is_immutable", "number_space_fills_view_and_selector");

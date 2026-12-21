@@ -7,7 +7,8 @@
  */
 package ai.kumbuka.worklist.surface;
 
-import ai.kumbuka.worklist.domain.AttributeDefinition;
+import ai.kumbuka.worklist.domain.ItemLifecycle;
+import ai.kumbuka.worklist.domain.ItemTypeService;
 import ai.kumbuka.worklist.domain.Selector;
 import ai.kumbuka.worklist.domain.SelectorRegistry;
 import ai.kumbuka.worklist.domain.VocabularyRegistry;
@@ -61,6 +62,7 @@ class CancelledEdgesSurfaceIT {
     @Inject SelectorRegistry selectors;
     @Inject VocabularyRegistry vocabulary;
     @Inject WorkstreamService workstreams;
+    @Inject ItemTypeService itemTypes;
 
     @BeforeEach
     void asMemberOfAStagedScope() {
@@ -75,7 +77,7 @@ class CancelledEdgesSurfaceIT {
         vocabulary.declareStatus(SCOPE, "doing", 2, true, true, false, false);
         vocabulary.declareStatus(SCOPE, "done", 3, false, false, true, true);
         vocabulary.declareRelationType(SCOPE, RELATES, false, 1);
-        vocabulary.declareAttribute(SCOPE, "type", "Type", AttributeDefinition.TEXT, 1, false);
+        itemTypes.declare(SCOPE, ItemLifecycle.TYPE);
         workstreams.requireDefault(SCOPE);
     }
 
@@ -202,7 +204,7 @@ class CancelledEdgesSurfaceIT {
     void k2_unrelate_on_an_item_in_progress_is_refused_by_state_over_mcp_and_rest() {
         Map<String, Object> target = open("the target");
         Map<String, Object> source = Submitted.createOverMcp(SLUG, Map.of("title", "in work",
-            "status", "planned", "attributes", Map.of("type", "task")));
+            "status", "planned", "type", ItemLifecycle.TYPE));
         Map<String, Object> related = relateOverMcp(source, target);
         Map<String, Object> started = Mcp.answer(Mcp.call("worklist_start", Map.of(
             "address", address(source),

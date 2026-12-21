@@ -129,7 +129,7 @@ class ConflictTokenStampIT {
         Map<String, Object> created = item("a draft");
 
         Map<String, Object> submitted = items.submit(scope, idOf(created),
-            tokenOf(created)).answer();
+            tokenOf(created), ItemLifecycle.CALLER).answer();
 
         assertThat(tokenOf(submitted))
             .as("submit in the same microsecond moves the token by one microsecond")

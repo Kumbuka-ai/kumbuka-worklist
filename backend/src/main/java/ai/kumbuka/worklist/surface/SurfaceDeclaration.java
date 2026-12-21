@@ -307,6 +307,15 @@ public final class SurfaceDeclaration {
         required("to_item", ArgumentType.STRING, ArgumentDescriptions::toItem);
     private static final Argument TYPE =
         required("type", ArgumentType.STRING, ArgumentDescriptions::type);
+    private static final Argument ITEM_TYPE =
+        required("type", ArgumentType.STRING, ArgumentDescriptions::itemType);
+    private static final Argument TYPE_NAME =
+        required("name", ArgumentType.STRING, ArgumentDescriptions::typeName);
+    private static final Argument VERSION =
+        new Argument(name("version"), ArgumentType.INTEGER, true, null, List.of(), false, 1,
+            null, ArgumentDescriptions::schemaVersion);
+    private static final Argument VERSION_FIELDS =
+        required(Field.FIELDS_ARGUMENT, ArgumentType.OBJECT, ArgumentDescriptions::versionFields);
     /** A tag, by its token in the scope's vocabulary. */
     private static final Argument TAG =
         required("tag", ArgumentType.STRING, ArgumentDescriptions::tag);
@@ -411,13 +420,22 @@ public final class SurfaceDeclaration {
         RefusalCode.FIELD_NOT_SETTABLE, RefusalCode.INVALID_VALUE, RefusalCode.VALUE_UNDECLARED,
         RefusalCode.WORKSTREAM_WITHDRAWN, RefusalCode.ITEM_WORKSTREAM_MISSING);
 
+    /**
+     * The four contract codes of a write of control fields (REA-0019 D7): a
+     * write that names {@code fields.values}, a submit, whose first act checks
+     * the workspace, and {@code define}, whose type check answers with them.
+     */
+    private static final List<RefusalCode> CONTRACT = List.of(
+        RefusalCode.CONTRACT_FIELD_UNDECLARED, RefusalCode.CONTRACT_FIELD_MISSING,
+        RefusalCode.CONTRACT_FIELD_MISTYPED, RefusalCode.CONTRACT_VALUE_UNENUMERATED);
+
     // ======================================================================
     // The verbs
     // ======================================================================
 
     private static final List<Verb> VERBS = List.of(
         verb("create", ToolDescriptions::create, EffectClass.CREATE, Answer.OBJECT_CREATED,
-            reasons(WRITE, FIELD_WRITE, codes(RefusalCode.CARDINALITY_EXCEEDED,
+            reasons(WRITE, FIELD_WRITE, CONTRACT, codes(RefusalCode.CARDINALITY_EXCEEDED,
                 RefusalCode.IDEMPOTENCY_KEY_REUSED, RefusalCode.TRANSITION_REFUSED)),
             SCOPE, selector(ArgumentDescriptions::selectorCreate, Selector.ITEM, Selector.ITERATION,
                 Selector.MILESTONE), FIELDS, IDEMPOTENCY_KEY, SUBMIT),
@@ -425,7 +443,7 @@ public final class SurfaceDeclaration {
             reasons(codes(RefusalCode.SELECTOR_UNDECLARED, RefusalCode.ITERATION_ABSENT)),
             ADDRESS, FULFILMENT, CANCELLED),
         verb("update", ToolDescriptions::update, EffectClass.FIELD_WRITE, Answer.OBJECT,
-            reasons(WRITE, TOKENED, FIELD_WRITE, codes(RefusalCode.TRANSITION_REFUSED)),
+            reasons(WRITE, TOKENED, FIELD_WRITE, CONTRACT, codes(RefusalCode.TRANSITION_REFUSED)),
             ADDRESS, TOKEN, FIELDS),
         verb("query", ToolDescriptions::query, EffectClass.COLLECTION_READ, Answer.OBJECT_LISTING,
             reasons(codes(RefusalCode.SELECTOR_UNDECLARED, RefusalCode.SELECTOR_WITHDRAWN,
@@ -465,7 +483,7 @@ public final class SurfaceDeclaration {
         // does not open it. The argument that submits on a REST create
         // carries the name of this transition, so the two share one constant.
         verb(SUBMIT_ARGUMENT, ToolDescriptions::submit, EffectClass.ITEM_TRANSITION, Answer.OBJECT,
-            reasons(WRITE, TOKENED, codes(RefusalCode.VERB_UNCARRIED,
+            reasons(WRITE, TOKENED, CONTRACT, codes(RefusalCode.VERB_UNCARRIED,
                 RefusalCode.TRANSITION_REFUSED)),
             ADDRESS, TOKEN),
         verb("discard", ToolDescriptions::discard, EffectClass.ITEM_TRANSITION, Answer.OBJECT,
@@ -507,6 +525,19 @@ public final class SurfaceDeclaration {
             reasons(WRITE, TOKENED, codes(RefusalCode.VERB_UNCARRIED, RefusalCode.INVALID_VALUE,
                 RefusalCode.VALUE_UNDECLARED, RefusalCode.TRANSITION_REFUSED)),
             ADDRESS, TOKEN, TO_ITEM, TYPE, REASON_UNRELATE),
+        // The item types and the versions of their schemas (REA-0019 D5, D7),
+        // at the collection of the item view, under worklist.schema.manage.
+        verb("type_declare", ToolDescriptions::typeDeclare, EffectClass.COLLECTION_COMPOUND,
+            Answer.OBJECT,
+            reasons(WRITE, codes(RefusalCode.VERB_UNCARRIED, RefusalCode.INVALID_VALUE)),
+            SCOPE, TYPE_NAME),
+        verb("define", ToolDescriptions::define, EffectClass.COLLECTION_COMPOUND, Answer.OBJECT,
+            reasons(WRITE, CONTRACT, codes(RefusalCode.VERB_UNCARRIED)),
+            SCOPE, ITEM_TYPE, VERSION_FIELDS),
+        verb("activate", ToolDescriptions::activate, EffectClass.COLLECTION_COMPOUND,
+            Answer.OBJECT,
+            reasons(WRITE, codes(RefusalCode.VERB_UNCARRIED, RefusalCode.TRANSITION_REFUSED)),
+            SCOPE, ITEM_TYPE, VERSION),
         verb("validate", ToolDescriptions::validate, EffectClass.COLLECTION_COMPOUND,
             Answer.OBJECT,
             reasons(codes(RefusalCode.SELECTOR_UNDECLARED, RefusalCode.SELECTOR_WITHDRAWN,
@@ -791,8 +822,30 @@ public final class SurfaceDeclaration {
 
     /** The declared path of this spelling. */
     static Optional<ArgumentPath> path(String path) {
-        return Optional.ofNullable(PATHS.get(path));
+        ArgumentPath declared = PATHS.get(path);
+        if (declared == null
+                && ENTRY_PATHS.stream().anyMatch(form -> form.matcher(path).matches())) {
+            declared = ArgumentPath.of(path);
+        }
+        return Optional.ofNullable(declared);
     }
+
+    /**
+     * The paths into the control fields of an item and into the version
+     * {@code define} writes, which the declaration names by their form
+     * (REA-0019 D7, REA-0026 D26): {@code fields.values.<field>}, the field
+     * by the name its version declares; {@code fields.schema[<i>]} and
+     * {@code fields.enumerations[<i>]}, an entry by its position, with one of
+     * the members the entry declares. A refusal builds them from a declared
+     * name or a position alone, never from a name the caller sent.
+     */
+    private static final List<java.util.regex.Pattern> ENTRY_PATHS = List.of(
+            "fields\\.values\\.[a-z][a-z0-9_]{0,62}",
+            "fields\\.schema(\\[\\d+](\\.(name|type|enumeration|many|required))?)?",
+            "fields\\.enumerations(\\[\\d+](\\.(name|values))?)?")
+        .stream()
+        .map(java.util.regex.Pattern::compile)
+        .toList();
 
     /** The declared verb name of this spelling, carried or refused by name. */
     static Optional<VerbName> verbName(String name) {
@@ -810,7 +863,7 @@ public final class SurfaceDeclaration {
      */
     public static List<String> declaredNames(List<String> spellings) {
         return spellings.stream()
-            .filter(s -> PATHS.containsKey(s) || VERB_NAMES.containsKey(s))
+            .filter(s -> path(s).isPresent() || VERB_NAMES.containsKey(s))
             .toList();
     }
 

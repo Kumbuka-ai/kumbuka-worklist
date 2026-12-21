@@ -31,7 +31,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code (tenant_id, scope_id, number)} that every view carries serves it, and
  * {@code ForeignKeyShapeGuardIT} already holds those.
  *
- * <p>RED STATE, observed 2026-10-11: with V21 removed from the migration set
+ * <p>RED STATE, observed 2026-10-11: with the migration carrying these indexes
+ * removed from the migration set
  * (and the build cleaned, so the compiled copy went too), all four tables were
  * reported without the index.
  */

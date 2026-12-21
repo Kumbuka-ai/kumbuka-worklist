@@ -36,11 +36,10 @@ withdraw_status	DELETE	/api/{scope}/admin/statuses/{name}	administer
 # is never taken back.
 usages	GET	/api/{scope}/admin/usages	read
 declare_usage	POST	/api/{scope}/admin/usages	administer
-# Attribute definitions with their options, the type of an item among them.
-attributes	GET	/api/{scope}/admin/attributes	read
-declare_attribute	POST	/api/{scope}/admin/attributes	administer
-withdraw_attribute	DELETE	/api/{scope}/admin/attributes/{key}	administer
-declare_option	POST	/api/{scope}/admin/attributes/{key}/options	administer
+# The item types with every version of their schemas: the read of that model
+# alone. Types and versions are written by the verbs type_declare, define and
+# activate (REA-0019 D7), never here.
+types	GET	/api/{scope}/admin/types	read
 # Relation types, duplicate_of with its target status (REA-0011 D18). No
 # rename: the registry carries none.
 relation_types	GET	/api/{scope}/admin/relation-types	read

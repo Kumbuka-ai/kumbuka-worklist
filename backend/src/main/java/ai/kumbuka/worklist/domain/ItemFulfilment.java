@@ -30,7 +30,8 @@ import java.util.List;
  *
  * <h2>Append only</h2>
  *
- * Every column is insert-only here, and the store backs that: V30 grants the
+ * Every column is insert-only here, and the store backs that:
+ * {@code V4__items.sql} grants the
  * runtime role SELECT and INSERT on the table and neither UPDATE nor DELETE.
  * A correction is a new booking; the latest entry per criterion and instance
  * is the one that holds.

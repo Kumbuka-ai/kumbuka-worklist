@@ -56,7 +56,7 @@ class ReferenceKeyIT {
         try (Connection c = service()) {
             statusOpen = status(c, TENANT, scope, "open");
             execute(c, "INSERT INTO worklist.workstream (tenant_id, scope_id, number, token, "
-                + "description) VALUES (?, ?, 4, 'main', 'd')", TENANT, scope);
+                + "description, updated_at) VALUES (?, ?, 4, 'main', 'd', now())", TENANT, scope);
             c.commit();
         }
     }
@@ -104,9 +104,11 @@ class ReferenceKeyIT {
         try (Connection c = service()) {
             long otherStatus = status(c, TENANT, otherScope, "open");
             execute(c, "INSERT INTO worklist.workstream (tenant_id, scope_id, number, token, "
-                + "description) VALUES (?, ?, 1, 'main', 'd')", TENANT, otherScope);
+                + "description, updated_at) VALUES (?, ?, 1, 'main', 'd', now())",
+                TENANT, otherScope);
             execute(c, "INSERT INTO worklist.item (tenant_id, scope_id, title, number, status_pk, "
-                + "workstream_number) VALUES (?, ?, 't', 2, ?, 1)", TENANT, otherScope, otherStatus);
+                + "workstream_number, changed_at) VALUES (?, ?, 't', 2, ?, 1, now())",
+                TENANT, otherScope, otherStatus);
             c.commit();
 
             SQLException refused = catchThrowableOfType(SQLException.class, () -> execute(c,
@@ -133,7 +135,8 @@ class ReferenceKeyIT {
         try (Connection c = service()) {
             SQLException refused = catchThrowableOfType(SQLException.class, () -> execute(c,
                 "INSERT INTO worklist.item (tenant_id, scope_id, title, number, status_pk, "
-                    + "workstream_number) VALUES (?, ?, 't', 3, ?, 4)", TENANT, scope, foreignStatus));
+                    + "workstream_number, changed_at) VALUES (?, ?, 't', 3, ?, 4, now())",
+                    TENANT, scope, foreignStatus));
             c.rollback();
             assertThat((Throwable) refused)
                 .as("the status belongs to another tenant; every key carries the tenant "
@@ -193,7 +196,8 @@ class ReferenceKeyIT {
 
     private UUID item(Connection c, long number) throws SQLException {
         try (PreparedStatement st = prepare(c, "INSERT INTO worklist.item (tenant_id, scope_id, "
-                + "title, number, status_pk, workstream_number) VALUES (?, ?, 't', ?, ?, 4) "
+                + "title, number, status_pk, workstream_number, changed_at) "
+                + "VALUES (?, ?, 't', ?, ?, 4, now()) "
                 + "RETURNING id", TENANT, scope, number, statusOpen);
              ResultSet rs = st.executeQuery()) {
             rs.next();

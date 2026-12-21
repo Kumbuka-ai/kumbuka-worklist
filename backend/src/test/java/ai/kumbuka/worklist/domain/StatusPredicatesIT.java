@@ -269,7 +269,7 @@ class StatusPredicatesIT {
 
         assertThat(predicates(items.read(scope, create("open", "open"))))
             .isEqualTo(Map.of("closed", false, "actionable", true, "in_progress", false));
-        UUID running = ItemLifecycle.inProgress(items, vocabulary, scope,
+        UUID running = ItemLifecycle.inProgress(items, scope,
             Map.of("title", "running", "status", "open"), "running");
         assertThat(predicates(items.read(scope, running)))
             .as("started into a status of the phase in progress (TAR-0002 B3)")
@@ -446,10 +446,10 @@ class StatusPredicatesIT {
             try (var st = c.prepareStatement("""
                     INSERT INTO worklist.item
                         (tenant_id, scope_id, title, description, status_pk, number,
-                         workstream_number)
+                         workstream_number, changed_at)
                     VALUES (?::uuid, ?::uuid, 'from the image before', 'as it was', ?, ?,
                         (SELECT number FROM worklist.workstream
-                          WHERE tenant_id = ?::uuid AND scope_id = ?::uuid AND is_default))
+                          WHERE tenant_id = ?::uuid AND scope_id = ?::uuid AND is_default), now())
                     RETURNING id
                     """)) {
                 st.setString(1, TENANT.toString());

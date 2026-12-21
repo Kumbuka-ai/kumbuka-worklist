@@ -53,10 +53,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <h2>The red state, and how it was observed</h2>
  *
- * <p>With the script restored to its pre-V20 joins over {@code selector.id},
+ * <p>With the script restored to its earlier joins over {@code selector.id},
  * {@code number_space.selector_id} and {@code attribute_option.definition_id},
  * the first run exits non-zero and both cases fail, the psql error naming the
- * missing column. Measured 2026-10-02 against the V20 schema.
+ * missing column. Measured 2026-10-02 against the schema without those columns.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -93,9 +93,16 @@ class BootstrapScopeScriptIT {
                 + "TAR-0002 B3 fixes, and none to draft (REA-0011 S9)")
             .containsExactly("new:open", "open:open", "done:closed", "dropped:closed",
                 "obsolete:closed");
-        assertThat(declared.get("attributes"))
-            .as("each declared attribute with the number of its options")
-            .containsExactly("cluster:8", "type:5", "priority:3", "size:3", "component:0");
+        assertThat(declared.get("item_types"))
+            .as("each declared item type with its schema version in force and the number "
+                + "of its control fields")
+            .containsExactly("feature:1:active:4", "bugfix:1:active:4", "chore:1:active:4",
+                "test:1:active:4", "doc:1:active:4");
+        assertThat(declared.get("fields"))
+            .as("the control fields of a version, each with its type, its list mark and "
+                + "the number of values of its enumeration")
+            .containsExactly("cluster:choice:false:8", "priority:choice:false:3",
+                "size:choice:false:3", "component:text:true:0");
         assertThat(declared.get("relation_types"))
             .as("each relation type with its target status: duplicate_of closes into "
                 + "obsolete (REA-0011 D18), depends_on names none")
@@ -199,21 +206,39 @@ class BootstrapScopeScriptIT {
                 SELECT name || ':' || phase FROM worklist.item_status
                  WHERE tenant_id = ?::uuid AND scope_id = ?::uuid ORDER BY rank
                 """));
-            rows.put("attributes", column(c, scope, """
-                SELECT d.key || ':' || count(o.pk)
-                  FROM worklist.attribute_definition d
-                  LEFT JOIN worklist.attribute_option o
-                         ON o.tenant_id = d.tenant_id AND o.definition_pk = d.pk
-                 WHERE d.tenant_id = ?::uuid AND d.scope_id = ?::uuid
-                 GROUP BY d.key, d.rank ORDER BY d.rank
+            rows.put("item_types", column(c, scope, """
+                SELECT t.name || ':' || v.version || ':' || v.state || ':' || count(f.id)
+                  FROM worklist.item_type t
+                  JOIN worklist.type_schema_version v
+                    ON v.tenant_id = t.tenant_id AND v.item_type_id = t.id
+                  LEFT JOIN worklist.control_field f
+                         ON f.tenant_id = v.tenant_id AND f.definition_version_id = v.id
+                 WHERE t.tenant_id = ?::uuid AND t.scope_id = ?::uuid
+                 GROUP BY t.id, t.name, v.version, v.state ORDER BY t.id, v.version
                 """));
-            rows.put("options", column(c, scope, """
-                SELECT d.key || ':' || o.name || ':' || o.rank
-                  FROM worklist.attribute_option o
-                  JOIN worklist.attribute_definition d
-                    ON d.tenant_id = o.tenant_id AND d.pk = o.definition_pk
-                 WHERE o.tenant_id = ?::uuid AND o.scope_id = ?::uuid
-                 ORDER BY d.rank, o.rank
+            rows.put("fields", column(c, scope, """
+                SELECT f.name || ':' || f.type || ':' || f.many || ':' || count(ev.id)
+                  FROM worklist.control_field f
+                  JOIN worklist.type_schema_version v
+                    ON v.tenant_id = f.tenant_id AND v.id = f.definition_version_id
+                  JOIN worklist.item_type t
+                    ON t.tenant_id = v.tenant_id AND t.id = v.item_type_id
+                  LEFT JOIN worklist.enumeration_value ev
+                         ON ev.tenant_id = f.tenant_id AND ev.enumeration_id = f.enumeration_id
+                 WHERE f.tenant_id = ?::uuid AND f.scope_id = ?::uuid AND t.name = 'feature'
+                 GROUP BY f.id, f.name, f.type, f.many ORDER BY f.id
+                """));
+            rows.put("enumeration_values", column(c, scope, """
+                SELECT t.name || ':' || e.name || ':' || ev.value || ':' || ev.ordinal
+                  FROM worklist.enumeration_value ev
+                  JOIN worklist.enumeration e
+                    ON e.tenant_id = ev.tenant_id AND e.id = ev.enumeration_id
+                  JOIN worklist.type_schema_version v
+                    ON v.tenant_id = e.tenant_id AND v.id = e.definition_version_id
+                  JOIN worklist.item_type t
+                    ON t.tenant_id = v.tenant_id AND t.id = v.item_type_id
+                 WHERE ev.tenant_id = ?::uuid AND ev.scope_id = ?::uuid
+                 ORDER BY t.id, e.name, ev.ordinal
                 """));
             rows.put("relation_types", column(c, scope, """
                 SELECT t.name || ':' || coalesce(s.name, '-')

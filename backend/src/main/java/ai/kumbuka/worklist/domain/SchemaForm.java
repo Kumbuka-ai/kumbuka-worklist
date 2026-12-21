@@ -1,0 +1,201 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package ai.kumbuka.worklist.domain;
+
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The form of the version {@code define} takes under {@code fields}: its
+ * {@code schema}, a list of fields, and its {@code enumerations}, read into a
+ * {@link SchemaDraft} or refused at the path of the part that breaks it
+ * (REA-0019 D5).
+ *
+ * <p>A field carries {@code name}, {@code type}, {@code enumeration} for a
+ * choice and only there, and the marks {@code many} and {@code required},
+ * both {@code false} where left out; every name once and in the grammar of
+ * the store, every enumeration a choice names one the version declares. The
+ * type is read as text: which types the build carries is the type check's
+ * (REA-0026 D26), and so is a member of a field beyond these five, which the
+ * community build refuses. A version declares no activities, contracts or
+ * outcome labels, and {@code fields} carries no other member.
+ *
+ * <p>Every refusal names a path built from a member's declared name or a
+ * position alone -- {@code fields.schema[2].name} -- never a name or a value
+ * the caller sent.
+ */
+final class SchemaForm {
+
+    static final String SCHEMA = "schema";
+    static final String ENUMERATIONS = "enumerations";
+    static final String NAME = "name";
+    static final String TYPE = "type";
+    static final String ENUMERATION = "enumeration";
+    static final String MANY = "many";
+    static final String REQUIRED = "required";
+    static final String VALUES = "values";
+
+    private static final String FIELDS = Field.FIELDS_ARGUMENT + ".";
+    private static final Set<String> FIELD_MEMBERS = Set.of(NAME, TYPE, ENUMERATION, MANY,
+        REQUIRED);
+
+    private SchemaForm() {
+    }
+
+    /**
+     * The version a caller sent, read.
+     *
+     * @throws WorklistException {@code ARGUMENT_MISSING} for a part the version
+     *                           needs and left out; {@code ARGUMENT_INVALID} for a
+     *                           part of another form; {@code ARGUMENT_UNKNOWN} for a
+     *                           member of {@code fields} the call does not declare
+     */
+    static SchemaDraft read(Map<String, Object> fields) {
+        for (String member : fields.keySet()) {
+            if (!SCHEMA.equals(member) && !ENUMERATIONS.equals(member)) {
+                throw new WorklistException(WorklistException.Reason.ARGUMENT_UNKNOWN, List.of(),
+                    List.of(FIELDS + SCHEMA, FIELDS + ENUMERATIONS));
+            }
+        }
+        Object schema = fields.get(SCHEMA);
+        if (schema == null) {
+            throw new WorklistException(WorklistException.Reason.ARGUMENT_MISSING,
+                List.of(FIELDS + SCHEMA));
+        }
+        List<SchemaDraft.NamedValues> enumerations = enumerations(fields.get(ENUMERATIONS));
+        Set<String> declared = new HashSet<>();
+        enumerations.forEach(named -> declared.add(named.name()));
+
+        List<Map<?, ?>> entries = objects(FIELDS + SCHEMA, schema);
+        Set<String> names = new HashSet<>();
+        List<SchemaDraft.Entry> read = new ArrayList<>();
+        List<Map<String, Object>> added = new ArrayList<>();
+        for (int i = 0; i < entries.size(); i++) {
+            String at = FIELDS + SCHEMA + "[" + i + "]";
+            Map<?, ?> entry = entries.get(i);
+            String name = name(at + "." + NAME, entry.get(NAME), names);
+            String type = text(at + "." + TYPE, entry.get(TYPE));
+            String enumeration = optionalText(at + "." + ENUMERATION, entry.get(ENUMERATION));
+            if (ControlField.CHOICE.equals(type) != (enumeration != null)
+                    || enumeration != null && !declared.contains(enumeration)) {
+                throw invalid(at + "." + ENUMERATION);
+            }
+            boolean many = flag(at + "." + MANY, entry.get(MANY));
+            boolean required = flag(at + "." + REQUIRED, entry.get(REQUIRED));
+            read.add(new SchemaDraft.Entry(name, type, enumeration, many, required));
+            Map<String, Object> beyond = new LinkedHashMap<>();
+            entry.forEach((member, value) -> {
+                if (value != null && !FIELD_MEMBERS.contains(String.valueOf(member))) {
+                    beyond.put(String.valueOf(member), value);
+                }
+            });
+            added.add(beyond);
+        }
+        return new SchemaDraft(read, enumerations, added);
+    }
+
+    /** The enumerations: each name once and in the grammar, each value once and bounded. */
+    private static List<SchemaDraft.NamedValues> enumerations(@Nullable Object given) {
+        if (given == null) {
+            return List.of();
+        }
+        List<Map<?, ?>> entries = objects(FIELDS + ENUMERATIONS, given);
+        Set<String> names = new HashSet<>();
+        List<SchemaDraft.NamedValues> read = new ArrayList<>();
+        for (int i = 0; i < entries.size(); i++) {
+            String at = FIELDS + ENUMERATIONS + "[" + i + "]";
+            Map<?, ?> entry = entries.get(i);
+            for (Object member : entry.keySet()) {
+                if (!NAME.equals(member) && !VALUES.equals(member)) {
+                    throw new WorklistException(WorklistException.Reason.ARGUMENT_UNKNOWN,
+                        List.of(), List.of(at + "." + NAME, at + "." + VALUES));
+                }
+            }
+            String name = name(at + "." + NAME, entry.get(NAME), names);
+            read.add(new SchemaDraft.NamedValues(name, values(at + "." + VALUES,
+                entry.get(VALUES))));
+        }
+        return List.copyOf(read);
+    }
+
+    /** The values of one enumeration: each a text of at most 200 code points, once. */
+    private static List<String> values(String at, @Nullable Object given) {
+        if (given == null) {
+            throw new WorklistException(WorklistException.Reason.ARGUMENT_MISSING, List.of(at));
+        }
+        if (!(given instanceof List<?> list)) {
+            throw invalid(at);
+        }
+        List<String> texts = new ArrayList<>();
+        for (Object value : list) {
+            if (!(value instanceof String text) || text.isEmpty()
+                    || text.codePointCount(0, text.length()) > 200 || texts.contains(text)) {
+                throw invalid(at);
+            }
+            texts.add(text);
+        }
+        return texts;
+    }
+
+    private static List<Map<?, ?>> objects(String at, Object given) {
+        if (!(given instanceof List<?> list)) {
+            throw invalid(at);
+        }
+        List<Map<?, ?>> entries = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            if (!(list.get(i) instanceof Map<?, ?> entry)) {
+                throw invalid(at + "[" + i + "]");
+            }
+            entries.add(entry);
+        }
+        return entries;
+    }
+
+    /** A name in the grammar of the store, once among the names given. */
+    private static String name(String at, @Nullable Object given, Set<String> taken) {
+        String name = text(at, given);
+        if (!ControlField.NAME_FORM.matcher(name).matches() || !taken.add(name)) {
+            throw invalid(at);
+        }
+        return name;
+    }
+
+    private static String text(String at, @Nullable Object given) {
+        if (given == null) {
+            throw new WorklistException(WorklistException.Reason.ARGUMENT_MISSING, List.of(at));
+        }
+        if (!(given instanceof String text) || text.isBlank()) {
+            throw invalid(at);
+        }
+        return text;
+    }
+
+    private static @Nullable String optionalText(String at, @Nullable Object given) {
+        return given == null ? null : text(at, given);
+    }
+
+    private static boolean flag(String at, @Nullable Object given) {
+        if (given == null) {
+            return false;
+        }
+        if (!(given instanceof Boolean flag)) {
+            throw invalid(at);
+        }
+        return flag;
+    }
+
+    private static WorklistException invalid(String at) {
+        return new WorklistException(WorklistException.Reason.ARGUMENT_INVALID, List.of(at));
+    }
+}

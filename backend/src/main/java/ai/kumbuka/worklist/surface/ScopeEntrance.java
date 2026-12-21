@@ -64,6 +64,9 @@ import java.util.UUID;
  *   <li>{@code closeIteration}, {@code closeMilestone}:
  *       {@code worklist.plan.close};</li>
  *   <li>{@code tagAttach}, {@code tagDetach}: {@code worklist.item.tag};</li>
+ *   <li>{@code declareType}, {@code define}, {@code activate}, the item
+ *       types of a scope and the versions of their schemas:
+ *       {@code worklist.schema.manage};</li>
  *   <li>{@code readVocabulary}, {@code keepVocabulary}, the administration
  *       surface of a scope's vocabulary: {@code worklist.vocabulary.manage};</li>
  *   <li>the paths that only refuse -- {@code uncarried} (a verb of another
@@ -305,6 +308,31 @@ public class ScopeEntrance {
     @PermissionsAllowed(value = WorklistPermission.PLAN_CLOSE, permission = ScopePermission.class,
         params = WorklistPermission.SCOPE_ARGUMENT)
     public Entered closeMilestone(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    // ----------------------------------------------------------------------
+    // The item types and the versions of their schemas
+    // ----------------------------------------------------------------------
+
+    /** {@code type_declare}, at the item view. */
+    @PermissionsAllowed(value = WorklistPermission.SCHEMA_MANAGE,
+        permission = ScopePermission.class, params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered declareType(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code define}, at the item view. */
+    @PermissionsAllowed(value = WorklistPermission.SCHEMA_MANAGE,
+        permission = ScopePermission.class, params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered define(String subject, String scope) {
+        return entered(subject, scope, Access.WRITE);
+    }
+
+    /** {@code activate}, at the item view. */
+    @PermissionsAllowed(value = WorklistPermission.SCHEMA_MANAGE,
+        permission = ScopePermission.class, params = WorklistPermission.SCOPE_ARGUMENT)
+    public Entered activate(String subject, String scope) {
         return entered(subject, scope, Access.WRITE);
     }
 

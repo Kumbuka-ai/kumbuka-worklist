@@ -194,8 +194,9 @@ public abstract class PlanningService {
      * A text value whose length is inside the field's cap, or a typed refusal
      * that NAMES the field, the cap and the length that was given.
      *
-     * <p>The store carries the same cap as a check constraint (V7 for item
-     * and milestone, V16 for iteration): a value over the cap is refused
+     * <p>The store carries the same cap as a check constraint
+     * ({@code V4__items.sql} for item, {@code V2__vocabulary_and_planning.sql}
+     * for milestone and iteration): a value over the cap is refused
      * whichever path a write took. What this check does is catch the value
      * BEFORE flush, so the refusal reaches the caller as a typed one — a
      * constraint violation would arrive at JTA commit, outside the typed

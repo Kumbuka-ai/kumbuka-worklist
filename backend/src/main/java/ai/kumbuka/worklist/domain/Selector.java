@@ -23,8 +23,9 @@ import java.util.List;
  * head of an address now says which KIND of thing is at the other end of it.
  *
  * <p>The views are platform vocabulary and not a scope's declaration. A scope
- * declares which statuses and attributes its items carry; it does not declare
- * that iterations exist. So the four live here, as constants of the service,
+ * declares which statuses its items carry and which item types, with the
+ * control fields of their schemas; it does not declare that iterations
+ * exist. So the four live here, as constants of the service,
  * and nowhere as a row a scope could hold or lack. What a scope does hold is
  * one {@link NumberSpace} per view, keyed by the view's token: that counter is
  * what an address under the view resolves through, and opening it is what
@@ -88,7 +89,8 @@ public final class Selector {
      * to one selector, which is an identity statement arrived at by leniency.
      *
      * <p>Here rather than in the registry that uses it, because
-     * {@code ck_selector_token} in V6 is the same expression and the two must
+     * {@code ck_selector_token} in {@code V2__vocabulary_and_planning.sql} is the
+     * same expression and the two must
      * not drift: a Java check that accepted what the database rejects would
      * turn a refusal into a constraint violation, and the other way round
      * would let a token through that nothing can store.

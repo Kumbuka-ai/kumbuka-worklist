@@ -8,10 +8,12 @@
 package ai.kumbuka.worklist.surface;
 
 import ai.kumbuka.worklist.domain.DeclaredValue;
+import ai.kumbuka.worklist.domain.DeclaredVersion;
 import ai.kumbuka.worklist.domain.Item;
 import ai.kumbuka.worklist.domain.ItemAddendum;
 import ai.kumbuka.worklist.domain.ItemFulfilment;
 import ai.kumbuka.worklist.domain.ItemTag;
+import ai.kumbuka.worklist.domain.ItemType;
 import ai.kumbuka.worklist.domain.Iteration;
 import ai.kumbuka.worklist.domain.IterationMembership;
 import ai.kumbuka.worklist.domain.Milestone;
@@ -145,18 +147,6 @@ public final class PlatformLog {
 
     static void usageDeclared(ScopeId scope) {
         LOG.infof("administration: a usage declared in scope %s", scope);
-    }
-
-    static void attributeDeclared(TechnicalAddress entry, ScopeId scope) {
-        LOG.infof("administration: attribute %s declared in scope %s", entry, scope);
-    }
-
-    static void optionDeclared(TechnicalAddress entry, ScopeId scope) {
-        LOG.infof("administration: option %s declared in scope %s", entry, scope);
-    }
-
-    static void attributeWithdrawn(TechnicalAddress entry, ScopeId scope) {
-        LOG.infof("administration: attribute %s withdrawn in scope %s", entry, scope);
     }
 
     static void relationTypeDeclared(TechnicalAddress entry, ScopeId scope) {
@@ -322,6 +312,18 @@ public final class PlatformLog {
         LOG.debugf("validate over scope %s", scope);
     }
 
+    static void typeDeclared(TechnicalAddress type, ScopeId scope) {
+        LOG.infof("item type %s declared in scope %s", type, scope);
+    }
+
+    static void versionDefined(TechnicalAddress version, ScopeId scope) {
+        LOG.infof("schema version %s defined in scope %s", version, scope);
+    }
+
+    static void versionActivated(TechnicalAddress version, ScopeId scope) {
+        LOG.infof("schema version %s put in force in scope %s", version, scope);
+    }
+
     static void validationReported(Count findings, ScopeId scope) {
         LOG.debugf("validate reported %s finding(s) in scope %s", findings, scope);
     }
@@ -469,12 +471,21 @@ public final class PlatformLog {
         }
 
         /**
-         * A declared value -- a status, an attribute, an option, a relation
-         * type -- by the surrogate the store allocated to it; its name and
-         * key are the caller's and stay out.
+         * A declared value -- a status, a relation type -- by the surrogate
+         * the store allocated to it; its name is the caller's and stays out.
          */
         static TechnicalAddress of(DeclaredValue value) {
             return new TechnicalAddress(String.valueOf(value.pk));
+        }
+
+        /** An item type, by the identity the store allocated; its name is the caller's and stays out. */
+        static TechnicalAddress of(ItemType type) {
+            return new TechnicalAddress(String.valueOf(type.id));
+        }
+
+        /** A schema version, by the identity the store allocated to it. */
+        static TechnicalAddress of(DeclaredVersion version) {
+            return new TechnicalAddress(String.valueOf(version.version().id));
         }
 
         /** A workstream, by its number; its token is the caller's and stays out. */

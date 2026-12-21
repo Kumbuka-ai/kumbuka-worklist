@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.domain;
 
+import io.quarkus.arc.Arc;
 import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
@@ -27,8 +28,8 @@ public final class ItemLifecycle {
     /** The subject every item of these probes is created by. */
     public static final String CALLER = "subject-of-the-caller";
 
-    /** The key of the attribute an item's type is stored under (TAR-0002 B18). */
-    public static final String TYPE = "type";
+    /** The item type these probes give an item (TAR-0002 B18, REA-0026 D15). */
+    public static final String TYPE = "task";
 
     private ItemLifecycle() {
     }
@@ -55,21 +56,21 @@ public final class ItemLifecycle {
 
     /**
      * Creates an open item, gives it a type and starts it into the status
-     * named: an item in progress. The scope declares the attribute
+     * named: an item in progress. The scope declares the item type
      * {@link #TYPE} where it lacks it, and the item's status at creation
      * answers {@code actionable}.
      */
-    public static UUID inProgress(ItemService items, VocabularyRegistry vocabulary, UUID scope,
-                                  Map<String, ?> fields, @Nullable String status) {
+    public static UUID inProgress(ItemService items, UUID scope, Map<String, ?> fields,
+                                  @Nullable String status) {
         UUID item = open(items, scope, fields);
-        typed(items, vocabulary, scope, item);
+        typed(items, scope, item);
         start(items, scope, item, status);
         return item;
     }
 
     /** Submits a draft, with its current token. */
     public static Map<String, Object> submit(ItemService items, UUID scope, UUID item) {
-        return items.submit(scope, item, tokenOf(items, scope, item)).answer();
+        return items.submit(scope, item, tokenOf(items, scope, item), CALLER).answer();
     }
 
     /** Closes an open item into the status named; from the phase open no reason is asked. */
@@ -103,19 +104,15 @@ public final class ItemLifecycle {
     }
 
     /**
-     * Gives an item a type: declares the text attribute {@link #TYPE} in the
-     * scope where it lacks it, and writes a value under it.
+     * Gives an item a type: declares the item type {@link #TYPE} in the scope
+     * where it lacks it, and writes it as the item's type. The type carries no
+     * schema version, so the item takes no control field with it.
      */
-    public static Map<String, Object> typed(ItemService items, VocabularyRegistry vocabulary,
-                                            UUID scope, UUID item) {
-        vocabulary.declareAttribute(scope, TYPE, "Type", AttributeDefinition.TEXT, 1, false);
+    public static Map<String, Object> typed(ItemService items, UUID scope, UUID item) {
+        Arc.container().instance(ItemTypeService.class).get().declare(scope, TYPE);
         Map<String, Object> read = items.read(scope, item);
-        @SuppressWarnings("unchecked")
-        Map<String, Object> attributes = new LinkedHashMap<>(
-            (Map<String, Object>) read.get("attributes"));
-        attributes.put(TYPE, "task");
         Map<String, Object> fields = new LinkedHashMap<>();
-        fields.put("attributes", attributes);
+        fields.put("type", TYPE);
         fields.put("conflict_token", read.get("conflict_token"));
         return items.update(scope, item, fields, CALLER).answer();
     }

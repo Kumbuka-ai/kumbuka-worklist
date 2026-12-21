@@ -103,7 +103,7 @@ public class WorkstreamRepository {
         }
     }
 
-    /** The default workstream of that scope; absent before V8 has seeded it. */
+    /** The default workstream of that scope; absent until it is seeded. */
     @Transactional
     public Optional<Workstream> findDefault(UUID scopeId) {
         try {
@@ -142,8 +142,8 @@ public class WorkstreamRepository {
      * True when this workstream has an item pointing at it.
      *
      * <p>Items and nothing else. A milestone was counted here too until
-     * 2026-09-28, and the count was already meaningless: V12 retracted the
-     * milestone-workstream edge (TAR-0002 section 4), so a milestone row's
+     * 2026-09-28, and the count was already meaningless: the milestone-workstream
+     * edge was retracted on 2026-09-09 (TAR-0002 section 4), so a milestone row's
      * {@code workstream_id} says nothing about where the milestone belongs.
      * What the count is FOR is the rename refusal — a token may be corrected
      * while nothing points into it and is fixed once something does — and a

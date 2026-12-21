@@ -62,36 +62,59 @@ database:
     - probe/open/seed-worklist.sql
     - probe/open/other-worklist.sql
     - probe/seed.sql
-  # The table privileges of kumbuka_worklist: SELECT, INSERT and UPDATE on
-  # every table of the schema worklist (V2 and the migration that creates each
-  # table), DELETE where a row is removed by design (item, item_criterion,
-  # item_reference, item_relation, item_tag), no UPDATE on the append-only
-  # ledgers (item_fulfilment, item_addendum); SELECT on the two views the
-  # platform publishes to it (V21, V24 and V26 of the platform chain).
+  # The table privileges of kumbuka_worklist. Each entry names its source
+  # outside this repository's code, never the migration it checks:
+  # - wave B: a table the new line carries over from the running service,
+  #   with the table privileges of its release 0.17.0 (REA-0019 S1: every
+  #   table of the running service but the attribute declarations, grants
+  #   written out per table);
+  # - DEC-0056 C8, C9: a value is written with its act and never changed, so
+  #   no table of an act, a value or a list carries UPDATE; REA-0026 annex A2
+  #   writes the grants of these tables out (SELECT, INSERT on the value and
+  #   list tables, SELECT, INSERT, DELETE on item_field_member);
+  # - DEC-0056 C2: a field is declared once and fixed with its version, so
+  #   no table of a type, a schema or an enumeration carries UPDATE;
+  # - REA-0026 D10, D11: the draft workspace is the only changeable place of
+  #   the store, removed at submit.
+  # The column grants of type_schema_version, item_field_value,
+  # item_draft_fields and item_type are no table privilege; their sources
+  # stand beside EXPECTED_COLUMN_PRIVILEGES in SchemaRelationInventoryIT.
+  # SELECT on the two views the platform publishes to it (V21, V24 and V26
+  # of the platform chain).
   grants:
-    worklist.attribute_definition: SELECT, INSERT, UPDATE
-    worklist.attribute_option: SELECT, INSERT, UPDATE
-    worklist.idempotency_key: SELECT, INSERT, UPDATE
-    worklist.item: SELECT, INSERT, UPDATE, DELETE
-    worklist.item_addendum: SELECT, INSERT
-    worklist.item_criterion: SELECT, INSERT, UPDATE, DELETE
-    worklist.item_fulfilment: SELECT, INSERT
-    worklist.item_reference: SELECT, INSERT, UPDATE, DELETE
-    worklist.item_relation: SELECT, INSERT, UPDATE, DELETE
-    worklist.item_status: SELECT, INSERT, UPDATE
-    worklist.item_tag: SELECT, INSERT, UPDATE, DELETE
-    worklist.iteration: SELECT, INSERT, UPDATE
-    worklist.iteration_membership: SELECT, INSERT, UPDATE
-    worklist.milestone: SELECT, INSERT, UPDATE
-    worklist.number_space: SELECT, INSERT, UPDATE
-    worklist.relation_type: SELECT, INSERT, UPDATE
-    worklist.scope_setting: SELECT, INSERT, UPDATE
-    worklist.scope_usage: SELECT, INSERT, UPDATE
-    worklist.selector: SELECT, INSERT, UPDATE
-    worklist.view_preference: SELECT, INSERT, UPDATE
-    worklist.workstream: SELECT, INSERT, UPDATE
-    platform.scope_access: SELECT
-    platform.tag_access: SELECT
+    worklist.control_field: SELECT, INSERT                     # DEC-0056 C2
+    worklist.enumeration: SELECT, INSERT                       # DEC-0056 C2, C4
+    worklist.enumeration_value: SELECT, INSERT                 # DEC-0056 C2, C4
+    worklist.field_value: SELECT, INSERT                       # DEC-0056 C8, C9; REA-0026 annex A2
+    worklist.idempotency_key: SELECT, INSERT, UPDATE           # wave B, release 0.17.0
+    worklist.item: SELECT, INSERT, UPDATE, DELETE              # wave B, release 0.17.0
+    worklist.item_act: SELECT, INSERT                          # DEC-0056 C8, C9; REA-0026 D11
+    worklist.item_addendum: SELECT, INSERT                     # wave B, release 0.17.0
+    worklist.item_criterion: SELECT, INSERT, UPDATE, DELETE    # wave B, release 0.17.0
+    worklist.item_draft_fields: SELECT, INSERT, DELETE         # REA-0026 D11, annex A2 (draft workspace)
+    worklist.item_field_list: SELECT, INSERT                   # DEC-0056 C8, C9; REA-0026 annex A2
+    worklist.item_field_list_element: SELECT, INSERT           # DEC-0056 C8, C9; REA-0026 annex A2
+    worklist.item_field_member: SELECT, INSERT, DELETE         # DEC-0056 C10; REA-0026 annex A2
+    worklist.item_field_value: SELECT, INSERT                  # DEC-0056 C10; REA-0026 annex A2
+    worklist.item_fulfilment: SELECT, INSERT                   # wave B, release 0.17.0
+    worklist.item_reference: SELECT, INSERT, UPDATE, DELETE    # wave B, release 0.17.0
+    worklist.item_relation: SELECT, INSERT, UPDATE, DELETE     # wave B, release 0.17.0
+    worklist.item_status: SELECT, INSERT, UPDATE               # wave B, release 0.17.0
+    worklist.item_tag: SELECT, INSERT, UPDATE, DELETE          # wave B, release 0.17.0
+    worklist.item_type: SELECT, INSERT                         # DEC-0056 C2
+    worklist.iteration: SELECT, INSERT, UPDATE                 # wave B, release 0.17.0
+    worklist.iteration_membership: SELECT, INSERT, UPDATE      # wave B, release 0.17.0
+    worklist.milestone: SELECT, INSERT, UPDATE                 # wave B, release 0.17.0
+    worklist.number_space: SELECT, INSERT, UPDATE              # wave B, release 0.17.0
+    worklist.relation_type: SELECT, INSERT, UPDATE             # wave B, release 0.17.0
+    worklist.scope_setting: SELECT, INSERT, UPDATE             # wave B, release 0.17.0
+    worklist.scope_usage: SELECT, INSERT, UPDATE               # wave B, release 0.17.0
+    worklist.selector: SELECT, INSERT, UPDATE                  # wave B, release 0.17.0
+    worklist.type_schema_version: SELECT, INSERT               # DEC-0056 C2
+    worklist.view_preference: SELECT, INSERT, UPDATE           # wave B, release 0.17.0
+    worklist.workstream: SELECT, INSERT, UPDATE                # wave B, release 0.17.0
+    platform.scope_access: SELECT                              # published by the platform (V21, V24, V26 of its chain)
+    platform.tag_access: SELECT                                # published by the platform (V21, V24, V26 of its chain)
 # The calls on items, the one view every probe can create, read, change and
 # list. No remove: the worklist withdraws nothing since the cut of its
 # scheme's target; an item leaves its phase by a transition (discard, close)

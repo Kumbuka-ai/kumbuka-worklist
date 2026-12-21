@@ -54,12 +54,14 @@ import java.util.UUID;
  * <p><strong>Cancellation rather than deletion</strong> (REA-0011 D15). An
  * edge that is cancelled keeps its row: its status moves to
  * {@link #WITHDRAWN}, the stored word of the cancelled state, and it records
- * when it ended, who ended it and, where the call gave one, why (V35). An
+ * when it ended, who ended it and, where the call gave one, why
+ * ({@code V4__items.sql}). An
  * edge asserted again is the same row, active once more, and keeps the end
  * columns of its last cancellation until the next one overwrites them: the
  * key admits no second row, so only the last cancellation is held. The rows
  * go only with a discarded draft at either end: {@code discard} deletes a
- * draft and what stands beside it, which is what V33 grants DELETE on this
+ * draft and what stands beside it, which is what {@code V4__items.sql} grants
+ * DELETE on this
  * table for.
  */
 @Entity
@@ -94,8 +96,7 @@ public class ItemRelation extends ScopeKeyed {
     public Instant updatedAt;
 
     /**
-     * When the edge was last cancelled. Absent on an edge never cancelled, and
-     * on one cancelled before V35 recorded it.
+     * When the edge was last cancelled. Absent on an edge never cancelled.
      */
     @Column(name = "ended_at")
     public @Nullable Instant endedAt;
@@ -134,7 +135,7 @@ public class ItemRelation extends ScopeKeyed {
      * <p>The tenancy axis is deliberately NOT part of it. An item id is
      * already unique across tenants, and a tenant-qualified key would suggest
      * that two tenants could hold the same edge — which the composite foreign
-     * keys in V4 make impossible in the other direction anyway.
+     * keys in {@code V4__items.sql} make impossible in the other direction anyway.
      *
      * <p>The type IS part of it, and that is the difference from the untyped
      * edge this replaces: without it, asserting a second kind of relation

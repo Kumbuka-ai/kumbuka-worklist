@@ -22,8 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
- * The milestone counter runs scope-wide again after V12 (2026-09-09,
- * TAR-0002 section 4, REQ-0148 obsolete). This suite keeps the checks
+ * The milestone counter runs scope-wide again since 2026-09-09
+ * (TAR-0002 section 4, REQ-0148 obsolete). This suite keeps the checks
  * that survive the rollback:
  *
  * <ul>
@@ -69,7 +69,7 @@ class MilestoneWorkstreamNumberingIT {
      *
      * <p>The workstreams are declared and then ignored on purpose: what this
      * asserts is that declaring one opens no second milestone counter for it.
-     * Under V11 each workstream carried a milestone counter of its own, and
+     * Once each workstream carried a milestone counter of its own, and
      * the second create here would have taken 1 from a different row.
      */
     @Test

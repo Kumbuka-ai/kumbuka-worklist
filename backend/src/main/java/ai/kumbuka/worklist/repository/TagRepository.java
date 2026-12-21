@@ -115,7 +115,8 @@ public class TagRepository {
     }
 
     /**
-     * Removes an assignment and flushes; V26 grants DELETE on this table.
+     * Removes an assignment and flushes; {@code V4__items.sql} grants DELETE on
+     * this table.
      */
     @Transactional
     public void remove(ItemTag assignment) {

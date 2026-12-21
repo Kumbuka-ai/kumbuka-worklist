@@ -46,7 +46,8 @@ import java.util.UUID;
  *
  * <p>As rows they need no exemption: {@code item.milestone_number} always
  * resolves and the existence check has no special case. The cost is that a
- * marker must not carry a goal, which is one check constraint in V4, and that
+ * marker must not carry a goal, which is one check constraint in
+ * {@code V2__vocabulary_and_planning.sql}, and that
  * nothing deletes it — which is the absent DELETE privilege rather than a
  * rule.
  *
@@ -69,7 +70,10 @@ public class Milestone extends AggregateRoot {
     /** Marker: on the product path, and covered by no vision. */
     public static final String NO_VISION = "no_vision";
 
-    /** Every value {@link #kind} admits, in the order V4's check constraint lists them. */
+    /**
+     * Every value {@link #kind} admits, in the order the check constraint of
+     * {@code V2__vocabulary_and_planning.sql} lists them.
+     */
     public static final List<String> KINDS = List.of(GOAL, NOT_ASSESSED, OFF_PATH, NO_VISION);
 
     /** Declared, and not yet the one being worked towards. */
@@ -121,10 +125,10 @@ public class Milestone extends AggregateRoot {
     @Column(name = "rank", nullable = false)
     public int rank;
 
-    // No workstream. V12 (2026-09-09) retracted the edge (TAR-0002 section 4:
+    // No workstream. On 2026-09-09 the edge was retracted (TAR-0002 section 4:
     // a milestone belongs to no workstream) and marked `milestone.workstream_id`
     // DEAD; the mapping left this entity first, so no deployed image selected
-    // the column any more, and V17 then dropped it together with
+    // the column any more, and then it was dropped together with
     // `fk_milestone_workstream`.
 
     @Column(name = "created_at", nullable = false, updatable = false)

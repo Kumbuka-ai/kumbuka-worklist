@@ -157,4 +157,36 @@ public record ArgumentsPayload(Map<String, Object> values) {
         }
         throw SurfaceException.invalid(name);
     }
+
+    /**
+     * An argument that takes an object, where it arrived; its members are the
+     * verb's to read.
+     *
+     * @throws SurfaceException {@code ARGUMENT_INVALID} for a value of another type
+     */
+    @SuppressWarnings("unchecked")
+    public Optional<Map<String, Object>> object(String name) {
+        Object value = values.get(name);
+        if (value == null) {
+            return Optional.empty();
+        }
+        if (!(value instanceof Map<?, ?>)) {
+            throw SurfaceException.invalid(name);
+        }
+        return Optional.of((Map<String, Object>) value);
+    }
+
+    /**
+     * An argument that takes a whole number from 1, where it arrived.
+     *
+     * @throws SurfaceException {@code ARGUMENT_INVALID} for a value of another type
+     *         or below 1
+     */
+    public Optional<Integer> whole(String name) {
+        Optional<Long> number = integer(name);
+        if (number.isPresent() && (number.get() < 1 || number.get() > Integer.MAX_VALUE)) {
+            throw SurfaceException.invalid(name);
+        }
+        return number.map(Long::intValue);
+    }
 }

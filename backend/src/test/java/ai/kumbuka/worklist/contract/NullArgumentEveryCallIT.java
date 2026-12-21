@@ -9,7 +9,9 @@ package ai.kumbuka.worklist.contract;
 
 import ai.kumbuka.worklist.domain.ItemLifecycle;
 import ai.kumbuka.worklist.domain.ItemService;
+import ai.kumbuka.worklist.domain.ItemTypeService;
 import ai.kumbuka.worklist.domain.IterationService;
+import ai.kumbuka.worklist.domain.Schemas;
 import ai.kumbuka.worklist.domain.ScopeSettingService;
 import ai.kumbuka.worklist.domain.Selector;
 import ai.kumbuka.worklist.domain.SelectorRegistry;
@@ -68,11 +70,13 @@ import static io.restassured.RestAssured.given;
  *
  * <p>RED STATE of the nested case, observed 2026-10-29: with the fields map
  * dropping {@code null} at the top only, as at {@code 0fb4862}, and
- * {@code ItemFields.attributes} planted to read a {@code null} as the empty
- * text, {@link #a_null_inside_a_map_of_fields_is_the_member_left_out_on_both_surfaces}
+ * the normalisation of the attribute map of that time planted to read a
+ * {@code null} as the empty text,
+ * {@link #a_null_inside_a_map_of_fields_is_the_member_left_out_on_both_surfaces}
  * turned red in all four answers, create and update over MCP and REST.
  * Measured beside it: at {@code 0fb4862} itself the nested case is green, the
- * attributes dropping a null key and an absent label reading as none.
+ * map dropping a null key and an absent label reading as none. The map of the
+ * case is the control fields since they replaced the attributes.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -90,6 +94,10 @@ class NullArgumentEveryCallIT {
     @Inject WorkstreamService workstreams;
     @Inject ItemService items;
     @Inject IterationService iterations;
+    @Inject ItemTypeService itemTypes;
+
+    /** The item type the probes write control fields under. */
+    private static final String TYPE = "probe";
 
     @BeforeEach
     void stageOnce() {
@@ -135,6 +143,12 @@ class NullArgumentEveryCallIT {
         calls.put("unrelate", args("address", item, "conflict_token", "stale",
             "to_item", "worklist://" + SCOPE + "/item/2", "type", "blocks",
             "reason", "a misreading"));
+        // The schema calls, each refused so the scope's types stay as they are:
+        // a name outside the form, a type never declared, a version never written.
+        calls.put("type_declare", args("scope", SCOPE, "name", "Not A Name"));
+        calls.put("define", args("scope", SCOPE, "type", "no-such-type",
+            "fields", Map.of("schema", List.of(), "enumerations", List.of())));
+        calls.put("activate", args("scope", SCOPE, "type", TYPE, "version", 999));
         calls.put("validate", args("scope", SCOPE, "selector", Selector.ITEM));
         // A token the scope does not declare: refused, so the store stays as it is.
         calls.put("tag_attach", args("address", item, "tag", "no-such-tag"));
@@ -191,17 +205,17 @@ class NullArgumentEveryCallIT {
 
     /**
      * C7.4 at the next depth: a member sent as {@code null} inside a map that
-     * {@code fields} holds is that member left out -- a key of {@code
-     * attributes}, the label of an entry of {@code references} -- on create
-     * and on update, over both surfaces.
+     * {@code fields} holds is that member left out -- a field of {@code
+     * values}, the label of an entry of {@code references} -- on create and
+     * on update, over both surfaces.
      */
     @Test
     void a_null_inside_a_map_of_fields_is_the_member_left_out_on_both_surfaces() {
-        Map<String, Object> nulled = args("title", "nested", "status", "open",
-            "attributes", args("note", "kept", "size", null),
+        Map<String, Object> nulled = args("title", "nested", "status", "open", "type", TYPE,
+            "values", args("note", "kept", "size", null),
             "references", List.of(args("target", "https://example.org/n", "label", null)));
-        Map<String, Object> plain = args("title", "nested", "status", "open",
-            "attributes", args("note", "kept"),
+        Map<String, Object> plain = args("title", "nested", "status", "open", "type", TYPE,
+            "values", args("note", "kept"),
             "references", List.of(args("target", "https://example.org/n")));
         SoftAssertions soft = new SoftAssertions();
 
@@ -221,9 +235,9 @@ class NullArgumentEveryCallIT {
             .isEqualTo(ownless(restCreate(plain).jsonPath().getMap("fields")));
 
         Map<String, Object> written = args("title", "nested update", "status", "open",
-            "attributes", args("note", "before", "size", "large"));
-        Map<String, Object> changeNull = args("attributes", args("note", "after", "size", null));
-        Map<String, Object> changePlain = args("attributes", args("note", "after"));
+            "type", TYPE, "values", args("note", "before", "size", "large"));
+        Map<String, Object> changeNull = args("values", args("note", "after", "size", null));
+        Map<String, Object> changePlain = args("values", args("note", "after"));
         JsonPath updatedNull = mcpUpdate(mcpCreate(written), changeNull);
         soft.assertThat(updatedNull.getBoolean("result.isError"))
             .as("update over MCP with a nested null is made: %s", updatedNull.prettify())
@@ -403,8 +417,8 @@ class NullArgumentEveryCallIT {
         vocabulary.declareStatus(SCOPE_ID, "open", 1, true, false, false, false);
         vocabulary.declareStatus(SCOPE_ID, "done", 2, false, false, true, true);
         vocabulary.declareRelationType(SCOPE_ID, "blocks", true, 1);
-        vocabulary.declareAttribute(SCOPE_ID, "note", "Note", "text", 1, false);
-        vocabulary.declareAttribute(SCOPE_ID, "size", "Size", "text", 2, false);
+        Schemas.inForce(itemTypes, SCOPE_ID, TYPE, Schemas.version(
+            Schemas.optional("note", "text"), Schemas.optional("size", "text")));
         workstreams.requireDefault(SCOPE_ID);
         // Open items, so that a booking on them meets the ledger and not the
         // phase draft, which takes none (REA-0011 Annex A1).

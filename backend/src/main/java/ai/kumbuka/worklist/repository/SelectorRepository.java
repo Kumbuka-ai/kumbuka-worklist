@@ -38,7 +38,8 @@ import java.util.UUID;
  * <h2>The counter is found by its view</h2>
  *
  * Every read here names the scope and the view, which is the counter's key
- * since V24. The selector row the store still carries is not read by anything
+ * ({@code V2__vocabulary_and_planning.sql}). The selector row the store still
+ * carries is not read by anything
  * in this image: whether a view is open in a scope is whether its counter is
  * there, and the four views are constants of the service.
  */
@@ -61,7 +62,8 @@ public class SelectorRepository {
      * than collide, and taking it in the accepting transaction is what makes a
      * rolled-back acceptance give its number back.
      *
-     * <p>{@code uq_number_space_view (tenant, scope, view)} of V24 is what
+     * <p>{@code uq_number_space_view (tenant, scope, view)} of
+     * {@code V2__vocabulary_and_planning.sql} is what
      * makes "exactly one" a property of the table rather than of this query.
      */
     @Transactional
@@ -96,7 +98,8 @@ public class SelectorRepository {
      * {@code worklist.selector}, and it only writes.</strong> The row is
      * written so that the image before this one, after a rollback, finds the
      * selectors it reads; nothing in this image reads it back. The counter's
-     * {@code selector_pk} is filled by the V24 trigger from the view, so the
+     * {@code selector_pk} is filled by the trigger of
+     * {@code V1__schema_and_roles.sql} from the view, so the
      * write needs no read of the selector to name it. The contraction release
      * removes the first statement, the column and the table together;
      * {@code SelectorTableAccessTest} holds every other class and method away

@@ -29,7 +29,8 @@ import java.util.UUID;
  *
  * Which views exist is {@link Selector#VIEWS} and nothing else. What a scope
  * holds is one {@link NumberSpace} per view it has opened, keyed by the view
- * (V24), and that counter is the whole answer to both questions asked here:
+ * ({@code V2__vocabulary_and_planning.sql}), and that counter is the whole
+ * answer to both questions asked here:
  * a view is open in a scope when its counter is there, and its next number is
  * the counter plus one. No answer is read off a selector row.
  *

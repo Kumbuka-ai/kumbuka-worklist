@@ -1,3 +1,10 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
 package ai.kumbuka.worklist.tenancy;
 
 import org.eclipse.microprofile.config.ConfigProvider;
@@ -129,6 +136,13 @@ public final class Db {
         }
     }
 
+    /** Runs one statement and answers the rows it changed. */
+    public static int update(Connection c, String sql) throws SQLException {
+        try (Statement s = c.createStatement()) {
+            return s.executeUpdate(sql);
+        }
+    }
+
     /**
      * Insert an item directly, bypassing the ORM, under the tenant named.
      * Used to plant rows a later read must or must not see.
@@ -154,10 +168,10 @@ public final class Db {
         long workstream = workstreamNumber(c, ensureDefaultWorkstream(c, tenant, scope));
         try (var st = c.prepareStatement("""
                 INSERT INTO worklist.item
-                    (tenant_id, scope_id, title, status_pk, number, workstream_number)
+                    (tenant_id, scope_id, title, status_pk, number, workstream_number, changed_at)
                 VALUES (?::uuid, ?::uuid, ?, ?,
                     (SELECT coalesce(max(number), 0) + 1 FROM worklist.item
-                      WHERE tenant_id = ?::uuid AND scope_id = ?::uuid), ?)
+                      WHERE tenant_id = ?::uuid AND scope_id = ?::uuid), ?, now())
                 RETURNING id
                 """)) {
             st.setString(1, tenant.toString());
@@ -190,11 +204,10 @@ public final class Db {
      * The tenant's default workstream, planted on first use exactly the way
      * {@link #declaredStatus} plants a status.
      *
-     * <p>V10 makes an item's workstream NOT NULL. A
+     * <p>An item's workstream is NOT NULL ({@code V4__items.sql}). A
      * fixture that inserts an item without it would be planting a row the
      * service could not have written; this helper is what keeps the
-     * fixtures shaped like the service. (V10 narrowed the milestone's column
-     * too; V13 widened it again and V17 dropped it.)
+     * fixtures shaped like the service.
      *
      * <p>The workstream selector and its number-space row are opened along
      * the way if they were not already, and the mark is advanced to 1 so
@@ -260,10 +273,10 @@ public final class Db {
         }
         try (var st = c.prepareStatement("""
                 INSERT INTO worklist.workstream
-                    (tenant_id, scope_id, number, token, description, is_default)
+                    (tenant_id, scope_id, number, token, description, is_default, updated_at)
                 VALUES (?::uuid, ?::uuid, 1, 'default',
                     'test-fixture default workstream — the intake landing of every '
-                        || 'row a fixture plants directly', true)
+                        || 'row a fixture plants directly', true, now())
                 RETURNING id
                 """)) {
             st.setString(1, tenant.toString());

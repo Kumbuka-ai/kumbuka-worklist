@@ -28,7 +28,8 @@ import java.util.TreeSet;
  * that carries them reaches no permission of this service through them.
  *
  * <p>The owner holds every permission of this service, the keeping of a
- * scope's vocabulary among them, which no scope role carries.
+ * scope's vocabulary and of its item types and their schemas among them,
+ * which no scope role carries.
  *
  * <p>The table is the platform's permission catalogue, and a test holds it
  * against the catalogue's own table (the kit's {@code PermissionConformanceProbe}). A
@@ -49,7 +50,7 @@ public final class SystemRoles {
             WorklistPermission.ITEM_CLAIM, WorklistPermission.ITEM_ACCEPT,
             WorklistPermission.ITEM_TAG, WorklistPermission.PLAN_CREATE,
             WorklistPermission.PLAN_UPDATE, WorklistPermission.PLAN_CLOSE,
-            WorklistPermission.VOCABULARY_MANAGE));
+            WorklistPermission.VOCABULARY_MANAGE, WorklistPermission.SCHEMA_MANAGE));
         roles.put("worklist-reader", Set.of(WorklistPermission.VIEW_READ));
         roles.put("worklist-item-author", Set.of(WorklistPermission.ITEM_CREATE,
             WorklistPermission.ITEM_UPDATE, WorklistPermission.ITEM_TAG));

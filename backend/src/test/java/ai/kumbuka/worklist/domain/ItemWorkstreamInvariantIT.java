@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * update is refused.
  *
  * <p><strong>An item's milestone is no longer bound to its workstream.</strong>
- * V12 (2026-09-09) retracts the edge — several workstreams reach one
+ * The edge is retracted (2026-09-09) — several workstreams reach one
  * milestone together (TAR-0002 section 4, REQ-0148 obsolete). The
  * decoupling probe is in {@link MilestoneWorkstreamDecouplingIT}, and the
  * field's removal from the milestone surface in
@@ -123,7 +123,7 @@ class ItemWorkstreamInvariantIT {
     // has a say in it
     //
     // Three tests about the item-milestone-workstream triangle used to live
-    // here. Two went with V12, which retracted the edge the "refused" shapes
+    // here. Two went with the retraction of the edge the "refused" shapes
     // asserted. The third — "assigning a milestone from the SAME workstream
     // passes" — went on 2026-09-28 with the surface retraction: a milestone
     // carries no workstream at all now, so there is no same one for it to

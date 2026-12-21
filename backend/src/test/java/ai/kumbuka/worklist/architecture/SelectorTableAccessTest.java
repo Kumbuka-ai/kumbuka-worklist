@@ -21,8 +21,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * No production code reads {@code worklist.selector}; one statement writes it.
  *
  * <p>The four views are constants of the service ({@code Selector.VIEWS}), and
- * a scope's counters are keyed by view (V24). Whether a view is open in a
- * scope, and which number it hands out next, is answered by the counter alone.
+ * a scope's counters are keyed by view ({@code V2__vocabulary_and_planning.sql}).
+ * Whether a view is open in a scope, and which number it hands out next, is
+ * answered by the counter alone.
  * The selector table is still written, by one statement, so that the image
  * before this one finds its rows after a rollback; the contraction release
  * drops the table and that statement together.

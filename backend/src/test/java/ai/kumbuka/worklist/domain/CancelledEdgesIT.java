@@ -39,7 +39,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  *
  * <p>Every case works in a scope of its own, with a status of each of the
  * phases open, in progress and closed, one relation type that blocks and one
- * that does not, and the attribute {@code type}.
+ * that does not; an item that needs a type takes the item type the probes
+ * declare ({@link ItemLifecycle#typed}).
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -74,7 +75,6 @@ class CancelledEdgesIT {
         vocabulary.declareStatus(scope, DONE, 3, false, false, true, true);
         vocabulary.declareRelationType(scope, BLOCKS, true, 1);
         vocabulary.declareRelationType(scope, RELATES, false, 2);
-        vocabulary.declareAttribute(scope, "type", "Type", AttributeDefinition.TEXT, 1, false);
         workstreams.requireDefault(scope);
     }
 
@@ -159,7 +159,7 @@ class CancelledEdgesIT {
         UUID other = open("the target");
         UUID item = open("the source");
         relate(item, other, RELATES);
-        ItemLifecycle.typed(items, vocabulary, scope, item);
+        ItemLifecycle.typed(items, scope, item);
         ItemLifecycle.start(items, scope, item, DOING);
         Map<String, Object> before = items.read(scope, item);
 
@@ -183,7 +183,7 @@ class CancelledEdgesIT {
         assertThat(openVerbs(item)).as("draft").contains("unrelate", "relate");
         ItemLifecycle.submit(items, scope, item);
         assertThat(openVerbs(item)).as("open").contains("unrelate", "relate");
-        ItemLifecycle.typed(items, vocabulary, scope, item);
+        ItemLifecycle.typed(items, scope, item);
         ItemLifecycle.start(items, scope, item, DOING);
         assertThat(openVerbs(item)).as("in_progress").contains("relate")
             .doesNotContain("unrelate");
@@ -439,7 +439,7 @@ class CancelledEdgesIT {
     void k8_an_item_driven_through_every_phase_names_exactly_annex_a1_and_each_edge_call_is_taken() {
         UUID other = open("the target");
         UUID item = draft("through every phase");
-        update(item, Map.of("attributes", Map.of("type", "task")));
+        ItemLifecycle.typed(items, scope, item);
         assertThat(openVerbs(item)).as("draft").containsExactlyInAnyOrder(
             "read", "update", "relate", "unrelate", "tag_attach", "tag_detach",
             "submit", "discard");
@@ -531,7 +531,7 @@ class CancelledEdgesIT {
         update(item, Map.of("references",
             List.of(Map.of("label", "the design", "target", "docs/design.md"))));
         relate(item, other, RELATES);
-        ItemLifecycle.typed(items, vocabulary, scope, item);
+        ItemLifecycle.typed(items, scope, item);
         ItemLifecycle.start(items, scope, item, DOING);
         return item;
     }

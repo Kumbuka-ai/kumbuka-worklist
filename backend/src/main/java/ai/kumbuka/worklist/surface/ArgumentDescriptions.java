@@ -74,6 +74,18 @@ public interface ArgumentDescriptions {
     String type();
 
     @Message
+    String itemType();
+
+    @Message
+    String typeName();
+
+    @Message
+    String schemaVersion();
+
+    @Message
+    String versionFields();
+
+    @Message
     String idempotencyKey();
 
     @Message

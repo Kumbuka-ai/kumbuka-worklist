@@ -29,7 +29,8 @@ import java.time.Instant;
  *
  * <h2>Append only</h2>
  *
- * Every column is insert-only here, and the store backs that: V34 grants the
+ * Every column is insert-only here, and the store backs that:
+ * {@code V4__items.sql} grants the
  * runtime role SELECT and INSERT on the table and neither UPDATE nor DELETE.
  * A second addendum is a new row and leaves the first as it is.
  *

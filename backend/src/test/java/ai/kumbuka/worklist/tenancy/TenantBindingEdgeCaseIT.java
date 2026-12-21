@@ -248,7 +248,8 @@ class TenantBindingEdgeCaseIT {
         // This service registers ONE callback. The sibling registers a second,
         // which normalises object ownership to the runtime role after every
         // migration; there is none here because the migrator keeps ownership
-        // and V2 enumerates the runtime role's privileges instead.
+        // and the migrations enumerate the runtime role's privileges table by
+        // table instead.
 
         // Instantiated above with the no-argument constructor, which is how
         // the Flyway extension instantiates it. A constructor that grew a

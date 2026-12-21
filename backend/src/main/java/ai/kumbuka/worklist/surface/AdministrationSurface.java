@@ -8,10 +8,9 @@
 package ai.kumbuka.worklist.surface;
 
 import ai.kumbuka.worklist.domain.AddressRegistry;
-import ai.kumbuka.worklist.domain.AttributeDefinition;
-import ai.kumbuka.worklist.domain.AttributeOption;
 import ai.kumbuka.worklist.domain.Field;
 import ai.kumbuka.worklist.domain.ItemStatus;
+import ai.kumbuka.worklist.domain.ItemTypeService;
 import ai.kumbuka.worklist.domain.RelationType;
 import ai.kumbuka.worklist.domain.ScopeSettingService;
 import ai.kumbuka.worklist.domain.ScopeUsage;
@@ -35,9 +34,9 @@ import java.util.UUID;
 /**
  * The administration surface: where a scope's vocabulary is kept (TAR-0002
  * B13, REA-0011 S4) -- its statuses with their phase and predicates, what it
- * uses of the optional predicates and properties, its attribute definitions
- * with their options (the type of an item among them), its relation types,
- * its workstreams and its default column set -- and the read of that model.
+ * uses of the optional predicates and properties, its relation types, its
+ * workstreams and its default column set -- and the read of that model, its
+ * item types with the versions of their schemas among it.
  *
  * <p>The second entry class beside {@link VerbSurface} (C1.6). A request
  * travels the REST adapter, this class, the domain service, the repository
@@ -101,10 +100,11 @@ public class AdministrationSurface {
      */
     public static final List<String> ARGUMENTS = List.of(
         "name", "rank", "actionable", "in_progress", "closed", "successful", "reviewed",
-        "approved", "verified", "key", "type", "sortable", "blocks", "target_status", "token",
+        "approved", "verified", "blocks", "target_status", "token",
         "description", "default_columns");
 
     @Inject VocabularyRegistry vocabulary;
+    @Inject ItemTypeService itemTypes;
     @Inject WorkstreamService workstreams;
     @Inject ScopeSettingService settingService;
     @Inject AddressRegistry addresses;
@@ -182,51 +182,24 @@ public class AdministrationSurface {
     }
 
     // ======================================================================
-    // Attributes
+    // Item types
     // ======================================================================
 
-    /** Every attribute the scope declared, with its options, by rank then key. */
-    @Transactional
-    public List<Entry> attributes(String subject, String rawScope) {
-        Scope in = entry(subject, rawScope, entrance::readVocabulary);
-        PlatformLog.vocabularyRead(in.log());
-        return vocabulary.attributes(in.id()).stream()
-            .map(definition -> attributeEntry(in, definition))
-            .toList();
-    }
-
     /**
-     * Declares an attribute by its key, its display name and one of the eight
-     * types; {@code type} is the attribute whose options are the types of an
-     * item.
+     * Every item type the scope declared, by name, each with every version of
+     * its schema by number: its state, its fields with their types, marks and
+     * enumerations, and its enumerations with their values (REA-0019 S2). The
+     * read of the model; the types and their versions are written by the
+     * verbs {@code type_declare}, {@code define} and {@code activate}.
      */
     @Transactional
-    public Entry declareAttribute(String subject, String rawScope,
-                                  AttributeDeclaration declared) {
-        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
-        AttributeDefinition definition = vocabulary.declareAttribute(in.id(), declared.key(),
-            declared.name(), declared.type(), declared.rank(), declared.sortable());
-        PlatformLog.attributeDeclared(PlatformLog.TechnicalAddress.of(definition), in.log());
-        return attributeEntry(in, definition);
-    }
-
-    /** Declares one option of a {@code choice} or {@code multi_choice} attribute. */
-    @Transactional
-    public Entry declareOption(String subject, String rawScope, String key, String name,
-                               int rank) {
-        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
-        AttributeOption option = vocabulary.declareOption(in.id(), key, name, rank);
-        PlatformLog.optionDeclared(PlatformLog.TechnicalAddress.of(option), in.log());
-        return attributeEntry(in, vocabulary.requireAttribute(in.id(), key));
-    }
-
-    /** Withdraws an attribute by its key; its key stays taken and items keep their values. */
-    @Transactional
-    public Entry withdrawAttribute(String subject, String rawScope, String key) {
-        Scope in = entry(subject, rawScope, entrance::keepVocabulary);
-        AttributeDefinition definition = vocabulary.withdrawAttribute(in.id(), key);
-        PlatformLog.attributeWithdrawn(PlatformLog.TechnicalAddress.of(definition), in.log());
-        return attributeEntry(in, definition);
+    public List<Entry> types(String subject, String rawScope) {
+        Scope in = entry(subject, rawScope, entrance::readVocabulary);
+        PlatformLog.vocabularyRead(in.log());
+        return itemTypes.typesIn(in.id()).stream()
+            .map(type -> new Entry(TYPES_PATH + "/" + type.name,
+                itemTypes.typeWithVersions(in.id(), type)))
+            .toList();
     }
 
     // ======================================================================
@@ -411,13 +384,6 @@ public class AdministrationSurface {
         return new Entry(USAGES_PATH + "/" + property.token(), VocabularyFields.of(property));
     }
 
-    private Entry attributeEntry(Scope in, AttributeDefinition definition) {
-        List<AttributeOption> options = AttributeDefinition.ENUMERATED.contains(definition.type)
-            ? vocabulary.options(in.id(), definition.key) : List.of();
-        return new Entry(ATTRIBUTES_PATH + "/" + definition.key,
-            VocabularyFields.of(definition, options));
-    }
-
     private Entry relationEntry(RelationType type) {
         ItemStatus target = type.targetStatusPk == null ? null
             : vocabulary.statusByPk(type.targetStatusPk).orElse(null);
@@ -437,7 +403,7 @@ public class AdministrationSurface {
     /** The collections of this surface, as their paths under {@code admin} name them. */
     public static final String STATUSES_PATH = "statuses";
     public static final String USAGES_PATH = "usages";
-    public static final String ATTRIBUTES_PATH = "attributes";
+    public static final String TYPES_PATH = "types";
     public static final String RELATION_TYPES_PATH = "relation-types";
     public static final String WORKSTREAMS_PATH = "workstreams";
     public static final String SETTINGS_PATH = "settings";
@@ -461,11 +427,6 @@ public class AdministrationSurface {
     public record StatusDeclaration(String name, int rank, boolean actionable,
                                     boolean inProgress, boolean closed, boolean successful,
                                     boolean reviewed, boolean approved, boolean verified) {
-    }
-
-    /** An attribute as a call declares it. */
-    public record AttributeDeclaration(String key, String name, String type, int rank,
-                                       boolean sortable) {
     }
 
     /**

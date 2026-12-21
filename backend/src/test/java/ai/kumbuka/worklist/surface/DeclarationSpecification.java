@@ -147,6 +147,15 @@ public final class DeclarationSpecification {
     private static final List<String> TOKENED = List.of(
         "CONFLICT_TOKEN_MISSING", "CONFLICT_TOKEN_STALE", "ADDRESS_READ_ONLY");
 
+    /**
+     * What a write of control fields can add (REA-0019 S3): a field the
+     * version does not declare, a required one left out, a value of the wrong
+     * type, a value outside its enumeration.
+     */
+    private static final List<String> CONTRACT = List.of(
+        "CONTRACT_FIELD_UNDECLARED", "CONTRACT_FIELD_MISSING", "CONTRACT_FIELD_MISTYPED",
+        "CONTRACT_VALUE_UNENUMERATED");
+
     public static final List<Verb> VERBS = List.of(
         // submit (REA-0011 D12): the REST surface submits the draft in the
         // same act; a boolean, false by default. TRANSITION_REFUSED: the
@@ -157,8 +166,9 @@ public final class DeclarationSpecification {
                 Arg.opt("submit", "boolean", false)),
             reasons(WRITE, List.of("SELECTOR_DECLARED_NOT_WRITTEN", "FIELD_RETRACTED",
                 "FIELD_NOT_SETTABLE", "INVALID_VALUE", "VALUE_UNDECLARED",
-                "WORKSTREAM_WITHDRAWN", "ITEM_WORKSTREAM_MISSING",
-                "CARDINALITY_EXCEEDED", "IDEMPOTENCY_KEY_REUSED", "TRANSITION_REFUSED"))),
+                "WORKSTREAM_WITHDRAWN", "ITEM_WORKSTREAM_MISSING"), CONTRACT,
+                List.of("CARDINALITY_EXCEEDED", "IDEMPOTENCY_KEY_REUSED",
+                    "TRANSITION_REFUSED"))),
         // fulfilment: the latest entry per criterion and instance, or the
         // whole ledger in booking order. cancelled: a count of the cancelled
         // references and relations, or with them the entries (REA-0011 D15).
@@ -170,7 +180,8 @@ public final class DeclarationSpecification {
             List.of(ADDRESS, TOKEN, FIELDS),
             reasons(WRITE, TOKENED, List.of("SELECTOR_DECLARED_NOT_WRITTEN",
                 "FIELD_RETRACTED", "FIELD_NOT_SETTABLE", "INVALID_VALUE", "VALUE_UNDECLARED",
-                "WORKSTREAM_WITHDRAWN", "ITEM_WORKSTREAM_MISSING", "TRANSITION_REFUSED"))),
+                "WORKSTREAM_WITHDRAWN", "ITEM_WORKSTREAM_MISSING"), CONTRACT,
+                List.of("TRANSITION_REFUSED"))),
         new Verb("worklist_query", "COLLECTION_READ", "OBJECT_LISTING",
             List.of(SCOPE, Arg.view("item", "iteration", "milestone", "workstream"),
                 Arg.opt("filter", "object", null),
@@ -190,8 +201,10 @@ public final class DeclarationSpecification {
                 "INVALID_VALUE"))),
         // The transitions of an item (REA-0011 D1), each refused by state
         // where the item's phase does not open it.
+        // submit writes the control fields of the draft as the item's first
+        // act and checks them against the version in force (REA-0019 S3).
         new Verb("worklist_submit", "ITEM_TRANSITION", "OBJECT", List.of(ADDRESS, TOKEN),
-            reasons(WRITE, TOKENED, List.of("VERB_UNCARRIED", "TRANSITION_REFUSED"))),
+            reasons(WRITE, TOKENED, CONTRACT, List.of("VERB_UNCARRIED", "TRANSITION_REFUSED"))),
         new Verb("worklist_discard", "ITEM_TRANSITION", "OBJECT", List.of(ADDRESS, TOKEN),
             reasons(WRITE, TOKENED, List.of("VERB_UNCARRIED", "TRANSITION_REFUSED"))),
         new Verb("worklist_start", "ITEM_TRANSITION", "OBJECT", List.of(ADDRESS, TOKEN, STATUS),
@@ -223,6 +236,20 @@ public final class DeclarationSpecification {
             List.of(ADDRESS, TOKEN, TO_ITEM, TYPE, Arg.req("reason", "string")),
             reasons(WRITE, TOKENED, List.of("VERB_UNCARRIED", "INVALID_VALUE",
                 "VALUE_UNDECLARED", "TRANSITION_REFUSED"))),
+        // The item types and the versions of their schemas (REA-0019 S2), at
+        // the collection of the item view. define checks the version it
+        // writes and answers with the codes of the contract; activate refuses
+        // a version that is or was in force by state.
+        new Verb("worklist_type_declare", "COLLECTION_COMPOUND", "OBJECT",
+            List.of(SCOPE, Arg.req("name", "string")),
+            reasons(WRITE, List.of("VERB_UNCARRIED", "INVALID_VALUE"))),
+        new Verb("worklist_define", "COLLECTION_COMPOUND", "OBJECT",
+            List.of(SCOPE, Arg.req("type", "string"), FIELDS),
+            reasons(WRITE, CONTRACT, List.of("VERB_UNCARRIED"))),
+        new Verb("worklist_activate", "COLLECTION_COMPOUND", "OBJECT",
+            List.of(SCOPE, Arg.req("type", "string"),
+                Arg.req("version", "integer").bounded(1, null)),
+            reasons(WRITE, List.of("VERB_UNCARRIED", "TRANSITION_REFUSED"))),
         new Verb("worklist_validate", "COLLECTION_COMPOUND", "OBJECT",
             List.of(SCOPE, ITEM_VIEW),
             reasons(List.of("SELECTOR_UNDECLARED", "SELECTOR_WITHDRAWN", "VERB_UNCARRIED"))),

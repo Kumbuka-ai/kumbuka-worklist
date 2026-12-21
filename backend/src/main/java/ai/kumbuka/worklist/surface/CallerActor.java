@@ -10,6 +10,7 @@ package ai.kumbuka.worklist.surface;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.jwt.JsonWebToken;
 
 /**
  * Derives the calling subject from the token, and from nothing else.
@@ -26,13 +27,15 @@ import jakarta.inject.Inject;
  * set of scopes a call may address, so a caller-supplied subject would be a
  * caller-supplied authorisation.
  *
- * <p><strong>There is no capacity beside the subject, and that is this service
- * rather than an omission.</strong> The sibling service splits its callers into
- * an executing apparatus and a console because two of its guarantees hang off
- * the distinction. Nothing here is projected differently for different callers:
- * an item reads the same to everyone who may see its scope. Inventing a capacity
- * that no verb consults would be a permission-shaped field that decides nothing,
- * and the first person to read it would assume it did.
+ * <p><strong>There is one capacity beside the subject, {@link #person()}, and
+ * exactly one act asks it.</strong> {@code activate} puts a schema in force and
+ * is the act of a person (DEC-0059/C18), so it reads whether the token names
+ * the caller a human identity, from its claim {@code identity_kind}, and is
+ * refused for any other kind. Nothing else is decided by the kind of a caller,
+ * and nothing is projected differently for different callers: an item reads
+ * the same to everyone who may see its scope. A further capacity that no act
+ * consults would be a permission-shaped field that decides nothing, and the
+ * first person to read it would assume it did.
  */
 @RequestScoped
 public class CallerActor {
@@ -50,4 +53,21 @@ public class CallerActor {
     public String subject() {
         return identity.getPrincipal().getName();
     }
+
+    /**
+     * Whether the token names the caller a person: its claim
+     * {@code identity_kind} is {@code human} (DEC-0059/C17), as the verified
+     * access token, which quarkus-oidc makes the principal, carries it. A token
+     * that names another kind, or none, names no person.
+     */
+    public boolean person() {
+        return identity.getPrincipal() instanceof JsonWebToken token
+            && HUMAN.equals(String.valueOf((Object) token.getClaim(IDENTITY_KIND)));
+    }
+
+    /** The claim of the access token that names the kind of the identity. */
+    static final String IDENTITY_KIND = "identity_kind";
+
+    /** The kind a person's token names. */
+    static final String HUMAN = "human";
 }

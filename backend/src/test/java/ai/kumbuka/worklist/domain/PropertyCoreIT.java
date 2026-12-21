@@ -589,10 +589,10 @@ class PropertyCoreIT {
             try (var st = c.prepareStatement("""
                     INSERT INTO worklist.item
                         (tenant_id, scope_id, title, description, status_pk, number,
-                         workstream_number)
+                         workstream_number, changed_at)
                     VALUES (?::uuid, ?::uuid, 'from the image before', 'as it was', ?, ?,
                         (SELECT number FROM worklist.workstream
-                          WHERE tenant_id = ?::uuid AND scope_id = ?::uuid AND is_default))
+                          WHERE tenant_id = ?::uuid AND scope_id = ?::uuid AND is_default), now())
                     RETURNING id
                     """)) {
                 st.setString(1, tenant.toString());

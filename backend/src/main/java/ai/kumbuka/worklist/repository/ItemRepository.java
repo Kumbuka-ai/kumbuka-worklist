@@ -200,7 +200,7 @@ public class ItemRepository {
      * scope's items would be a second reader of the same index — one that gets
      * slower with the corpus and answers the same question worse.
      *
-     * <p>An item's number is unique within its scope (V18), so scope and
+     * <p>An item's number is unique within its scope ({@code V4__items.sql}), so scope and
      * number name one item; the view selector takes no part in it any more.
      */
     @Transactional
@@ -459,8 +459,8 @@ public class ItemRepository {
     /**
      * Inserts the entries of one booking, in their order, and flushes, so a
      * constraint the table holds is reported at the call site. There is no
-     * counterpart that changes or removes an entry, and there cannot be: V30
-     * grants SELECT and INSERT on the ledger and nothing else.
+     * counterpart that changes or removes an entry, and there cannot be:
+     * {@code V4__items.sql} grants SELECT and INSERT on the ledger and nothing else.
      */
     @Transactional
     public void insertFulfilment(List<ItemFulfilment> entries) {
@@ -471,8 +471,8 @@ public class ItemRepository {
     /**
      * Inserts one addendum and flushes, so a constraint the table holds is
      * reported at the call site. There is no counterpart that changes or
-     * removes an addendum, and there cannot be: V34 grants SELECT and INSERT
-     * on the table and nothing else.
+     * removes an addendum, and there cannot be: {@code V4__items.sql} grants
+     * SELECT and INSERT on the table and nothing else.
      */
     @Transactional
     public void insertAddendum(ItemAddendum addendum) {
@@ -483,8 +483,9 @@ public class ItemRepository {
     /**
      * Deletes an item and what stands beside it: its relations in both
      * directions, withdrawn ones included, its references and its criteria,
-     * and, by the cascade of V26, its tags. The one delete of this schema
-     * beside a tag's, granted by V33 for {@code discard}, which deletes a
+     * and, by the cascade of {@code fk_item_tag_item}, its tags. The one delete
+     * of this schema beside a tag's, granted by {@code V4__items.sql} for
+     * {@code discard}, which deletes a
      * draft; a draft is never planned and never booked, so nothing else
      * refers to it. Flushed, so a constraint is reported at the call site.
      */

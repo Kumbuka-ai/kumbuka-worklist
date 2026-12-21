@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The schema of this service holds exactly the relations its migration line
  * names, of every kind, and none it retired; and no column of it carries a
- * privilege of its own.
+ * privilege of its own but the ones the line grants.
  *
  * <p>What the runtime role may do to each table, privilege by privilege, that
  * it owns nothing, that the history table is the migrator's and that it holds
@@ -41,10 +41,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  * stays here.
  *
  * <p>The kit's catalogue leaves the column privileges of the runtime role to
- * the service. This service grants none: every grant of its migrations is a
- * table privilege. {@link #no_column_of_the_schema_carries_a_privilege_of_its_own}
- * holds that rest of the catalogue, against PostgreSQL as the migrations left
- * it.
+ * the service. This service grants UPDATE of a few columns beside its table
+ * privileges: of {@code item_type.created_at}, for the lock of {@code define}
+ * and {@code activate} on the row of their type, which the service never
+ * writes; of {@code state}, {@code activated_at} and {@code left_force_at} of
+ * {@code type_schema_version}, which {@code activate} moves; of the projected
+ * columns of {@code item_field_value}; and of the document of the draft
+ * workspace {@code item_draft_fields}.
+ * {@link #no_column_of_the_schema_carries_a_privilege_the_line_does_not_grant}
+ * holds that these and no others carry a privilege of their own, against
+ * PostgreSQL as the migrations left it.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -68,18 +74,31 @@ class SchemaRelationInventoryIT {
      * catalog is a check that the catalog agrees with itself.
      */
     private static final Set<String> EXPECTED_TABLES = Set.of(
-        // The substrate's, from V1; DELETE since V33, for discard
-        // (probe fixture, database.grants).
+        // The item, from V4__items.sql; DELETE for discard (probe
+        // fixture, database.grants).
         "item",
-        // The declared vocabularies, from V4. Three tables for one kind of
+        // The declared vocabularies, from V2__vocabulary_and_planning.sql. Two
+        // tables for one kind of
         // object, because the platform properties differ: a status carries the
-        // four predicates, a relation type carries whether it blocks, an
-        // option carries neither and belongs to a definition.
-        "item_status", "attribute_definition", "attribute_option", "relation_type",
+        // four predicates, a relation type carries whether it blocks.
+        "item_status", "relation_type",
+        // The item types and the versions of their schemas, from
+        // V3__item_types_and_schema_versions.sql: the
+        // control fields of a version, its enumerations and their values;
+        // SELECT and INSERT, and the columns activate moves.
+        "item_type", "type_schema_version", "control_field", "enumeration",
+        "enumeration_value",
+        // The acts of an item and the values they write, from
+        // V5__acts_and_control_field_values.sql: SELECT and
+        // INSERT alone; the projections of the values in force, the projected
+        // columns updated and the members of a list deleted and written again;
+        // the draft workspace, the one changeable place.
+        "item_act", "field_value", "item_field_list", "item_field_list_element",
+        "item_field_value", "item_field_member", "item_draft_fields",
         // Identity: the declared head of an address, and both high-water marks.
         "selector", "number_space",
         // The item's satellites: an ordered list of external pointers, and the
-        // typed edge; DELETE since V33, for discard (probe fixture, database.grants).
+        // typed edge; DELETE for discard (probe fixture, database.grants).
         "item_reference", "item_relation",
         // The planning layer. Its tables are here and its verbs are not — a
         // planning layer added later would be a second replacement of the
@@ -88,26 +107,31 @@ class SchemaRelationInventoryIT {
         // The fourth view, ratified 2026-09-08. Its table carries the same
         // SELECT/INSERT/UPDATE the schema hands out to every other one.
         "workstream",
-        // What the scope decides. The lease's table `claim` of V4 is gone
-        // since V31 (RETIRED_TABLES).
+        // What the scope decides. The lease's table `claim` is gone
+        // (RETIRED_TABLES).
         "scope_setting", "view_preference",
-        // The ledger of spent idempotency keys (C10.4), from V25: the same
+        // The ledger of spent idempotency keys (C10.4), from
+        // V2__vocabulary_and_planning.sql: the same
         // SELECT/INSERT/UPDATE, and no DELETE -- an expired key is written over.
         "idempotency_key",
-        // The tags an item carries, from V26: the one table with DELETE, for
+        // The tags an item carries, from V4__items.sql: the one table with
+        // DELETE, for
         // tag_detach (probe fixture, database.grants).
         "item_tag",
-        // What a scope declares it uses, from V28: the same SELECT/INSERT/UPDATE,
+        // What a scope declares it uses, from V2__vocabulary_and_planning.sql:
+        // the same SELECT/INSERT/UPDATE,
         // and no DELETE -- no verb takes a usage back.
         "scope_usage",
-        // The acceptance criteria of an item, from V29: a criterion is
-        // withdrawn and keeps its number; DELETE since V33, only for the
+        // The acceptance criteria of an item, from V4__items.sql: a criterion
+        // is withdrawn and keeps its number; DELETE only for the
         // criteria of a discarded draft (probe fixture, database.grants).
         "item_criterion",
-        // The fulfilment ledger of an item, from V30: SELECT and INSERT and
+        // The fulfilment ledger of an item, from V4__items.sql: SELECT and
+        // INSERT and
         // nothing else (probe fixture, database.grants) -- append-only by grant.
         "item_fulfilment",
-        // The addenda of an item, from V34: SELECT and INSERT and nothing
+        // The addenda of an item, from V4__items.sql: SELECT and INSERT and
+        // nothing
         // else (probe fixture, database.grants) -- append-only by grant.
         "item_addendum",
         // The migrator's own record: no privilege for the runtime role, and
@@ -118,17 +142,56 @@ class SchemaRelationInventoryIT {
      * Every sequence this schema is supposed to have, by name: the one each
      * identity column owns, named by PostgreSQL after its table and column.
      *
-     * <p>{@code pk} of seven tables from V18; {@code id} of the ledger from
-     * V25; {@code pk} of the criteria, the fulfilment ledger and the addenda
-     * from V29, V30 and V34. The identities the tables of V1 to V17 carried as
-     * {@code id} were uuids without a sequence, and V20 dropped them.
+     * <p>{@code pk} of the declared vocabularies, the selectors and the
+     * counters from {@code V2__vocabulary_and_planning.sql}, {@code id} of the ledger
+     * from the same file; {@code pk} of the references, the criteria, the
+     * fulfilment ledger and the addenda from {@code V4__items.sql}; {@code id} of
+     * the tables of {@code V3__item_types_and_schema_versions.sql} and
+     * {@code V5__acts_and_control_field_values.sql}. The uuid identities
+     * the tables once carried as {@code id} had no sequence and are gone.
      */
     private static final Set<String> EXPECTED_SEQUENCES = Set.of(
         "item_status_pk_seq", "relation_type_pk_seq", "selector_pk_seq",
-        "attribute_definition_pk_seq", "attribute_option_pk_seq", "number_space_pk_seq",
+        "number_space_pk_seq",
         "item_reference_pk_seq",
         "idempotency_key_id_seq",
-        "item_criterion_pk_seq", "item_fulfilment_pk_seq", "item_addendum_pk_seq");
+        "item_criterion_pk_seq", "item_fulfilment_pk_seq", "item_addendum_pk_seq",
+        "item_type_id_seq", "type_schema_version_id_seq", "control_field_id_seq",
+        "enumeration_id_seq", "enumeration_value_id_seq", "item_act_id_seq",
+        "field_value_id_seq", "item_field_list_id_seq", "item_field_list_element_id_seq",
+        "item_field_value_id_seq", "item_field_member_id_seq", "item_draft_fields_id_seq");
+
+    /**
+     * The columns of this schema that carry a privilege of their own, each the
+     * UPDATE of the runtime role. Every entry stands on a source outside this
+     * repository's code, named beside it, and never on the migration it is
+     * held against; a migration that differs from its source is the defect.
+     * No other column carries one.
+     */
+    private static final Set<String> EXPECTED_COLUMN_PRIVILEGES = Set.of(
+        // activate puts one version of a type in force and takes the one before
+        // it out of force (REA-0026 D6, D13); the order that built the lock of a
+        // type names these three columns as the only ones activate moves.
+        "type_schema_version.state", "type_schema_version.activated_at",
+        "type_schema_version.left_force_at",
+        // The projection of the value in force is moved by every later act
+        // (DEC-0056 C10) and is no value table: REA-0026 annex A2, "SELECT,
+        // INSERT, UPDATE of the projected columns on item_field_value"; the
+        // projected columns are those of instance_field_value in the dispatch
+        // store, act_id for accepted_by_act_id (annex A2, REA-0026 D14).
+        "item_field_value.field_value_id", "item_field_value.act_id",
+        "item_field_value.boolean_value", "item_field_value.number_value",
+        "item_field_value.date_value", "item_field_value.text_value",
+        "item_field_value.choice_value_id", "item_field_value.choice_ordinal",
+        // The draft workspace is the only changeable place of the store
+        // (REA-0026 D11, annex A2, after draft_free_fields.document of the
+        // dispatch store).
+        "item_draft_fields.document",
+        // define and activate of one type are serialized by a row lock on the
+        // type, which PostgreSQL takes only for a role holding UPDATE of a
+        // column of the table; the order that built the lock names
+        // created_at, which the service never writes.
+        "item_type.created_at");
 
     /**
      * Every relation this schema is supposed to have, by its kind in
@@ -152,7 +215,7 @@ class SchemaRelationInventoryIT {
     /**
      * Tables this schema once had and must not have again, each by name.
      *
-     * <p>{@code claim}, the lease of V4, dropped by V31: the lease left the
+     * <p>{@code claim}, the lease's table: the lease left the
      * surface in the release before, and its store left after it. A table of
      * that name coming back is a relation with grants nobody decided, and a
      * holder store nothing on the surface reads. The catalog-derived check of
@@ -232,23 +295,26 @@ class SchemaRelationInventoryIT {
     }
 
     /**
-     * No column of a relation of the schema carries a privilege of its own:
-     * {@code pg_attribute.attacl} is NULL, or empty where a column grant was
-     * revoked again, for every column. What the runtime role may do is what
-     * the table privileges say, which the kit measures; a column privilege
-     * would widen or narrow that without standing in any table grant.
+     * The columns of the schema that carry a privilege of their own are
+     * exactly the ones the store line grants: {@code pg_attribute.attacl} is
+     * NULL, or empty where a column grant was revoked again, for every other
+     * column. What the runtime role may do is what the table privileges say,
+     * which the kit measures, and these column grants beside them, which let
+     * it move a column and no other; any further column privilege would widen
+     * or narrow that without standing in a grant this line writes.
      */
     @Test
-    void no_column_of_the_schema_carries_a_privilege_of_its_own() throws SQLException {
+    void no_column_of_the_schema_carries_a_privilege_the_line_does_not_grant()
+            throws SQLException {
         List<String> granted;
         try (Connection c = admin()) {
             granted = columnsWithPrivileges(c, schema());
         }
 
         assertThat(granted)
-            .as("columns of schema %s carrying a privilege of their own, which no migration "
-                + "of this service grants", schema())
-            .isEmpty();
+            .as("columns of schema %s carrying a privilege of their own: the ones the store "
+                + "line grants, and no other", schema())
+            .containsExactlyInAnyOrderElementsOf(EXPECTED_COLUMN_PRIVILEGES);
     }
 
     /** The column check's own red state: a column grant planted on a planted table. */
@@ -263,7 +329,10 @@ class SchemaRelationInventoryIT {
 
                 assertThat(columnsWithPrivileges(c, schema()))
                     .as("RED STATE, observed: a column grant is reported, by table and column")
-                    .containsExactly("planted_column_grant.planted");
+                    .contains("planted_column_grant.planted");
+                assertThat(EXPECTED_COLUMN_PRIVILEGES)
+                    .as("and it is none the store line grants, so the check fails on it")
+                    .doesNotContain("planted_column_grant.planted");
             } finally {
                 exec(c, "DROP TABLE IF EXISTS " + table);
             }

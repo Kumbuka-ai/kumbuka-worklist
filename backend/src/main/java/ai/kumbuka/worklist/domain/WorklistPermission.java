@@ -12,10 +12,13 @@ package ai.kumbuka.worklist.domain;
  * {@code service.object.act}.
  *
  * <p>Constants rather than an enum, because a declaration names its permission
- * in an annotation, and an annotation takes a constant. Eleven, one per kind
- * of object and effect (catalogue A.3.3): reading every view, the five acts on
- * an item, the three acts on the plan -- iterations, milestones and the
- * memberships of an iteration -- and keeping a scope's vocabulary.
+ * in an annotation, and an annotation takes a constant. Twelve, one per kind
+ * of object and effect (catalogue A.3.3): reading every view, the six acts on
+ * an item (create, update, withdraw, claim, accept and tag), the three acts on
+ * the plan -- iterations, milestones and the memberships of an iteration --,
+ * keeping a scope's vocabulary, and managing the schemas of its item types
+ * ({@link #SCHEMA_MANAGE}: {@code type_declare}, {@code define} and
+ * {@code activate}).
  * {@link #ITEM_CLAIM} and {@link #ITEM_ACCEPT} belong to verbs this service
  * has not built; no method declares them yet, and the role mapping grants them
  * all the same, as the catalogue does.
@@ -81,6 +84,14 @@ public final class WorklistPermission {
      * it.
      */
     public static final String VOCABULARY_MANAGE = "worklist.vocabulary.manage";
+
+    /**
+     * {@code type_declare}, {@code define} and {@code activate}: declaring the
+     * item types of a scope and writing and putting in force the versions of
+     * their schemas (REA-0019 D7). Reading the control fields of an item is
+     * {@link #VIEW_READ}.
+     */
+    public static final String SCHEMA_MANAGE = "worklist.schema.manage";
 
     /**
      * The argument a declaring method carries the addressed scope's slug in.

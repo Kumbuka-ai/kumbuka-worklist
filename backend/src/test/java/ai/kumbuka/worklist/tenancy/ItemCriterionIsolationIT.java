@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The tenant test of the acceptance criteria (V29).
+ * The tenant test of the acceptance criteria ({@code V4__items.sql}).
  *
  * <p>A second tenant's item sits on the SAME scope id and the SAME item
  * number as the probe tenant's item and carries criteria of its own under the
@@ -50,7 +50,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *
  * <h2>The red probe</h2>
  *
- * Without {@code FORCE ROW LEVEL SECURITY} in V29 the owner bound to the probe
+ * Without {@code FORCE ROW LEVEL SECURITY} on {@code item_criterion} in
+ * {@code V4__items.sql} the owner bound to the probe
  * tenant reads the second tenant's rows, and
  * {@link #the_owner_bound_to_one_tenant_reads_no_criterion_of_another} turns
  * red. Without the policy's {@code WITH CHECK}, the planted insert of
@@ -105,7 +106,8 @@ class ItemCriterionIsolationIT {
 
     /**
      * The owner of the table is bound by the policy only under FORCE. RED
-     * PROBE: V29 without its FORCE line, and this case reads the second
+     * PROBE: {@code V4__items.sql} without the FORCE line of {@code item_criterion},
+     * and this case reads the second
      * tenant's rows.
      */
     @Test
@@ -200,8 +202,9 @@ class ItemCriterionIsolationIT {
                 Db.ensureDefaultWorkstream(c, foreignTenant, scope));
             try (var st = c.prepareStatement("""
                     INSERT INTO worklist.item
-                        (tenant_id, scope_id, title, status_pk, number, workstream_number)
-                    VALUES (?, ?, 'the second tenant''s item', ?, ?, ?)
+                        (tenant_id, scope_id, title, status_pk, number, workstream_number,
+                         changed_at)
+                    VALUES (?, ?, 'the second tenant''s item', ?, ?, ?, now())
                     """)) {
                 st.setObject(1, foreignTenant);
                 st.setObject(2, scope);

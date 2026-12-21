@@ -61,29 +61,32 @@ class ItemFieldsTest {
     @Test
     void the_settable_names_are_the_ones_a_caller_may_change() {
         assertThat(Field.settableNames(Addressed.ITEM))
-            .contains("title", "description", "status", "milestone", "attributes",
+            .contains("title", "description", "status", "milestone", "type", "values",
                 "references", "relations", "contributor", "parent", "priority", "severity")
             .doesNotContain("id", "number", "selector", "created_at",
-                "conflict_token", "tags", "creator", "close_date");
+                "conflict_token", "tags", "creator", "close_date", "schema_version",
+                "attributes");
     }
 
     /**
-     * A scope's own attributes are not fields, and that is the change the
-     * whole declaration mechanism rests on.
+     * A control field of a scope's item type is not a field of its own, and
+     * that is the change the whole schema mechanism rests on.
      *
-     * <p>{@code cluster}, {@code type} and {@code size} were entries in this
-     * enum, so a further axis was a code change. They travel inside
-     * {@code attributes} now, under the key they were declared with, and a
-     * further one of them is a row. {@code priority} is a field again since the
-     * property core (DEC-0037 C3), with the standard's value set; a scope's
-     * own attribute of that key stays inside {@code attributes}.
+     * <p>{@code cluster} and {@code size} were entries in this enum, so a
+     * further axis was a code change. They travel inside {@code values} now,
+     * under the name the version of the item's type declares them with, and a
+     * further one of them is a new version of a schema. {@code priority} is a
+     * field since the property core (DEC-0037 C3), with the standard's value
+     * set; a control field of that name stays inside {@code values}. The
+     * attributes of wave B are no field any more.
      */
     @Test
-    void a_declared_attribute_is_not_a_field_of_its_own() {
+    void a_control_field_is_not_a_field_of_its_own() {
         assertThat(Field.byCanonicalName(Addressed.ITEM, "cluster")).isEmpty();
         assertThat(Field.byCanonicalName(Addressed.ITEM, "size")).isEmpty();
         assertThat(Field.byCanonicalName(Addressed.ITEM, "component")).isEmpty();
-        assertThat(Field.byCanonicalName(Addressed.ITEM, "attributes")).contains(Field.ATTRIBUTES);
+        assertThat(Field.byCanonicalName(Addressed.ITEM, "values")).contains(Field.VALUES);
+        assertThat(Field.byCanonicalName(Addressed.ITEM, "attributes")).isEmpty();
     }
 
     // ------------------------------------------------------------------
@@ -123,13 +126,13 @@ class ItemFieldsTest {
      */
     @Test
     void tokens_are_normalised_to_a_sorted_distinct_set() {
-        assertThat(ItemFields.tokens(Field.ATTRIBUTES, List.of("b", "a", "a", " ")))
+        assertThat(ItemFields.tokens(Field.DEFAULT_COLUMNS, List.of("b", "a", "a", " ")))
             .containsExactly("a", "b");
-        assertThat(ItemFields.tokens(Field.ATTRIBUTES, new String[] {"b", "a"}))
+        assertThat(ItemFields.tokens(Field.DEFAULT_COLUMNS, new String[] {"b", "a"}))
             .as("an array and a list are the same value — a caller that read the answer "
                 + "out of the entity has one, out of a payload the other")
             .containsExactly("a", "b");
-        assertThat(ItemFields.tokens(Field.ATTRIBUTES, null)).isEmpty();
+        assertThat(ItemFields.tokens(Field.DEFAULT_COLUMNS, null)).isEmpty();
     }
 
     @Test
@@ -142,29 +145,28 @@ class ItemFieldsTest {
     }
 
     /**
-     * The declared attributes are a map, sorted by key and free of absences.
+     * The control fields a write names are a map, free of absences.
      *
-     * <p>The order a map arrives in says nothing, so two answers differing
-     * only in it would compare unequal and a round trip would look like a
-     * change. A key present with a null value is the absence of the attribute
-     * and is dropped, so that clearing one and never having set it are the
-     * same state rather than two that read alike.
+     * <p>A field present with a null value is a field the write does not name
+     * (C7.4) and is dropped: a value is never removed by an update, and a
+     * written value changes only by a later act (REA-0019 D8). A value that is
+     * no object is refused naming {@code fields.values}.
      */
     @Test
-    void attributes_are_normalised_to_a_sorted_map_without_absences() {
+    void values_are_a_map_without_absences() {
         Map<String, Object> given = new java.util.LinkedHashMap<>();
         given.put("size", "L");
         given.put("cluster", "CORE");
         given.put("priority", null);
 
-        assertThat(ItemFields.attributes(given))
-            .containsExactly(Map.entry("cluster", "CORE"), Map.entry("size", "L"));
-        assertThat(ItemFields.attributes(null)).isEmpty();
+        assertThat(ItemFields.values(given))
+            .containsExactly(Map.entry("size", "L"), Map.entry("cluster", "CORE"));
+        assertThat(ItemFields.values(null)).isEmpty();
 
         WorklistException refusal = (WorklistException) catchThrowable(() ->
-            ItemFields.attributes(List.of("not a map")));
+            ItemFields.values(List.of("not a map")));
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
-        assertThat(refusal.offenders()).containsExactly("fields.attributes");
+        assertThat(refusal.offenders()).containsExactly("fields.values");
     }
 
     /**
@@ -247,25 +249,23 @@ class ItemFieldsTest {
     }
 
     /**
-     * An option travels by its name, not by an identity (ADR-0042 stage R3):
-     * a uuid where an option's name is expected is a form refusal, as it is
-     * for a status, a workstream or a relation type. This case replaces the
-     * one that accepted an option's identity in either shape, which went with
-     * the uuid path it tested.
+     * An item type travels by its name, not by an identity (ADR-0042 stage
+     * R3): a uuid where the type's name is expected is a form refusal, as it is
+     * for a status, a workstream or a relation type.
      */
     @Test
-    void a_uuid_where_an_option_name_is_expected_is_refused_and_a_name_passes() {
+    void a_uuid_where_an_item_type_name_is_expected_is_refused_and_a_name_passes() {
         WorklistException refusal = (WorklistException) catchThrowable(() ->
-            ItemFields.refuseUuidShape(Field.ATTRIBUTES.path(),
+            ItemFields.refuseUuidShape(Field.TYPE.path(),
                 "00000000-0000-0000-0000-00000000000a"));
 
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
         assertThat(refusal.offenders())
             .as("the refusal names the argument the value arrived on, and never the value")
-            .containsExactly("fields.attributes");
+            .containsExactly("fields.type");
         assertThat(refusal.getMessage()).doesNotContain("00000000-0000-0000-0000-00000000000a");
         assertThat(catchThrowable(() ->
-            ItemFields.refuseUuidShape(Field.ATTRIBUTES.path(), "S")))
+            ItemFields.refuseUuidShape(Field.TYPE.path(), "task")))
             .as("and a name is not a uuid, so it passes")
             .isNull();
     }
@@ -487,35 +487,40 @@ class ItemFieldsTest {
     }
 
     /**
-     * The attribute key pattern accepts a token and rejects a sentence.
+     * The name pattern of a control field accepts a token and rejects a
+     * sentence.
      *
      * <p>This is what the whitespace check on a vocabulary token became. The
-     * question is the same — is this a token somebody can address an
-     * attribute by — and the answer is stricter, because a key appears in a
-     * machine answer and in a caller's argument map rather than only in a
-     * display.
+     * question is the same — is this a token somebody can address a field by
+     * — and the answer is stricter, because a name appears in a machine answer
+     * and in a caller's argument map rather than only in a display.
      *
-     * <p>The pattern is possessive for the reason the selector's is, and the
-     * timeout is what makes that a gate rather than a remark: it is enormously
-     * more than the pattern needs and enormously less than the failure takes.
+     * <p>The pattern is bounded at sixty-three characters, and the timeout is
+     * what makes that a gate rather than a remark: it is enormously more than
+     * the pattern needs and enormously less than the failure takes.
      */
     @Test
-    void the_attribute_key_pattern_accepts_a_token_and_decides_a_long_input_in_one_pass() {
-        assertThat(AttributeDefinition.KEY_PATTERN.matcher("cluster").matches()).isTrue();
-        assertThat(AttributeDefinition.KEY_PATTERN.matcher("story_points").matches()).isTrue();
-        assertThat(AttributeDefinition.KEY_PATTERN.matcher("t2").matches()).isTrue();
+    void the_control_field_name_pattern_accepts_a_name_and_decides_a_long_input_in_one_pass() {
+        assertThat(ControlField.NAME_FORM.matcher("cluster").matches()).isTrue();
+        assertThat(ControlField.NAME_FORM.matcher("story_points").matches()).isTrue();
+        assertThat(ControlField.NAME_FORM.matcher("t2").matches()).isTrue();
+        assertThat(ControlField.NAME_FORM.matcher("trailing_").matches())
+            .as("the grammar of the store, ck_control_field_name, as the dispatch store holds it")
+            .isTrue();
 
-        assertThat(AttributeDefinition.KEY_PATTERN.matcher("two words").matches())
-            .as("a key is a token — it travels in an argument map")
+        assertThat(ControlField.NAME_FORM.matcher("two words").matches())
+            .as("a name is a token -- it travels as a key of fields.values")
             .isFalse();
-        assertThat(AttributeDefinition.KEY_PATTERN.matcher("Cluster").matches()).isFalse();
-        assertThat(AttributeDefinition.KEY_PATTERN.matcher("1st").matches()).isFalse();
-        assertThat(AttributeDefinition.KEY_PATTERN.matcher("trailing_").matches()).isFalse();
-        assertThat(AttributeDefinition.KEY_PATTERN.matcher("").matches()).isFalse();
+        assertThat(ControlField.NAME_FORM.matcher("Cluster").matches()).isFalse();
+        assertThat(ControlField.NAME_FORM.matcher("1st").matches()).isFalse();
+        assertThat(ControlField.NAME_FORM.matcher("").matches()).isFalse();
+        assertThat(ControlField.NAME_FORM.matcher("a" + "b".repeat(63)).matches())
+            .as("a name of more than sixty-three characters")
+            .isFalse();
 
         String pathological = "a" + "_b".repeat(50_000) + "!";
         assertTimeoutPreemptively(java.time.Duration.ofSeconds(2), () ->
-            assertThat(AttributeDefinition.KEY_PATTERN.matcher(pathological).matches())
+            assertThat(ControlField.NAME_FORM.matcher(pathological).matches())
                 .as("a long input that cannot match must be refused, quickly and without "
                     + "exhausting the stack")
                 .isFalse());

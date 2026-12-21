@@ -82,7 +82,8 @@ public class AddressRegistry {
      * The item at that number, or a typed refusal.
      *
      * <p>The view must be declared in the scope; the number then names one
-     * item, because an item's number is unique within its scope (V18).
+     * item, because an item's number is unique within its scope
+     * ({@code V4__items.sql}).
      */
     @Transactional
     public UUID itemAt(UUID scopeId, long number) {
@@ -121,7 +122,7 @@ public class AddressRegistry {
      *
      * <p>Ratified 2026-09-08 as the fourth view. Its counter runs
      * per-scope like those of {@code item}, {@code iteration} and
-     * {@code milestone}; since V12 there is no counter that runs
+     * {@code milestone}; there is no counter that runs
      * per-workstream.
      */
     @Transactional

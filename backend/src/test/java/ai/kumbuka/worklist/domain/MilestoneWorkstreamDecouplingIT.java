@@ -20,11 +20,12 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The reversal probe for V12 (2026-09-09).
+ * The reversal probe for the retraction of the milestone-workstream edge
+ * (2026-09-09).
  *
  * <h2>What is defended</h2>
  *
- * <p>V12 retracts the milestone-workstream edge. An item's milestone
+ * <p>The retraction removes the milestone-workstream edge. An item's milestone
  * is unconstrained by the item's workstream, and a milestone's
  * workstream is unconstrained by anything. Several workstreams reach
  * one milestone together, and that is the normal case
@@ -35,7 +36,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Removing a check is not visible as a red state — after removal
  * nothing refuses. The nachweis therefore runs the other way: a test
  * that asserts an assignment that USED TO BE REFUSED now passes. Under
- * V11 and the pre-V12 Java, each test in this class would refuse with
+ * the schema and the Java before the retraction, each test in this class
+ * would refuse with
  * {@link WorklistException.Reason#WORKSTREAM_MILESTONE_MISMATCH};
  * after the rollback, each passes.
  *
@@ -43,14 +45,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <ul>
  *   <li>Pre-rollback (Java invariants still in place): every test in this
  *       class throws {@code WorklistException} and the suite reports red.
- *   <li>Post-rollback (V12 + Java changes applied): every test in this
+ *   <li>Post-rollback (schema and Java changes applied): every test in this
  *       class passes.
  * </ul>
  *
  * <h2>What moved out of here on 2026-09-28</h2>
  *
  * <p>Four tests in this class wrote {@code workstream} on a milestone to show
- * that the write no longer refused. That was the right assertion against V12
+ * that the write no longer refused. That was the right assertion against the
+ * retracted schema
  * and the wrong one about the surface: the field was still answered and still
  * taken, and a write on it landed on a dead column without saying so.
  * The field is now off the milestone in both directions, so the four are
@@ -58,7 +61,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * refusal instead of the acceptance.
  *
  * <p>What stays here is the half that is about the ITEM: a milestone and an
- * item may sit in unrelated workstreams, and that is the invariant V12
+ * item may sit in unrelated workstreams, and that is the invariant that was
  * retracted. It is not observable through the milestone's own field at all,
  * which is part of why the field had nothing to say.
  */

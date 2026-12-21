@@ -171,4 +171,16 @@ public interface RefusalRemedies {
 
     @Message
     String tagItemOnly();
+
+    @Message
+    String contractFieldUndeclared();
+
+    @Message
+    String contractFieldMissing();
+
+    @Message
+    String contractFieldMistyped();
+
+    @Message
+    String contractValueUnenumerated();
 }

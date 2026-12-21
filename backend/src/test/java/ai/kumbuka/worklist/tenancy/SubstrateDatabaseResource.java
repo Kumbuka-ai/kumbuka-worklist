@@ -47,7 +47,8 @@ import java.util.UUID;
  *       cold start is exercised rather than staged. Neither superuser nor
  *       BYPASSRLS, and — unlike in the sibling service this harness is copied
  *       from — the owner of nothing. It reaches its own tables through the
- *       privileges V2 enumerates, which is what lets a probe ask whether it
+ *       privileges the migrations enumerate table by table, which is what
+ *       lets a probe ask whether it
  *       holds TRUNCATE and get a meaningful answer.</li>
  *   <li><b>the provider role</b> — created here, carrying BYPASSRLS, holding
  *       no grant on this service's schema. It is the operator boundary's
@@ -86,13 +87,15 @@ public class SubstrateDatabaseResource implements QuarkusTestResourceLifecycleMa
      * <p>It is also the OWNER of this schema and of everything in it,
      * including the Flyway history table. That is the deliberate difference
      * from the sibling service, where ownership is handed to the runtime role
-     * after every migration — see V2 for the measurement that produced the
-     * change.
+     * after every migration — see {@code V1__schema_and_roles.sql}.
      */
     public static final String MIGRATOR_ROLE = "kumbuka_worklist_migrator";
     public static final String MIGRATOR_PASSWORD = "test-only-migrator-password";
 
-    /** The service role. Created by V2 — NOT staged here, so the cold start is real. */
+    /**
+     * The service role. Created by {@code V1__schema_and_roles.sql} — NOT staged here, so
+     * the cold start is real.
+     */
     public static final String SERVICE_ROLE = "kumbuka_worklist";
     public static final String SERVICE_PASSWORD = "change-me-kumbuka-worklist";
 
@@ -171,7 +174,8 @@ public class SubstrateDatabaseResource implements QuarkusTestResourceLifecycleMa
 
         Map<String, String> cfg = new HashMap<>();
 
-        // The runtime connection: the service's own role, created by V2.
+        // The runtime connection: the service's own role, created by
+        // V1__schema_and_roles.sql.
         cfg.put("quarkus.datasource.jdbc.url", postgres.getJdbcUrl());
         cfg.put("quarkus.datasource.username", SERVICE_ROLE);
         cfg.put("quarkus.datasource.password", SERVICE_PASSWORD);
@@ -203,7 +207,8 @@ public class SubstrateDatabaseResource implements QuarkusTestResourceLifecycleMa
      */
     private void seedRolesAndNeighbour() {
         try (Connection c = adminConnection(); Statement s = c.createStatement()) {
-            // The migrator. CREATEROLE lets it create the service role in V2;
+            // The migrator. CREATEROLE lets it create the service role in
+            // V1__schema_and_roles.sql;
             // NOSUPERUSER NOBYPASSRLS mean its own DML is subject to the
             // policies, which is what makes a forgotten tenant binding in a
             // migration observable instead of accidentally harmless.

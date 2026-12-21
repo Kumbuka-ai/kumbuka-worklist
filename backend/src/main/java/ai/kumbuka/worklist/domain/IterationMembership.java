@@ -74,7 +74,10 @@ public class IterationMembership extends ScopeKeyed {
     /** Taken out of this iteration's work without being completed. Terminal. */
     public static final String DROPPED = "dropped";
 
-    /** Every value {@link #status} admits, in the order V4's check constraint lists them. */
+    /**
+     * Every value {@link #status} admits, in the order the check constraint of
+     * {@code V4__items.sql} lists them.
+     */
     public static final List<String> STATUSES = List.of(TODO, ACTIVE, DONE, DROPPED);
 
     /**

@@ -14,6 +14,7 @@ import ai.kumbuka.worklist.domain.Field;
 import ai.kumbuka.worklist.domain.FulfilmentService;
 import ai.kumbuka.worklist.domain.IdempotencyService;
 import ai.kumbuka.worklist.domain.ItemService;
+import ai.kumbuka.worklist.domain.ItemTypeService;
 import ai.kumbuka.worklist.domain.IterationService;
 import ai.kumbuka.worklist.domain.MembershipService;
 import ai.kumbuka.worklist.domain.Milestone;
@@ -34,6 +35,8 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.jspecify.annotations.Nullable;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -167,6 +170,7 @@ public class VerbSurface {
     @Inject IdempotencyService idempotency;
     @Inject AddressRegistry addresses;
     @Inject ScopeEntrance entrance;
+    @Inject ItemTypeService itemTypes;
 
     // ======================================================================
     // create — the collection form
@@ -239,8 +243,9 @@ public class VerbSurface {
         addresses.requireView(in.scopeId(), in.view());
         Map<String, Object> fields = required(body, FIELDS).values();
         String digest = CanonicalJson.version(submit
-            ? Map.of(SELECTOR, in.view(), FIELDS, fields, SurfaceDeclaration.SUBMIT_ARGUMENT, true)
-            : Map.of(SELECTOR, in.view(), FIELDS, fields));
+            ? Map.of(SELECTOR, in.view(), FIELDS, Objects.requireNonNull(exact(fields)),
+                SurfaceDeclaration.SUBMIT_ARGUMENT, true)
+            : Map.of(SELECTOR, in.view(), FIELDS, Objects.requireNonNull(exact(fields))));
 
         Optional<Long> first = key.flatMap(given ->
             idempotency.firstAnswer(in.scopeId(), subject, given, CREATE, digest));
@@ -637,7 +642,7 @@ public class VerbSurface {
         UUID id = resolve(in, target);
 
         return opened(in, at(target, logged(items.submit(in.scopeId(), id,
-                requireToken(conflictToken)),
+                requireToken(conflictToken), subject),
             PlatformLog.TechnicalAddress::of, address -> PlatformLog.submitted(address, in.scope()))));
     }
 
@@ -1160,6 +1165,91 @@ public class VerbSurface {
     }
 
     // ======================================================================
+    // The item types and the versions of their schemas (REA-0019 D7)
+    // ======================================================================
+
+    /**
+     * {@code type_declare}: declares an item type of the scope by its name, at
+     * the collection of the item view. An item type comes into being by this
+     * call alone and never by {@code define} or by use.
+     *
+     * @param name the name of the type; absent where the call named none
+     */
+    @Transactional
+    public Result typeDeclare(String subject, String rawScope, String rawView,
+                              @Nullable String name) {
+        Entry in = schemaEntry(subject, rawScope, rawView, view -> entrance::declareType,
+            ItemTypeService.NAME_ARGUMENT);
+        String declared = requireText(ItemTypeService.NAME_ARGUMENT, name);
+        return schemaAnswer(logged(itemTypes.declare(in.scopeId(), declared),
+            PlatformLog.TechnicalAddress::of,
+            address -> PlatformLog.typeDeclared(address, in.scope())));
+    }
+
+    /**
+     * {@code define}: writes a complete version of the schema of a declared
+     * item type as a draft, at the collection of the item view.
+     *
+     * @param type   the name of the item type; absent where the call named none
+     * @param fields the version under {@code fields}; absent where the call sent none
+     */
+    @Transactional
+    public Result define(String subject, String rawScope, String rawView, @Nullable String type,
+                         VerbInput.@Nullable Fields fields) {
+        Entry in = schemaEntry(subject, rawScope, rawView, view -> entrance::define, TYPE);
+        String named = requireText(TYPE, type);
+        VerbInput.Fields version = required(fields, FIELDS);
+        return schemaAnswer(logged(itemTypes.define(in.scopeId(), named, version.values()),
+            PlatformLog.TechnicalAddress::of,
+            address -> PlatformLog.versionDefined(address, in.scope())));
+    }
+
+    /**
+     * {@code activate}: puts a draft of an item type in force, at the
+     * collection of the item view. The act of a person (DEC-0059/C18): a
+     * caller whose token names no human identity is refused as holding no
+     * right to it.
+     *
+     * @param type    the name of the item type; absent where the call named none
+     * @param version the number of the version; absent where the call named none
+     * @param person  whether the token names the caller a human identity
+     */
+    @Transactional
+    public Result activate(String subject, String rawScope, String rawView, @Nullable String type,
+                           @Nullable Integer version, boolean person) {
+        Entry in = schemaEntry(subject, rawScope, rawView, view -> entrance::activate, TYPE);
+        String named = requireText(TYPE, type);
+        int number = required(version, VERSION);
+        return schemaAnswer(logged(itemTypes.activate(in.scopeId(), named, number, person),
+            PlatformLog.TechnicalAddress::of,
+            address -> PlatformLog.versionActivated(address, in.scope())));
+    }
+
+    /**
+     * The door of a call on the item types, at the collection of the item
+     * view; every other view refuses the call as one it does not carry.
+     */
+    private Entry schemaEntry(String subject, String rawScope, String rawView,
+                              Function<String, Door> door, String verb) {
+        Entry in = entry(subject, rawScope, rawView, view -> Selector.ITEM.equals(view)
+            ? door.apply(view) : entrance::uncarried);
+        if (!Selector.ITEM.equals(in.view())) {
+            throw SurfaceException.of(RefusalCode.VERB_UNCARRIED, verb);
+        }
+        addresses.requireView(in.scopeId(), in.view());
+        return in;
+    }
+
+    /**
+     * The answer of a call on the item types: the type or the version, at the
+     * collection of the item view. No call stands open on it, and it waits
+     * for nobody.
+     */
+    private static Result schemaAnswer(Map<String, Object> answered) {
+        return new Result(new AddressParser.Target(Selector.ITEM, null, null), answered);
+    }
+
+    // ======================================================================
     // The verbs that do not act, and the two different reasons for it
     // ======================================================================
 
@@ -1563,6 +1653,10 @@ public class VerbSurface {
 
     /** The argument names this class refuses by. */
     private static final String FIELDS = "fields";
+
+    /** The member an exact number stands under in the digest of a create. */
+    private static final String DECIMAL = "$decimal";
+    private static final String VERSION = "version";
     private static final String TO_ITEM = "to_item";
     private static final String TYPE = "type";
     private static final String TAG = "tag";
@@ -1761,5 +1855,34 @@ public class VerbSurface {
 
     private static Result at(AddressParser.Target target, Map<String, Object> fields) {
         return new Result(target, fields);
+    }
+
+    /**
+     * A value as the digest of a create takes it: every exact number -- a
+     * {@link BigDecimal}, as the wire reads every number with a
+     * fraction or an exponent, or a {@link BigInteger} beyond a long
+     * -- in its place as the object {@code {"$decimal": "<its text>"}}.
+     * RFC 8785 writes a number as a binary double: two decimals that differ in
+     * a digit beyond its precision would have one digest, and a decimal beyond
+     * its range, which the value of a control field may carry until the check
+     * of its act refuses it, could not be written at all (DEC-0060/C12).
+     */
+    private static @Nullable Object exact(@Nullable Object value) {
+        return switch (value) {
+            case BigDecimal decimal -> Map.of(DECIMAL, decimal.toString());
+            case BigInteger whole -> Map.of(DECIMAL, whole.toString());
+            case Map<?, ?> map -> {
+                Map<Object, @Nullable Object> written = new LinkedHashMap<>();
+                map.forEach((key, member) -> written.put(key, exact(member)));
+                yield written;
+            }
+            case List<?> list -> {
+                List<@Nullable Object> written = new ArrayList<>();
+                list.forEach(member -> written.add(exact(member)));
+                yield written;
+            }
+            case null -> null;
+            default -> value;
+        };
     }
 }

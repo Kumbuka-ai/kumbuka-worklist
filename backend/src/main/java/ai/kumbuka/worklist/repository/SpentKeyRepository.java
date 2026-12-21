@@ -66,9 +66,8 @@ public class SpentKeyRepository {
      * The rows that speak for a caller's key in a scope: the caller's own row
      * first, then the row written without a caller, where either exists.
      *
-     * <p>A row without a caller was written by V25 or by an image before V37,
-     * which recorded no caller. It stays the key's for every caller that sends
-     * the key in the scope, as V25 kept it, until it expires; the caller that
+     * <p>A row without a caller stays the key's for every caller that sends
+     * the key in the scope until it expires; the caller that
      * spends the key after it writes over it ({@code IdempotencyService}).
      */
     @Transactional
