@@ -108,7 +108,57 @@ class SchemaVersionLockIT {
             .containsExactly("1 retired", "2 active");
     }
 
+    /**
+     * The lock asks the runtime role for UPDATE of one column of the type,
+     * {@code created_at}; the service holds no other and never writes it: the
+     * row of the type stands as declared after a define and an activation.
+     */
+    @Test
+    void the_lock_needs_update_of_one_column_of_a_type_and_the_service_writes_none()
+            throws SQLException {
+        String declared = typeRow();
+        types.define(scope, TYPE, version());
+        types.activate(scope, TYPE, 1, true);
+        assertThat(typeRow()).as("the row of the type is unchanged by define and activate")
+            .isEqualTo(declared);
+        try (Connection c = Db.asService()) {
+            List<String> updatable = new ArrayList<>();
+            try (PreparedStatement st = c.prepareStatement("SELECT a.attname "
+                    + "FROM pg_catalog.pg_attribute a "
+                    + "WHERE a.attrelid = 'worklist.item_type'::regclass AND a.attnum > 0 "
+                    + "AND NOT a.attisdropped "
+                    + "AND has_column_privilege(current_user, a.attrelid, a.attnum, 'UPDATE') "
+                    + "ORDER BY a.attnum");
+                 ResultSet rs = st.executeQuery()) {
+                while (rs.next()) {
+                    updatable.add(rs.getString(1));
+                }
+            }
+            c.rollback();
+            assertThat(updatable).as("the runtime role may update created_at of a type alone")
+                .containsExactly("created_at");
+        }
+    }
+
     // -----------------------------------------------------------------------
+
+    /** The row of the type as text, as the runtime role reads it. */
+    private String typeRow() throws SQLException {
+        try (Connection c = Db.asService()) {
+            Db.bindTenant(c, TENANT);
+            try (PreparedStatement st = c.prepareStatement("SELECT to_jsonb(t)::text "
+                    + "FROM worklist.item_type t WHERE t.scope_id = ? AND t.name = ?")) {
+                st.setObject(1, scope);
+                st.setString(2, TYPE);
+                try (ResultSet rs = st.executeQuery()) {
+                    assertThat(rs.next()).as("the type is declared").isTrue();
+                    String row = rs.getString(1);
+                    c.rollback();
+                    return row;
+                }
+            }
+        }
+    }
 
     /** What two overlapping calls answered, and whether the second waited on the first. */
     private record Overlap(Object first, Object second, boolean waited) {

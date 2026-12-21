@@ -249,7 +249,9 @@ public class ControlFieldService {
      * typed, in the order of the version.
      *
      * @param inForce the fields of the version in force on the item before the act,
-     *                which a required field need not be named again for
+     *                which a required field need not be named again for; a
+     *                required field the act names is required of it all the
+     *                same, so that a required list is not written empty
      */
     private List<CheckedField> check(Optional<DeclaredVersion> version,
                                      Map<String, Object> given, Set<Long> inForce,
@@ -271,7 +273,8 @@ public class ControlFieldService {
             return List.of();
         }
         List<FieldContract> contract = fields.stream()
-            .map(field -> new FieldContract(field, field.required && !inForce.contains(field.id)))
+            .map(field -> new FieldContract(field, field.required
+                && (!inForce.contains(field.id) || present.containsKey(field.name))))
             .toList();
         List<FieldRefusal> refusals = typeCheck.refusals(version.get(), contract,
             Collections.unmodifiableMap(present));

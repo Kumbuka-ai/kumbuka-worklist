@@ -44,6 +44,12 @@ import java.util.regex.Pattern;
  * once, with the version as it was sent, before anything is read or written;
  * the store once, after the version and its rows are written, in the same
  * transaction. The read filter is called at no {@code define}.
+ *
+ * <p>{@code define} and {@code activate} of one type are serialized by a lock
+ * on the row of the type in their transaction, taken before the versions of
+ * the type are read, as acts on one item are serialized on the row of the item
+ * (REA-0026 D12): two versions written at once take consecutive numbers, and
+ * two activations at once leave one version in force, the one activated last.
  */
 @ApplicationScoped
 @TenantBound
@@ -106,7 +112,8 @@ public class ItemTypeService {
 
     /**
      * {@code define}: writes a complete version of the schema of a declared
-     * item type, as a draft at the next number of the type.
+     * item type, as a draft at the next number of the type, under the lock of
+     * the type's row.
      *
      * @param fields the version as the call sent it under {@code fields}: its
      *               schema and its enumerations ({@link SchemaForm})
@@ -125,7 +132,7 @@ public class ItemTypeService {
             DefinitionRefusal first = refusals.get(0);
             throw new WorklistException(first.code().reason(), List.of(first.path()));
         }
-        ItemType type = requireType(scopeId, typeName);
+        ItemType type = requireLockedType(scopeId, typeName);
         int number = store.versionsOf(scopeId, type.id).stream()
             .mapToInt(version -> version.version)
             .max()
@@ -181,7 +188,7 @@ public class ItemTypeService {
      * version in force before it out of force, at one instant. The version
      * leaving force is retired before the draft becomes active, so that the
      * unique index of the store on the active version of a type holds at every
-     * statement.
+     * statement. Runs under the lock of the type's row.
      *
      * @param person whether the caller is a person: the token names it a human
      *               identity, as an act that puts a schema in force demands
@@ -198,7 +205,7 @@ public class ItemTypeService {
         if (!person) {
             throw new WorklistException(WorklistException.Reason.ROLE_INSUFFICIENT);
         }
-        ItemType type = requireType(scopeId, typeName);
+        ItemType type = requireLockedType(scopeId, typeName);
         List<TypeSchemaVersion> versions = store.lockVersionsOf(scopeId, type.id);
         TypeSchemaVersion target = versions.stream()
             .filter(version -> version.version == number)
@@ -229,6 +236,18 @@ public class ItemTypeService {
     @Transactional
     public ItemType requireType(UUID scopeId, String name) {
         return store.typeByName(scopeId, name).orElseThrow(() ->
+            new WorklistException(WorklistException.Reason.ITEM_TYPE_UNKNOWN));
+    }
+
+    /**
+     * The item type of that name in the scope, its row locked for the
+     * transaction of the caller.
+     *
+     * @throws WorklistException {@code ITEM_TYPE_UNKNOWN} where the scope declares
+     *                           none of that name
+     */
+    private ItemType requireLockedType(UUID scopeId, String name) {
+        return store.lockTypeByName(scopeId, name).orElseThrow(() ->
             new WorklistException(WorklistException.Reason.ITEM_TYPE_UNKNOWN));
     }
 

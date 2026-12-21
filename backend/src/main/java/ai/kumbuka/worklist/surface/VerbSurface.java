@@ -35,6 +35,8 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.jspecify.annotations.Nullable;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -241,8 +243,9 @@ public class VerbSurface {
         addresses.requireView(in.scopeId(), in.view());
         Map<String, Object> fields = required(body, FIELDS).values();
         String digest = CanonicalJson.version(submit
-            ? Map.of(SELECTOR, in.view(), FIELDS, fields, SurfaceDeclaration.SUBMIT_ARGUMENT, true)
-            : Map.of(SELECTOR, in.view(), FIELDS, fields));
+            ? Map.of(SELECTOR, in.view(), FIELDS, Objects.requireNonNull(exact(fields)),
+                SurfaceDeclaration.SUBMIT_ARGUMENT, true)
+            : Map.of(SELECTOR, in.view(), FIELDS, Objects.requireNonNull(exact(fields))));
 
         Optional<Long> first = key.flatMap(given ->
             idempotency.firstAnswer(in.scopeId(), subject, given, CREATE, digest));
@@ -1650,6 +1653,9 @@ public class VerbSurface {
 
     /** The argument names this class refuses by. */
     private static final String FIELDS = "fields";
+
+    /** The member an exact number stands under in the digest of a create. */
+    private static final String DECIMAL = "$decimal";
     private static final String VERSION = "version";
     private static final String TO_ITEM = "to_item";
     private static final String TYPE = "type";
@@ -1849,5 +1855,34 @@ public class VerbSurface {
 
     private static Result at(AddressParser.Target target, Map<String, Object> fields) {
         return new Result(target, fields);
+    }
+
+    /**
+     * A value as the digest of a create takes it: every exact number -- a
+     * {@link BigDecimal}, as the wire reads every number with a
+     * fraction or an exponent, or a {@link BigInteger} beyond a long
+     * -- in its place as the object {@code {"$decimal": "<its text>"}}.
+     * RFC 8785 writes a number as a binary double: two decimals that differ in
+     * a digit beyond its precision would have one digest, and a decimal beyond
+     * its range, which the value of a control field may carry until the check
+     * of its act refuses it, could not be written at all (DEC-0060/C12).
+     */
+    private static @Nullable Object exact(@Nullable Object value) {
+        return switch (value) {
+            case BigDecimal decimal -> Map.of(DECIMAL, decimal.toString());
+            case BigInteger whole -> Map.of(DECIMAL, whole.toString());
+            case Map<?, ?> map -> {
+                Map<Object, @Nullable Object> written = new LinkedHashMap<>();
+                map.forEach((key, member) -> written.put(key, exact(member)));
+                yield written;
+            }
+            case List<?> list -> {
+                List<@Nullable Object> written = new ArrayList<>();
+                list.forEach(member -> written.add(exact(member)));
+                yield written;
+            }
+            case null -> null;
+            default -> value;
+        };
     }
 }

@@ -98,6 +98,24 @@ public class ControlFieldRepository {
     }
 
     /**
+     * The item type of that name in the scope, its row locked for the
+     * transaction: {@code define} and {@code activate} of one type are
+     * serialized on it, as acts on one item are on the row of the item.
+     */
+    @Transactional
+    public Optional<ItemType> lockTypeByName(UUID scopeId, String name) {
+        return em.createQuery(
+                "SELECT t FROM ItemType t WHERE t.scopeId = :scope AND t.name = :name",
+                ItemType.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("name", name)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .getResultStream()
+            .findFirst()
+            .map(this::underLock);
+    }
+
+    /**
      * Every version of a type, by number, locked for the transaction: {@code
      * activate} of two versions of one type is serialized on the rows it moves.
      */

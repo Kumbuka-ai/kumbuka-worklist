@@ -225,6 +225,7 @@ class ReplaceablePartsIT {
     @Test
     void a_failure_of_the_additional_store_rolls_the_act_and_define_back() {
         Response item = intake(values(AMOUNT, 1));
+        storage.reset();
         Map<String, Long> before = StoreRows.counts();
 
         storage.arm(true);

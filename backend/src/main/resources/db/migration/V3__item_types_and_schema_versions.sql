@@ -28,7 +28,9 @@
 -- table and the table it references.
 --
 -- Every table here takes SELECT and INSERT and nothing else, except the
--- three columns of `type_schema_version` that `activate` moves.
+-- three columns of `type_schema_version` that `activate` moves and the one
+-- column of `item_type` whose grant lets `define` and `activate` lock the row
+-- of their type.
 -- ===========================================================================
 
 -- ---------------------------------------------------------------------------
@@ -56,6 +58,13 @@ CREATE POLICY item_type_tenant_isolation ON worklist.item_type
     WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 
 GRANT SELECT, INSERT ON worklist.item_type TO kumbuka_worklist;
+-- `define` and `activate` of one type are serialized by a lock on the row of
+-- the type (SELECT ... FOR UPDATE), as the dispatch service serializes them on
+-- the row of its selector. PostgreSQL takes that lock only for a role holding
+-- UPDATE of at least one column of the table, and the service changes no column
+-- of a type. The grant is of `created_at`, which the service maps as not
+-- updatable and never writes; it is there for the lock alone.
+GRANT UPDATE (created_at) ON worklist.item_type TO kumbuka_worklist;
 
 COMMENT ON TABLE worklist.item_type IS
     'A type of item a scope declares, the owner of a schema in versions.';
