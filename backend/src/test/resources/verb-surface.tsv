@@ -180,7 +180,9 @@ binding	-	DELETE	/api/{scope}/{selector}/{id}/{member}	membership	-
 
 # Two new bindings arrived when the graph verbs and validate were built, and neither adds an outward
 # form. `POST /api/{scope}/{selector}/{id}` was already registered above and
-# still carries every item-depth colon verb; `POST /api/{scope}/{selector}`
+# still carries every item-depth colon verb that writes; the one that reads,
+# `history`, goes by `GET /api/{scope}/{selector}/{id}`, registered above for
+# `read`; `POST /api/{scope}/{selector}`
 # was registered above too and carries `advance` and `validate`. The colon verb is split off from the routing table, so the
 # number of bindings is bounded by depth rather than by verb count.
 

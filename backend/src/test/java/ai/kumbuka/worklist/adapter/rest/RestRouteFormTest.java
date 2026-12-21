@@ -44,8 +44,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * reaches the route the service serves. The form of each class is written here
  * from the router's definitions, not read from either side: GET on an object
  * or a collection, POST on a collection to create, PATCH on an object, a custom
- * method in colon notation by POST on an object or a collection, and a graph
- * verb on the membership's own path (C3.4).
+ * method in colon notation by POST on an object or a collection, a custom
+ * method that reads ({@code ITEM_READ_CALL}, today {@code history}) in colon
+ * notation by GET on an object, and a graph verb on the membership's own path
+ * (C3.4).
  *
  * <p>Three clauses of the service contract stand beside it. C3.2: the REST
  * surface has two literal paths, {@code /api/declaration} and {@code
