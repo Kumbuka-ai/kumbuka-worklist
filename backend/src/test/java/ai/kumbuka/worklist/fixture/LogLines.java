@@ -61,9 +61,10 @@ public final class LogLines {
     /**
      * Every line any logger writes while the action runs, as the line prints
      * it: the service's own category at DEBUG and above, where the line of a
-     * refusal stands, and every other at the level its category is configured
-     * at, so that the persistence provider and the driver, which write values
-     * at DEBUG, stay at the level the application holds them at.
+     * refusal stands, and every other at the level the application holds it
+     * at -- the root included, so that a framework's request line, which
+     * carries the query string of a REST call at DEBUG, stays at the level
+     * the application runs it at.
      *
      * @param serviceCategory the category of the service's own loggers
      */
@@ -90,17 +91,14 @@ public final class LogLines {
         };
         Logger root = Logger.getLogger("");
         Logger service = Logger.getLogger(serviceCategory);
-        Level rootBefore = root.getLevel();
         Level serviceBefore = service.getLevel();
         capture.setLevel(Level.ALL);
         root.addHandler(capture);
-        root.setLevel(Level.ALL);
         service.setLevel(Level.FINE);
         try {
             action.run();
         } finally {
             service.setLevel(serviceBefore);
-            root.setLevel(rootBefore);
             root.removeHandler(capture);
         }
         return List.copyOf(lines);
