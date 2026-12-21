@@ -7,7 +7,10 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import ai.kumbuka.worklist.domain.ControlField;
+import ai.kumbuka.worklist.domain.ControlFieldService;
 import ai.kumbuka.worklist.domain.Field;
+import ai.kumbuka.worklist.domain.PageCursor;
 import ai.kumbuka.worklist.domain.QueryFilter;
 import ai.kumbuka.worklist.domain.QuerySpec;
 import ai.kumbuka.worklist.domain.Selector;
@@ -157,11 +160,17 @@ public final class SurfaceDeclaration {
      *                     where it has none (C5.4)
      * @param maximum      the greatest number an integer argument takes, absent
      *                     where it has none (C5.4)
+     * @param pattern      the regular expression every value of the argument
+     *                     matches, where its values are a set the declaration
+     *                     names by a form rather than one by one: the sort of
+     *                     a listing, open to every control field of an item
+     *                     (REA-0019 D7); the tool list then carries the pattern
+     *                     and no enumeration. Absent for every other argument
      */
     public record Argument(ArgumentName name, ArgumentType type, boolean required,
                            @Nullable String defaultValue, List<Value> values,
                            boolean openInTools, @Nullable Integer minimum,
-                           @Nullable Integer maximum,
+                           @Nullable Integer maximum, @Nullable String pattern,
                            Function<ArgumentDescriptions, String> description) {
 
         /** Where the argument travels; the top level for every argument here. */
@@ -191,6 +200,7 @@ public final class SurfaceDeclaration {
      */
     public enum EffectClass {
         ITEM_READ,
+        ITEM_READ_CALL,
         COLLECTION_READ,
         CREATE,
         FIELD_WRITE,
@@ -276,21 +286,21 @@ public final class SurfaceDeclaration {
 
     private static Argument required(String name, ArgumentType type,
                                      Function<ArgumentDescriptions, String> description) {
-        return new Argument(name(name), type, true, null, List.of(), false, null, null,
+        return new Argument(name(name), type, true, null, List.of(), false, null, null, null,
             description);
     }
 
     private static Argument optional(String name, ArgumentType type, @Nullable String defaultValue,
                                      Function<ArgumentDescriptions, String> description) {
         return new Argument(name(name), type, false, defaultValue, List.of(), false, null, null,
-            description);
+            null, description);
     }
 
     /** An optional argument of a fixed set, closed in the tool list with every value. */
     private static Argument chosen(String name, String defaultValue, List<Value> values,
                                    Function<ArgumentDescriptions, String> description) {
         return new Argument(name(name), ArgumentType.STRING, false, defaultValue, values, false,
-            null, null, description);
+            null, null, null, description);
     }
 
     private static final Argument SCOPE =
@@ -313,7 +323,7 @@ public final class SurfaceDeclaration {
         required("name", ArgumentType.STRING, ArgumentDescriptions::typeName);
     private static final Argument VERSION =
         new Argument(name("version"), ArgumentType.INTEGER, true, null, List.of(), false, 1,
-            null, ArgumentDescriptions::schemaVersion);
+            null, null, ArgumentDescriptions::schemaVersion);
     private static final Argument VERSION_FIELDS =
         required(Field.FIELDS_ARGUMENT, ArgumentType.OBJECT, ArgumentDescriptions::versionFields);
     /** A tag, by its token in the scope's vocabulary. */
@@ -328,6 +338,36 @@ public final class SurfaceDeclaration {
     /** The text of an addendum, mandatory and never blank. */
     private static final Argument TEXT =
         required(ADDENDUM_TEXT, ArgumentType.STRING, ArgumentDescriptions::text);
+    /** The control field whose history {@code history} reads, by its name. */
+    private static final Argument FIELD =
+        required(ControlFieldService.HISTORY_FIELD, ArgumentType.STRING,
+            ArgumentDescriptions::field);
+    /** The size of a page of a query and of a history. */
+    private static final Argument PAGE_SIZE =
+        new Argument(name(QuerySpec.PAGE_SIZE_ARGUMENT), ArgumentType.INTEGER, false,
+            String.valueOf(QuerySpec.DEFAULT_PAGE_SIZE), List.of(), false,
+            QuerySpec.MIN_PAGE_SIZE, QuerySpec.MAX_PAGE_SIZE, null,
+            d -> d.pageSize(PAGE_SIZE_MAX, PAGE_SIZE_DEFAULT));
+    /** Where a page of a query and of a history continues. */
+    private static final Argument AFTER =
+        optional(QuerySpec.AFTER_ARGUMENT, ArgumentType.STRING, null,
+            ArgumentDescriptions::after);
+    /**
+     * The values of the sort of a query, by their form: a key every view or a
+     * planning axis declares, or a control field of an item (REA-0019 D7).
+     */
+    public static final String SORT_PATTERN = "^(" + SortKey.ID.wireName() + "|"
+        + SortKey.CREATED_AT.wireName() + "|" + SortKey.RANK.wireName() + "|fields\\."
+        + ControlField.NAME_FORM.pattern() + ")$";
+    /** The sort of a query: its keys, and a control field of an item by its form. */
+    private static final Argument SORT =
+        new Argument(name(QuerySpec.SORT_ARGUMENT), ArgumentType.STRING, false,
+            QuerySpec.DEFAULT_SORT.wireName(),
+            List.of(new Value(SortKey.ID.wireName(), ValueDescriptions::sortId),
+                new Value(SortKey.CREATED_AT.wireName(), ValueDescriptions::sortCreatedAt),
+                new Value(SortKey.RANK.wireName(), ValueDescriptions::sortRank),
+                new Value(PageCursor.FIELD_SORT + "<name>", ValueDescriptions::sortField)),
+            false, null, null, SORT_PATTERN, ArgumentDescriptions::sort);
     /** How much of an item's fulfilment ledger a read answers. */
     private static final Argument FULFILMENT =
         chosen(FULFILMENT_ARGUMENT, FULFILMENT_LATEST,
@@ -373,7 +413,7 @@ public final class SurfaceDeclaration {
                                      String... views) {
         return new Argument(name("selector"), ArgumentType.STRING, true, null,
             java.util.Arrays.stream(views).map(SurfaceDeclaration::view).toList(), true, null,
-            null, description);
+            null, null, description);
     }
 
     private static Value view(String view) {
@@ -442,6 +482,14 @@ public final class SurfaceDeclaration {
         verb("read", ToolDescriptions::read, EffectClass.ITEM_READ, Answer.OBJECT,
             reasons(codes(RefusalCode.SELECTOR_UNDECLARED, RefusalCode.ITERATION_ABSENT)),
             ADDRESS, FULFILMENT, CANCELLED),
+        // The history of a control field of an item (REA-0019 D7): a read at
+        // the item under the read permission of the item, paged as a query is.
+        verb("history", ToolDescriptions::history, EffectClass.ITEM_READ_CALL,
+            Answer.OBJECT_LISTING,
+            reasons(codes(RefusalCode.SELECTOR_UNDECLARED, RefusalCode.VERB_UNCARRIED,
+                RefusalCode.PAGE_SIZE_REJECTED, RefusalCode.CURSOR_MALFORMED,
+                RefusalCode.CURSOR_FOREIGN)),
+            ADDRESS, FIELD, PAGE_SIZE, AFTER),
         verb("update", ToolDescriptions::update, EffectClass.FIELD_WRITE, Answer.OBJECT,
             reasons(WRITE, TOKENED, FIELD_WRITE, CONTRACT, codes(RefusalCode.TRANSITION_REFUSED)),
             ADDRESS, TOKEN, FIELDS),
@@ -454,17 +502,7 @@ public final class SurfaceDeclaration {
                 Selector.MILESTONE, Selector.WORKSTREAM),
             optional(QueryFilter.FILTER_ARGUMENT, ArgumentType.OBJECT, null,
                 ArgumentDescriptions::filter),
-            new Argument(name(QuerySpec.PAGE_SIZE_ARGUMENT), ArgumentType.INTEGER, false,
-                String.valueOf(QuerySpec.DEFAULT_PAGE_SIZE), List.of(), false,
-                QuerySpec.MIN_PAGE_SIZE, QuerySpec.MAX_PAGE_SIZE,
-                d -> d.pageSize(PAGE_SIZE_MAX, PAGE_SIZE_DEFAULT)),
-            optional(QuerySpec.AFTER_ARGUMENT, ArgumentType.STRING, null,
-                ArgumentDescriptions::after),
-            chosen(QuerySpec.SORT_ARGUMENT, QuerySpec.DEFAULT_SORT.wireName(),
-                List.of(new Value(SortKey.ID.wireName(), ValueDescriptions::sortId),
-                    new Value(SortKey.CREATED_AT.wireName(), ValueDescriptions::sortCreatedAt),
-                    new Value(SortKey.RANK.wireName(), ValueDescriptions::sortRank)),
-                ArgumentDescriptions::sort),
+            PAGE_SIZE, AFTER, SORT,
             chosen(QuerySpec.DIRECTION_ARGUMENT, QuerySpec.DEFAULT_DIRECTION.wireName(),
                 List.of(new Value(SortKey.Direction.ASC.wireName(), ValueDescriptions::directionAsc),
                     new Value(SortKey.Direction.DESC.wireName(),
@@ -834,13 +872,17 @@ public final class SurfaceDeclaration {
      * The paths into the control fields of an item and into the version
      * {@code define} writes, which the declaration names by their form
      * (REA-0019 D7, REA-0026 D26): {@code fields.values.<field>}, the field
-     * by the name its version declares; {@code fields.schema[<i>]} and
+     * by the name its version declares; {@code fields.<field>} and {@code
+     * filter.fields.<field>}, the field a listing sorts or filters by
+     * (REA-0019 D9); {@code fields.schema[<i>]} and
      * {@code fields.enumerations[<i>]}, an entry by its position, with one of
      * the members the entry declares. A refusal builds them from a declared
      * name or a position alone, never from a name the caller sent.
      */
     private static final List<java.util.regex.Pattern> ENTRY_PATHS = List.of(
             "fields\\.values\\.[a-z][a-z0-9_]{0,62}",
+            "fields\\.[a-z][a-z0-9_]{0,62}",
+            "filter\\.fields\\.[a-z][a-z0-9_]{0,62}",
             "fields\\.schema(\\[\\d+](\\.(name|type|enumeration|many|required))?)?",
             "fields\\.enumerations(\\[\\d+](\\.(name|values))?)?")
         .stream()

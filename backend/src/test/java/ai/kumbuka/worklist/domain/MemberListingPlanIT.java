@@ -140,6 +140,9 @@ class MemberListingPlanIT {
     /** What the staging recorded and planted, once for the class. */
     private static @Nullable Staged staged;
 
+    /** Whether the type is declared and its version in force, once for the class. */
+    private static boolean inForce;
+
     @Inject TestIdentityAssociation identity;
     @Inject SelectorRegistry selectors;
     @Inject VocabularyRegistry vocabulary;
@@ -225,7 +228,10 @@ class MemberListingPlanIT {
      * items made by calls, then the generator's rows planted beside them.
      */
     private Staged staging() throws Exception {
-        ControlFields.inForce(SLUG, TYPE, version());
+        if (!inForce) {
+            ControlFields.inForce(SLUG, TYPE, version());
+            inForce = true;
+        }
         Map<String, Object> values = new LinkedHashMap<>();
         values.put("many_boolean", List.of(true));
         values.put("many_number", List.of(1, 2));

@@ -288,6 +288,12 @@ public final class DeclarationDocument {
         if (argument.maximum() != null) {
             declared.put("maximum", argument.maximum());
         }
+        String pattern = argument.pattern();
+        if (pattern != null) {
+            // The form of every value, where the values are named by it: the
+            // sort, open to every control field of an item.
+            declared.put("item_pattern", pattern);
+        }
         if (!argument.values().isEmpty()) {
             declared.put("values", argument.values().stream()
                 .map(SurfaceDeclaration.Value::name).toList());

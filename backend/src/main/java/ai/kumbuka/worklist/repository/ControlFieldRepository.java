@@ -9,6 +9,8 @@ package ai.kumbuka.worklist.repository;
 
 import ai.kumbuka.worklist.domain.ControlField;
 import ai.kumbuka.worklist.domain.Enumeration;
+import ai.kumbuka.worklist.domain.FieldValue;
+import ai.kumbuka.worklist.domain.ItemAct;
 import ai.kumbuka.worklist.domain.EnumerationValue;
 import ai.kumbuka.worklist.domain.ItemDraftFields;
 import ai.kumbuka.worklist.domain.ItemFieldList;
@@ -22,6 +24,7 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -235,6 +238,70 @@ public class ControlFieldRepository {
                     + "ORDER BY e.ordinal", ItemFieldListElement.class)
             .setParameter("list", listId)
             .getResultList();
+    }
+
+    /** The identities of the acts on an item, in the order they were written. */
+    @Transactional
+    public List<Long> actsOf(UUID itemId) {
+        return em.createQuery(
+                "SELECT a.id FROM ItemAct a WHERE a.itemId = :item ORDER BY a.id", Long.class)
+            .setParameter(P_ITEM, itemId)
+            .getResultList();
+    }
+
+    /**
+     * The acts on an item that wrote a value of a field not marked many, each
+     * with the value it wrote, oldest first, after the act given: what the
+     * history of the field reads, from the acts and never from the projection.
+     *
+     * @param after the act the rows continue after; absent for the first rows
+     * @param rows  how many rows to read at most
+     */
+    @Transactional
+    public List<WrittenBy<FieldValue>> valuesWritten(UUID itemId, long fieldId,
+                                                   @Nullable Long after, int rows) {
+        return em.createQuery(
+                "SELECT a, v FROM ItemAct a, FieldValue v WHERE a.itemId = :item "
+                    + "AND v.actId = a.id AND v.controlFieldId = :field"
+                    + " AND a.id > :after ORDER BY a.id",
+                Object[].class)
+            .setParameter(P_ITEM, itemId)
+            .setParameter(P_FIELD, fieldId)
+            .setParameter("after", after == null ? 0L : after)
+            .setMaxResults(rows)
+            .getResultList()
+            .stream()
+            .map(row -> new WrittenBy<>((ItemAct) row[0], (FieldValue) row[1]))
+            .toList();
+    }
+
+    /**
+     * The acts on an item that wrote a list of a field marked many, each with
+     * the list it wrote, oldest first, after the act given.
+     *
+     * @param after the act the rows continue after; absent for the first rows
+     * @param rows  how many rows to read at most
+     */
+    @Transactional
+    public List<WrittenBy<ItemFieldList>> listsWritten(UUID itemId, long fieldId,
+                                                     @Nullable Long after, int rows) {
+        return em.createQuery(
+                "SELECT a, l FROM ItemAct a, ItemFieldList l WHERE a.itemId = :item "
+                    + "AND l.actId = a.id AND l.controlFieldId = :field"
+                    + " AND a.id > :after ORDER BY a.id",
+                Object[].class)
+            .setParameter(P_ITEM, itemId)
+            .setParameter(P_FIELD, fieldId)
+            .setParameter("after", after == null ? 0L : after)
+            .setMaxResults(rows)
+            .getResultList()
+            .stream()
+            .map(row -> new WrittenBy<>((ItemAct) row[0], (ItemFieldList) row[1]))
+            .toList();
+    }
+
+    /** What one act wrote for one field: a value or a list. */
+    public record WrittenBy<T>(ItemAct act, T written) {
     }
 
     /** Deletes the projected elements of the list in force of a field of an item. */

@@ -83,6 +83,9 @@ public interface ArgumentDescriptions {
     String schemaVersion();
 
     @Message
+    String field();
+
+    @Message
     String versionFields();
 
     @Message

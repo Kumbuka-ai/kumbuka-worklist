@@ -144,6 +144,7 @@ class RestRouteFormTest {
         for (SurfaceDeclaration.Verb verb : SurfaceDeclaration.verbs()) {
             String expected = switch (verb.effectClass()) {
                 case ITEM_READ -> "GET ITEM";
+                case ITEM_READ_CALL -> "GET ITEM :call";
                 case COLLECTION_READ -> "GET COLLECTION";
                 case CREATE -> "POST COLLECTION";
                 case FIELD_WRITE -> "PATCH ITEM";
@@ -163,15 +164,15 @@ class RestRouteFormTest {
 
     /**
      * Each verb's route form, as the resource carries it: the HTTP method and
-     * the depth of the first route that serves it, and a colon verb as POST at
-     * its depth.
+     * the depth of the first route that serves it, and a colon verb by the
+     * method it is called with at its depth: POST, and GET for the one that reads.
      */
     private static Map<String, String> formsOfTheRoutes() {
         Map<String, String> forms = new LinkedHashMap<>();
         BY_METHOD.forEach((verb, methods) -> forms.put(verb, formOf(methods.get(0))));
         for (CustomMethod route : CustomMethod.values()) {
             if (route.kind() == CustomMethod.Kind.CARRIED) {
-                forms.put(route.verb(), "POST " + route.depth() + " :call");
+                forms.put(route.verb(), route.method() + " " + route.depth() + " :call");
             }
         }
         return forms;
@@ -382,7 +383,8 @@ class RestRouteFormTest {
             .as("an object carries read, update and its custom methods, the transitions of "
                 + "an item among them (REA-0011 D1)")
             .containsExactlyInAnyOrder("read", "update", "close", "submit", "discard", "start",
-                "return", "relate", "unrelate", "tag_attach", "tag_detach", "book", "addendum");
+                "return", "relate", "unrelate", "tag_attach", "tag_detach", "book", "addendum",
+                "history");
         assertThat(CustomMethod.accepts(CustomMethod.Depth.MEMBERSHIP))
             .as("a membership carries read, update, plan and unplan")
             .containsExactlyInAnyOrder("read", "update", "plan", "unplan");

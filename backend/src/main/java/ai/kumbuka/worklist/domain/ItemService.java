@@ -18,7 +18,10 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.jspecify.annotations.Nullable;
 
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -167,6 +170,7 @@ public class ItemService {
     @Inject TagRepository tags;
     @Inject ControlFieldService controlFields;
     @Inject ItemTypeService types;
+    @Inject ControlFieldListing fieldListing;
 
 
     // ------------------------------------------------------------------
@@ -260,9 +264,20 @@ public class ItemService {
      * sort and not by whether the item there still passes the filter, so a
      * walk over pages is neither broken nor repeated by an item whose status
      * changed in between.
+     *
+     * <p>A control field filters and sorts as {@link ControlFieldListing}
+     * reads it against the item types of the scope (REA-0019 D9), and the
+     * store answers it from the projections of the values in force, never
+     * from the acts. A sort by a control field lists the items with a value
+     * first, by the value and then the number, and those without one after
+     * them, by their number, in either direction (REA-0026 D16).
      */
     @Transactional
     public Page<Map<String, Object>> query(UUID scopeId, PageRequest request) {
+        List<ItemRepository.FieldMatch> fields = fieldListing.matches(scopeId, request.fields());
+        String sortField = request.sortField();
+        ItemRepository.SortedBy sorted = sortField == null ? null
+            : fieldListing.sortedBy(scopeId, sortField);
         Map<String, Object> filter = new LinkedHashMap<>();
         request.value(QueryFilter.ITEM_STATUS).ifPresent(name ->
             filter.put(ItemRepository.BY_STATUS, statusFilter(scopeId, (String) name)));
@@ -294,9 +309,114 @@ public class ItemService {
             filter.put(ItemRepository.BY_TAG, tag.get().tagId());
         }
 
-        return request.page(items.page(scopeId, filter, request),
+        if (sorted != null) {
+            return sortedByField(scopeId, request, filter, fields, sorted);
+        }
+        return request.page(items.page(scopeId, filter, fields, request),
             item -> PageCursor.Position.of(request.sort(), item.number, item.createdAt, 0),
             this::project);
+    }
+
+    /** An item of a page sorted by a control field, with its value as a cursor carries it. */
+    private record Positioned(Item item, @Nullable String value) {
+    }
+
+    /**
+     * One page of items sorted by a control field: the items with a value in
+     * force of it first, by the value and the number, then those without one
+     * by their number, both in the direction asked for.
+     */
+    private Page<Map<String, Object>> sortedByField(UUID scopeId, PageRequest request,
+                                                    Map<String, Object> filter,
+                                                    List<ItemRepository.FieldMatch> fields,
+                                                    ItemRepository.SortedBy sorted) {
+        PageCursor.Position after = request.after();
+        @Nullable String lead = after == null ? null : (String) after.lead();
+        boolean amongValued = lead == null || !PageCursor.UNVALUED.equals(lead);
+        int rows = request.pageSize() + 1;
+        List<Positioned> read = new ArrayList<>();
+        if (amongValued) {
+            Object from = lead == null ? null
+                : typed(sorted.column(), lead.substring(PageCursor.VALUED.length()));
+            for (ItemRepository.Valued valued : items.valued(scopeId, filter, fields, request,
+                    sorted, rows, from, after == null ? 0 : after.number())) {
+                read.add(new Positioned(valued.item(), text(valued.value())));
+            }
+        }
+        if (read.size() < rows) {
+            Long from = amongValued ? null : Objects.requireNonNull(after).number();
+            for (Item item : items.unvalued(scopeId, filter, fields, request, sorted,
+                    rows - read.size(), from)) {
+                read.add(new Positioned(item, null));
+            }
+        }
+        return request.page(read, positioned -> new PageCursor.Position(
+                positioned.value() == null ? PageCursor.UNVALUED
+                    : PageCursor.VALUED + positioned.value(), positioned.item().number),
+            positioned -> project(positioned.item()));
+    }
+
+    /**
+     * A value of a sorted column, typed again from the text a cursor carries
+     * it as.
+     *
+     * @throws WorklistException {@code CURSOR_MALFORMED} for a text the column
+     *                           cannot read, which no cursor of this service holds
+     */
+    private static Object typed(String column, String text) {
+        try {
+            return switch (column) {
+                case ItemRepository.NUMBER -> new BigDecimal(text);
+                case ItemRepository.DATE -> LocalDate.parse(text);
+                case ItemRepository.CHOICE_ORDINAL -> Integer.valueOf(text);
+                case ItemRepository.BOOLEAN -> switch (text) {
+                    case "true" -> Boolean.TRUE;
+                    case "false" -> Boolean.FALSE;
+                    default -> throw new NumberFormatException("no flag");
+                };
+                default -> throw new IllegalArgumentException("no sorted column " + column);
+            };
+        } catch (NumberFormatException | DateTimeParseException unreadable) {
+            throw PageCursor.malformed();
+        }
+    }
+
+    /** A value of a sorted column as a cursor carries it. */
+    private static String text(Object value) {
+        return value instanceof BigDecimal number ? number.toPlainString() : value.toString();
+    }
+
+    /**
+     * One page of the history of a control field of an item (REA-0019 D7):
+     * per act that wrote the field, oldest first, the act, its kind, its
+     * actor, its time and the value it wrote, each value passed through the
+     * read filter. The item is read as {@code read} reads it; the field is one
+     * the version of the item declares.
+     *
+     * @param page the size of the page and where it continues, checked for their form
+     * @throws WorklistException {@code ITEM_UNKNOWN} as {@code read} refuses;
+     *         {@code ARGUMENT_UNKNOWN} naming {@code field} for a field the
+     *         version of the item does not declare; {@code CURSOR_FOREIGN} for
+     *         a cursor of another history or of a listing
+     */
+    @Transactional
+    public Page<Map<String, Object>> history(UUID scopeId, UUID itemId, String field,
+                                             HistoryRequest page) {
+        int pageSize = page.pageSize();
+        String after = page.after();
+        Item item = require(scopeId, itemId);
+        Long afterAct = after == null ? null
+            : PageCursor.decodeHistory(after, scopeId, item.number, field);
+        List<ControlFieldService.HistoryEntry> read = controlFields.history(item, field,
+            pageSize + 1, afterAct);
+        boolean more = read.size() > pageSize;
+        List<ControlFieldService.HistoryEntry> shown = more ? read.subList(0, pageSize) : read;
+        Optional<String> next = more
+            ? Optional.of(PageCursor.encodeHistory(scopeId, item.number, field,
+                shown.getLast().actId()))
+            : Optional.empty();
+        return new Page<>(shown.stream().map(ControlFieldService.HistoryEntry::answer).toList(),
+            next);
     }
 
     private Long statusFilter(UUID scopeId, String name) {

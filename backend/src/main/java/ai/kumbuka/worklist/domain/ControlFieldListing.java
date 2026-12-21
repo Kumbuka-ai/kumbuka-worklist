@@ -1,0 +1,224 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package ai.kumbuka.worklist.domain;
+
+import ai.kumbuka.worklist.repository.ItemRepository;
+import ai.kumbuka.worklist.tenancy.TenantBound;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import org.jspecify.annotations.Nullable;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * What a listing of items filters and sorts by when it names a control field
+ * as {@code fields.<name>} (REA-0019 D7, D9; REA-0026 D16; DEC-0056/C21 to
+ * C23): the name read against the declarations of the scope's item types, the
+ * value read in the type of each field of that name, and the column a sort
+ * walks.
+ *
+ * <h2>Each item in the type of its own field</h2>
+ *
+ * The key names, on each item, the field of that name the version of the item
+ * declares. A filter is therefore one alternative per version that declares
+ * the name and whose field can read the value: the item must be of that
+ * version, and its value in force of that field -- or a member of its list in
+ * force, for a field marked many -- must equal the value read in the field's
+ * type. An item whose version declares no field of the name, or holds no value
+ * of it, matches no alternative. A name two item types declare with different
+ * types is compared on each item in the type of its own field, never refused.
+ *
+ * <h2>What is refused</h2>
+ *
+ * A name no version of an item type of the scope declares is {@code
+ * PREDICATE_UNKNOWN}, naming the argument {@code filter} and the filters the
+ * view accepts, the declared fields among them, never the name sent; a value no
+ * declaring field can read is {@code ARGUMENT_INVALID} naming {@code
+ * filter.fields.<name>}; a sort by a field a version marks many is {@code
+ * SORT_UNDECLARED} naming {@code sort} and the field, and a sort by a name
+ * declared with more than one type, with a type that has no order, or not at
+ * all, is {@code SORT_UNDECLARED} naming {@code sort}. None carries a value
+ * (DEC-0056/C21); nothing here logs.
+ *
+ * <h2>Who may filter</h2>
+ *
+ * The permission to read the control fields of an item is its read permission
+ * (REA-0019 D7), which the door of {@code query} has decided for the whole
+ * scope before this is reached: in the community build every item a caller may
+ * list is one whose fields it may read (DEC-0056/C23).
+ */
+@ApplicationScoped
+@TenantBound
+public class ControlFieldListing {
+
+    /** The types a sort orders, each by the column of the projection it walks. */
+    private static final Map<String, String> SORTED_BY = Map.of(
+        "number", ItemRepository.NUMBER, "date", ItemRepository.DATE,
+        ControlField.CHOICE, ItemRepository.CHOICE_ORDINAL,
+        "boolean", ItemRepository.BOOLEAN);
+
+    private static final String SORT = QuerySpec.SORT_ARGUMENT;
+
+    @Inject ItemTypeService types;
+
+    /** One declaration of a name: the field, and the version that declares it. */
+    private record Declared(ControlField field, DeclaredVersion version) {
+    }
+
+    /**
+     * The filters a listing of items narrows by its control fields: one
+     * match per name, each with an alternative per declaring field that reads
+     * the value.
+     *
+     * @param fields the names and the values as the caller sent them
+     * @throws WorklistException {@code PREDICATE_UNKNOWN} for a name no version
+     *         declares; {@code ARGUMENT_INVALID} for a value no declaring field reads
+     */
+    @Transactional
+    public List<ItemRepository.FieldMatch> matches(UUID scopeId, Map<String, Object> fields) {
+        if (fields.isEmpty()) {
+            return List.of();
+        }
+        Map<String, List<Declared>> declared = declared(scopeId);
+        for (String name : fields.keySet()) {
+            if (!declared.containsKey(name)) {
+                List<String> accepts = new ArrayList<>(QueryFilter.of(Selector.ITEM).stream()
+                    .map(QueryFilter::offenderName).toList());
+                declared.keySet().forEach(known -> accepts.add(QueryFilter.FILTER_ARGUMENT + "."
+                    + PageCursor.FIELD_SORT + known));
+                throw new WorklistException(WorklistException.Reason.PREDICATE_UNKNOWN,
+                    List.of(QueryFilter.FILTER_ARGUMENT), accepts);
+            }
+        }
+        List<ItemRepository.FieldMatch> matches = new ArrayList<>();
+        fields.forEach((name, value) -> {
+            List<ItemRepository.Alternative> alternatives = new ArrayList<>();
+            for (Declared one : declared.getOrDefault(name, List.of())) {
+                read(one, value).ifPresent(typed -> alternatives.add(
+                    new ItemRepository.Alternative(one.version().version().id,
+                        one.version().type().id, one.field().id, name, one.field().type,
+                        one.field().many, typed)));
+            }
+            if (alternatives.isEmpty()) {
+                throw new WorklistException(WorklistException.Reason.ARGUMENT_INVALID,
+                    List.of(QueryFilter.FILTER_ARGUMENT + "." + PageCursor.FIELD_SORT + name));
+            }
+            matches.add(new ItemRepository.FieldMatch(name, alternatives));
+        });
+        return List.copyOf(matches);
+    }
+
+    /**
+     * The column a listing of items sorted by the field named walks: admitted
+     * only where every field of that name in every version of every item type
+     * of the scope holds one value and all are of one type that has an order.
+     *
+     * @throws WorklistException {@code SORT_UNDECLARED} naming {@code sort} and
+     *         the field where a version marks it many (DEC-0060/C9), naming
+     *         {@code sort} alone for a name declared with two types, with a type
+     *         without an order, or not at all
+     */
+    @Transactional
+    public ItemRepository.SortedBy sortedBy(UUID scopeId, String name) {
+        List<Declared> declared = declared(scopeId).getOrDefault(name, List.of());
+        if (declared.stream().anyMatch(one -> one.field().many)) {
+            throw new WorklistException(WorklistException.Reason.SORT_UNDECLARED,
+                List.of(SORT, PageCursor.FIELD_SORT + name));
+        }
+        List<String> typed = declared.stream().map(one -> one.field().type).distinct().toList();
+        if (typed.size() != 1 || !SORTED_BY.containsKey(typed.get(0))) {
+            throw new WorklistException(WorklistException.Reason.SORT_UNDECLARED,
+                List.of(SORT));
+        }
+        return new ItemRepository.SortedBy(name, SORTED_BY.get(typed.get(0)));
+    }
+
+    /**
+     * Every field at the top of a schema, by name, with every declaration of
+     * the name: one per version of an item type of the scope that declares it.
+     * A member of a record is no field a listing filters or sorts by.
+     */
+    private Map<String, List<Declared>> declared(UUID scopeId) {
+        Map<String, List<Declared>> declared = new LinkedHashMap<>();
+        for (DeclaredVersion version : types.versionsIn(scopeId)) {
+            for (ControlField field : version.topFields()) {
+                declared.computeIfAbsent(field.name, name -> new ArrayList<>())
+                    .add(new Declared(field, version));
+            }
+        }
+        return declared;
+    }
+
+    /**
+     * A value as one declaration compares it: of the Java type of the column
+     * of the field's type; empty where the field cannot read it. A value
+     * arrives as JSON carries it or, on REST, as text: a flag as {@code true}
+     * or {@code false}, a number as an exact decimal or its digits, a day as
+     * {@code yyyy-MM-dd}, a choice as the name of a value of the field's
+     * enumeration, a text, a ref and a secret reference as text.
+     */
+    private static Optional<Object> read(Declared one, Object value) {
+        @Nullable String text = value instanceof String string ? string : null;
+        return switch (one.field().type) {
+            case "boolean" -> flag(value).map(Object.class::cast);
+            case "number" -> number(value).map(Object.class::cast);
+            case "date" -> date(text).map(Object.class::cast);
+            case "text", "ref", "secret_ref" -> Optional.ofNullable(text);
+            case ControlField.CHOICE -> text == null ? Optional.empty()
+                : one.field().enumeration()
+                    .flatMap(enumeration -> one.version().value(enumeration, text))
+                    .map(declared -> (Object) declared.id);
+            default -> Optional.empty();
+        };
+    }
+
+    private static Optional<Boolean> flag(Object value) {
+        if (value instanceof Boolean flag) {
+            return Optional.of(flag);
+        }
+        return "true".equals(value) || "false".equals(value)
+            ? Optional.of(Boolean.valueOf((String) value)) : Optional.empty();
+    }
+
+    private static Optional<BigDecimal> number(Object value) {
+        try {
+            return switch (value) {
+                case BigDecimal exact -> Optional.of(exact);
+                case BigInteger whole -> Optional.of(new BigDecimal(whole));
+                case Integer whole -> Optional.of(BigDecimal.valueOf(whole));
+                case Long whole -> Optional.of(BigDecimal.valueOf(whole));
+                case Double inexact -> Optional.of(new BigDecimal(inexact.toString()));
+                case String digits -> Optional.of(new BigDecimal(digits.strip()));
+                default -> Optional.empty();
+            };
+        } catch (NumberFormatException notANumber) {
+            return Optional.empty();
+        }
+    }
+
+    private static Optional<LocalDate> date(@Nullable String text) {
+        if (text == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(LocalDate.parse(text));
+        } catch (DateTimeParseException notADay) {
+            return Optional.empty();
+        }
+    }
+}

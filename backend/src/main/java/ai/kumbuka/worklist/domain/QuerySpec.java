@@ -135,14 +135,49 @@ public record QuerySpec(@Nullable Object filter, @Nullable Object pageSize, @Nul
      */
     public PageRequest pageFor(UUID scopeId, String view) {
         refuseUntaken(untaken);
-        Map<QueryFilter, Object> filters = QueryFilter.parse(view, filterOf(filter));
+        Map<String, Object> given = filterOf(filter);
+        Map<String, Object> fields = new LinkedHashMap<>();
+        Map<String, Object> declared = new LinkedHashMap<>();
+        given.forEach((name, value) -> {
+            if (Selector.ITEM.equals(view) && name.startsWith(PageCursor.FIELD_SORT)) {
+                fields.put(name.substring(PageCursor.FIELD_SORT.length()), value);
+            } else {
+                declared.put(name, value);
+            }
+        });
+        Map<QueryFilter, Object> filters = QueryFilter.parse(view, declared);
         int size = pageSizeOf(pageSize);
-        SortKey key = sortOf(view, sort);
+        String sortField = sortFieldOf(view, sort);
+        SortKey key = sortField == null ? sortOf(view, sort) : SortKey.ID;
         SortKey.Direction way = directionOf(direction);
-        return new PageRequest(scopeId, view, filters, size, key, way,
+        return new PageRequest(scopeId, view, filters, fields, size, key, sortField, way,
             cursorOf(after)
-                .map(cursor -> PageCursor.decode(cursor, scopeId, view, filters, key, way))
+                .map(cursor -> PageCursor.decode(cursor, scopeId, view, filters, fields, key,
+                    sortField, way))
                 .orElse(null));
+    }
+
+    /**
+     * The control field a listing of items is sorted by, where the sort names
+     * one as {@code fields.<name>}; absent for every other sort. Whether an
+     * item type of the scope declares it, and whether it sorts, is the item
+     * view's to decide (REA-0019 D9); a name outside the grammar of a field
+     * name, or a control field named on another view, names no declared sort.
+     *
+     * @throws WorklistException {@code SORT_UNDECLARED} naming {@code sort} for
+     *         a control field named on another view or outside the grammar
+     */
+    private static @Nullable String sortFieldOf(String view, @Nullable Object raw) {
+        if (!(raw instanceof String text) || !text.startsWith(PageCursor.FIELD_SORT)) {
+            return null;
+        }
+        String name = text.substring(PageCursor.FIELD_SORT.length());
+        if (!Selector.ITEM.equals(view) || !ControlField.NAME_FORM.matcher(name).matches()) {
+            throw new WorklistException(
+                WorklistException.Reason.SORT_UNDECLARED,
+                List.of(SORT_ARGUMENT));
+        }
+        return name;
     }
 
     /** The arguments {@code query} declares, which a refusal of any other name answers with. */
@@ -196,7 +231,7 @@ public record QuerySpec(@Nullable Object filter, @Nullable Object pageSize, @Nul
         return filter;
     }
 
-    private static int pageSizeOf(@Nullable Object raw) {
+    static int pageSizeOf(@Nullable Object raw) {
         if (raw == null) {
             return DEFAULT_PAGE_SIZE;
         }
@@ -231,7 +266,7 @@ public record QuerySpec(@Nullable Object filter, @Nullable Object pageSize, @Nul
                 List.of(DIRECTION_ARGUMENT)));
     }
 
-    private static Optional<String> cursorOf(@Nullable Object raw) {
+    static Optional<String> cursorOf(@Nullable Object raw) {
         if (raw == null) {
             return Optional.empty();
         }

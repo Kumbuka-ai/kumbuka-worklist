@@ -162,7 +162,7 @@ The verbs of the worklist scheme, on four views: `item`, `iteration`,
 
 | Group | Verbs |
 |---|---|
-| Read | `read`, `query`, `validate` |
+| Read | `read`, `query`, `validate`, `history` |
 | Write | `create`, `update`, `relate`, `unrelate`, `tag_attach`, `tag_detach`, `book`, `addendum` |
 | Item transitions | `submit`, `discard`, `start`, `return`, `close` |
 | Planning | `plan`, `unplan`, `advance` |
@@ -173,8 +173,9 @@ by method and path:
 | REST form | Verb |
 |---|---|
 | `POST /api/{scope}/{view}` | `create` (`Idempotency-Key` header; `?submit=true` on items) |
-| `GET /api/{scope}/{view}` | `query` (filters as query parameters, plus `page_size`, `after`, `sort`, `direction`) |
+| `GET /api/{scope}/{view}` | `query` (filters as query parameters, `filter.fields.<name>` for a control field, plus `page_size`, `after`, `sort`, `direction`; `sort=fields.<name>` on items) |
 | `GET /api/{scope}/{view}/{id}` | `read` |
+| `GET /api/{scope}/item/{id}:history` | `history` of one control field (`field`, `page_size`, `after`) |
 | `PATCH /api/{scope}/{view}/{id}` | `update`, with `If-Match` |
 | `POST /api/{scope}/{view}/{id}:{verb}` | the transitions and the other item verbs |
 | `POST /api/{scope}/{view}:{verb}` | `validate`, `advance` |

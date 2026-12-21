@@ -22,6 +22,7 @@ import ai.kumbuka.worklist.adapter.payload.ServerInfoPayload;
 import ai.kumbuka.worklist.adapter.payload.TextContentPayload;
 import ai.kumbuka.worklist.adapter.payload.ToolListPayload;
 import ai.kumbuka.worklist.adapter.payload.ToolResultPayload;
+import ai.kumbuka.worklist.domain.ControlFieldService;
 import ai.kumbuka.worklist.domain.QueryFilter;
 import ai.kumbuka.worklist.domain.QuerySpec;
 import ai.kumbuka.worklist.domain.Selector;
@@ -158,6 +159,7 @@ public class McpAdapter {
     /** The query's filter and paging, as arguments rather than address parts. */
     private static final String ARG_FILTER = QueryFilter.FILTER_ARGUMENT;
     private static final String ARG_PAGE_SIZE = QuerySpec.PAGE_SIZE_ARGUMENT;
+    private static final String ARG_FIELD = ControlFieldService.HISTORY_FIELD;
     private static final String ARG_AFTER = QuerySpec.AFTER_ARGUMENT;
     private static final String ARG_SORT = QuerySpec.SORT_ARGUMENT;
     private static final String ARG_DIRECTION = QuerySpec.DIRECTION_ARGUMENT;
@@ -432,6 +434,7 @@ public class McpAdapter {
         return switch (verb) {
             case "create" -> create(in);
             case "read" -> read(in);
+            case "history" -> history(in);
             case "update" -> update(in);
             case "query" -> query(in);
             case "close" -> close(in);
@@ -507,6 +510,18 @@ public class McpAdapter {
                 member)
             : verbs.read(caller.subject(), at.scope(), at.view(), at.head(),
                 fulfilment.orElse(null), cancelled.orElse(null)));
+    }
+
+    /**
+     * The history of a control field of an item: the field by its name, and
+     * the paging handed on raw, read by the verb surface as the REST query
+     * parameters are.
+     */
+    private Object history(Map<String, Object> in) {
+        Optional<String> field = text(in, ARG_FIELD);
+        Address at = address(in);
+        return Payloads.of(verbs.history(caller.subject(), at.scope(), at.view(), at.head(),
+            field.orElse(null), in.get(ARG_PAGE_SIZE), in.get(ARG_AFTER)));
     }
 
     private Object update(Map<String, Object> in) {

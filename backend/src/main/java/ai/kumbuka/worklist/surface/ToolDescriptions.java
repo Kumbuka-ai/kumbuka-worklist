@@ -68,6 +68,9 @@ public interface ToolDescriptions {
     String activate();
 
     @Message
+    String history();
+
+    @Message
     String book();
 
     @Message

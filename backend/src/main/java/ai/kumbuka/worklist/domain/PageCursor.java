@@ -7,6 +7,8 @@
  */
 package ai.kumbuka.worklist.domain;
 
+import org.jspecify.annotations.Nullable;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -17,6 +19,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 
 /**
@@ -62,7 +65,9 @@ public final class PageCursor {
      *
      * @param lead the number itself for {@link SortKey#ID}, the creation
      *             instant for {@link SortKey#CREATED_AT}, the rank for
-     *             {@link SortKey#RANK}
+     *             {@link SortKey#RANK}; for a sort by a control field the
+     *             value it was listed with as text after {@link #VALUED}, or
+     *             {@link #UNVALUED} among the items without one
      */
     public record Position(Object lead, long number) {
 
@@ -76,13 +81,48 @@ public final class PageCursor {
         }
     }
 
+    /** How a sort by a control field is named on the wire, and in a cursor. */
+    public static final String FIELD_SORT = "fields.";
+
+    /** The lead of a position with a value of the sorted field: this, then the value. */
+    public static final String VALUED = "v";
+
+    /** The lead of a position among the items without a value of the sorted field. */
+    public static final String UNVALUED = "-";
+
+    /** What a cursor of the history of a field binds its filter to, before the item. */
+    private static final String HISTORY = "history";
+
     /** The cursor that continues after this position, bound to the request. */
     static String encode(PageRequest request, Position at) {
-        String plain = String.join(SEPARATOR, VERSION, fingerprint(request.scopeId().toString()),
-            request.view(), fingerprint(request.filters()), request.sort().wireName(),
-            request.direction().wireName(), String.valueOf(at.lead()), String.valueOf(at.number()));
+        return encode(fingerprint(request.scopeId().toString()), request.view(),
+            fingerprint(request.filters(), request.fields()),
+            sortName(request.sort(), request.sortField()), request.direction(), at);
+    }
+
+    /**
+     * The cursor of the history of a field of an item that continues after
+     * the act given: a cursor of the item view in the sort by number, bound
+     * to the scope, the item and the field, so that a cursor of a listing, of
+     * another item or of another field is foreign to it.
+     */
+    static String encodeHistory(UUID scopeId, long item, String field, long act) {
+        return encode(fingerprint(scopeId.toString()), Selector.ITEM,
+            fingerprint(HISTORY + SEPARATOR + item + SEPARATOR + field), SortKey.ID.wireName(),
+            SortKey.Direction.ASC, new Position(act, act));
+    }
+
+    private static String encode(String scope, String view, String filter, String sort,
+                                 SortKey.Direction direction, Position at) {
+        String plain = String.join(SEPARATOR, VERSION, scope, view, filter, sort,
+            direction.wireName(), String.valueOf(at.lead()), String.valueOf(at.number()));
         return Base64.getUrlEncoder().withoutPadding()
             .encodeToString(plain.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** The name a cursor carries its sort under: a key, or a control field. */
+    private static String sortName(SortKey sort, @Nullable String sortField) {
+        return sortField == null ? sort.wireName() : FIELD_SORT + sortField;
     }
 
     /**
@@ -96,14 +136,47 @@ public final class PageCursor {
     static Position decode(String cursor, UUID scopeId, String view,
                            Map<QueryFilter, Object> filters, SortKey sort,
                            SortKey.Direction direction) {
+        return decode(cursor, scopeId, view, filters, Map.of(), sort, null, direction);
+    }
+
+    /**
+     * {@link #decode(String, UUID, String, Map, SortKey, SortKey.Direction)}
+     * for a query that may filter and sort by control fields.
+     *
+     * @param fields    the control fields the query filters by, with their values
+     * @param sortField the control field the query sorts by; absent for a sort by a key
+     */
+    static Position decode(String cursor, UUID scopeId, String view,
+                           Map<QueryFilter, Object> filters, Map<String, Object> fields,
+                           SortKey sort, @Nullable String sortField,
+                           SortKey.Direction direction) {
         Formed formed = formed(cursor);
         List<String> parts = formed.parts();
         refuseForeign(parts.get(1), fingerprint(scopeId.toString()));
         refuseForeign(parts.get(2), view);
-        refuseForeign(parts.get(3), fingerprint(filters));
-        refuseForeign(parts.get(4), sort.wireName());
+        refuseForeign(parts.get(3), fingerprint(filters, fields));
+        refuseForeign(parts.get(4), sortName(sort, sortField));
         refuseForeign(parts.get(5), direction.wireName());
         return formed.at();
+    }
+
+    /**
+     * The act a cursor of the history of a field continues after, checked
+     * against the history it is passed back to.
+     *
+     * @throws WorklistException {@code CURSOR_MALFORMED} for a cursor this
+     *         service did not hand out, {@code CURSOR_FOREIGN} for one handed
+     *         out by a listing or by the history of another item or field
+     */
+    static long decodeHistory(String cursor, UUID scopeId, long item, String field) {
+        Formed formed = formed(cursor);
+        List<String> parts = formed.parts();
+        refuseForeign(parts.get(1), fingerprint(scopeId.toString()));
+        refuseForeign(parts.get(2), Selector.ITEM);
+        refuseForeign(parts.get(3), fingerprint(HISTORY + SEPARATOR + item + SEPARATOR + field));
+        refuseForeign(parts.get(4), SortKey.ID.wireName());
+        refuseForeign(parts.get(5), SortKey.Direction.ASC.wireName());
+        return formed.at().number();
     }
 
     /**
@@ -130,6 +203,10 @@ public final class PageCursor {
         String[] parts = plain(cursor).split("\\|", -1);
         if (parts.length != FIELDS || !VERSION.equals(parts[0])) {
             throw malformed();
+        }
+        if (parts[4].startsWith(FIELD_SORT)) {
+            return new Formed(List.of(parts), fieldPosition(parts[6], parts[7])
+                .orElseThrow(PageCursor::malformed));
         }
         SortKey carried = SortKey.named(parts[4]).orElseThrow(PageCursor::malformed);
         return new Formed(List.of(parts), position(carried, parts[6], parts[7])
@@ -162,6 +239,23 @@ public final class PageCursor {
         }
     }
 
+    /**
+     * The position in a sort by a control field: {@link #UNVALUED}, or the
+     * value as text after {@link #VALUED}, which the listing reads in the type
+     * of its field; then the number, a whole number from 1.
+     */
+    private static Optional<Position> fieldPosition(String lead, String number) {
+        try {
+            long n = Long.parseLong(number);
+            if (n < 1 || !(UNVALUED.equals(lead) || lead.startsWith(VALUED))) {
+                return Optional.empty();
+            }
+            return Optional.of(new Position(lead, n));
+        } catch (NumberFormatException unreadable) {
+            return Optional.empty();
+        }
+    }
+
     private static void refuseForeign(String carried, String asked) {
         if (!carried.equals(asked)) {
             throw new WorklistException(
@@ -182,13 +276,18 @@ public final class PageCursor {
      * filter written in another order or another spelling of the same value
      * has the same fingerprint.
      */
-    private static String fingerprint(Map<QueryFilter, Object> filters) {
+    private static String fingerprint(Map<QueryFilter, Object> filters,
+                                      Map<String, Object> fields) {
         StringBuilder canonical = new StringBuilder();
         for (QueryFilter filter : QueryFilter.values()) {
             if (filters.containsKey(filter)) {
                 canonical.append(filter.name()).append('=').append(filters.get(filter)).append('\n');
             }
         }
+        // A control field by its name, its value as text: the value a caller
+        // sent as a number and as its digits fingerprints alike.
+        new TreeMap<>(fields).forEach((name, value) -> canonical.append(FIELD_SORT).append(name)
+            .append('=').append(value).append('\n'));
         return fingerprint(canonical.toString());
     }
 

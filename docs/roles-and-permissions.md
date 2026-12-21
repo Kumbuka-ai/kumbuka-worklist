@@ -47,7 +47,7 @@ assistant surface, which name no scope, need a valid token and no permission.
 
 | Permission | Verbs |
 |---|---|
-| `worklist.view.read` | `read`, `query`, `validate`, on every view; `read` of a membership |
+| `worklist.view.read` | `read`, `query`, `validate`, on every view; `read` of a membership; `history` of a control field of an item, whose fields are read under the read permission of the item |
 | `worklist.item.create` | `create` of an item |
 | `worklist.item.update` | `update` of an item, `relate`, `unrelate`, `book`; the transitions of an item `submit`, `start`, `return` and `close`, and `addendum` |
 | `worklist.item.withdraw` | `discard` of a draft |

@@ -9,6 +9,7 @@ package ai.kumbuka.worklist.adapter.rest;
 
 import ai.kumbuka.worklist.adapter.payload.ArgumentsPayload;
 import ai.kumbuka.worklist.adapter.payload.Payloads;
+import ai.kumbuka.worklist.domain.ControlFieldService;
 import ai.kumbuka.worklist.domain.QueryFilter;
 import ai.kumbuka.worklist.domain.QuerySpec;
 import ai.kumbuka.worklist.domain.Selector;
@@ -25,6 +26,7 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
+import jakarta.ws.rs.HttpMethod;
 import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -35,6 +37,7 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
 import jakarta.ws.rs.core.UriInfo;
@@ -280,7 +283,8 @@ public class WorklistResource {
      * fulfilment ledger as the query parameter {@code ?fulfilment=} and the
      * option for its cancelled references and relations as
      * {@code ?cancelled=}, each read by the verb surface as the MCP argument
-     * is.
+     * is; and {@code history} in colon notation, the one colon verb that
+     * reads, with the field and the paging as query parameters.
      */
     @GET
     @Path("{selector}/{id}")
@@ -291,6 +295,11 @@ public class WorklistResource {
                          @Nullable String fulfilment,
                          @QueryParam(SurfaceDeclaration.CANCELLED_ARGUMENT)
                          @Nullable String cancelled) {
+        Optional<CustomMethod.Split> history = CustomMethod.split(id, CustomMethod.Depth.ITEM)
+            .filter(split -> split.method() == CustomMethod.HISTORY);
+        if (history.isPresent()) {
+            return history(scope, selector, history.get().address());
+        }
         calling(READ);
         queryDeclares(READ, SurfaceDeclaration.FULFILMENT_ARGUMENT,
             SurfaceDeclaration.CANCELLED_ARGUMENT);
@@ -404,10 +413,30 @@ public class WorklistResource {
             case SEND, APPEND, ABANDON, BLOCK, RESUME, CONSUME ->
                 uncarried(scope, selector, id, at.verb());
 
+            // The one colon verb that reads: a GET, and a POST is not carried.
+            case HISTORY -> throw new SurfaceException(RefusalCode.VERB_NOT_CARRIED,
+                HttpMethod.GET, List.of(), CustomMethod.accepts(CustomMethod.Depth.ITEM), null);
+
             case VALIDATE, ADVANCE, DIGEST, TYPE_DECLARE, DEFINE, ACTIVATE ->
                 throw new IllegalStateException(
                 "'" + at.verb() + "' acts at collection depth and cannot arrive here");
         };
+    }
+
+    /**
+     * {@code history}: one page of the history of a control field of an
+     * item, the field and the paging as query parameters, each read by the
+     * verb surface as the MCP argument is.
+     */
+    private Response history(String scope, String selector, String id) {
+        calling(HISTORY);
+        queryDeclares(HISTORY, ControlFieldService.HISTORY_FIELD, QuerySpec.PAGE_SIZE_ARGUMENT,
+            QuerySpec.AFTER_ARGUMENT);
+        MultivaluedMap<String, String> query = uri.getQueryParameters();
+        return Response.ok(Payloads.of(verbs.history(caller.subject(), scope, selector, id,
+            query.getFirst(ControlFieldService.HISTORY_FIELD),
+            query.getFirst(QuerySpec.PAGE_SIZE_ARGUMENT),
+            query.getFirst(QuerySpec.AFTER_ARGUMENT)))).build();
     }
 
     // ======================================================================
@@ -505,6 +534,7 @@ public class WorklistResource {
 
     private static final String CREATE = "create";
     private static final String READ = "read";
+    private static final String HISTORY = "history";
     private static final String UPDATE = "update";
 
     /**
