@@ -83,12 +83,10 @@ public class ItemRepository {
     /**
      * Every item of a scope, oldest first.
      *
-     * <p>Ordering by creation and not by the sort key of the contract. That
-     * sort ranks by milestone and by a declared attribute, and ordering by a
-     * declared attribute is a capability a scope declares rather than a
-     * property every attribute has for free — the containment index answers
-     * filters and does not order. A partial implementation of a documented
-     * order is worse than an obviously different one.
+     * <p>Ordering by creation and not by a sort a caller names: the sorts of
+     * a listing, a control field of the item's type among them, are the paged
+     * read's below, and this read answers the whole set the domain reads for
+     * itself.
      *
      * <p>Ties on the creation instant are broken by the number, which is unique
      * in a scope and allocated in creation order — not by the id, which is

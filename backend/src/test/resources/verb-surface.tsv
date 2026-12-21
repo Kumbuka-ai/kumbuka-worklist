@@ -74,7 +74,7 @@ carried	validate	POST	/api/{scope}/{selector}:validate	collection	none
 carried	type_declare	POST	/api/{scope}/{selector}:type_declare	collection	idempotent
 carried	define	POST	/api/{scope}/{selector}:define	collection	none
 carried	activate	POST	/api/{scope}/{selector}:activate	collection	transition-guard
-# The tags (sprint/210). A write on the item that presents no conflict token;
+# The tags. A write on the item that presents no conflict token;
 # repeating either is a successful call that writes nothing. Only the item
 # view carries tags.
 carried	tag_attach	POST	/api/{scope}/{selector}/{id}:tag_attach	item	idempotent
@@ -114,7 +114,7 @@ uncarried	digest	POST	/api/{scope}/{selector}:digest	collection	none
 # UNBUILT -- none today
 # ---------------------------------------------------------------------------
 # The graph verbs and validate were carried unbuilt in an earlier revision of
-# this file. SPRINT_171.2 built them: they moved up into the carried block
+# this file. They have since been built: they moved up into the carried block
 # above, and this section is empty.
 #
 # THE FORM OF THE GRAPH VERBS IS PROVISIONAL. `relate` and `unrelate` are
@@ -173,7 +173,7 @@ binding	-	PATCH	/api/{scope}/{selector}/{id}/{member}	membership	-
 binding	-	POST	/api/{scope}/{selector}/{id}/{member}	membership	-
 binding	-	DELETE	/api/{scope}/{selector}/{id}/{member}	membership	-
 
-# Two new bindings arrived with SPRINT_171.2, and neither adds an outward
+# Two new bindings arrived when the graph verbs and validate were built, and neither adds an outward
 # form. `POST /api/{scope}/{selector}/{id}` was already registered above and
 # still carries every item-depth colon verb; `POST /api/{scope}/{selector}`
 # was registered above too and carries `advance` and `validate`. The colon verb is split off from the routing table, so the

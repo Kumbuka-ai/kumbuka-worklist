@@ -140,9 +140,10 @@ public class WorklistException extends RuntimeException {
         FIELD_NOT_SETTABLE,
 
         /**
-         * A value outside what its field accepts — an attribute key that is
-         * not a token, a reference entry with no target, a relation entry with
-         * no type.
+         * A value outside what its field accepts — a reference entry with no
+         * target, a relation entry with no type. A control field of an item
+         * is checked against the schema version of its type and refused with
+         * the contract codes instead.
          */
         INVALID_VALUE,
 
@@ -180,12 +181,14 @@ public class WorklistException extends RuntimeException {
 
         /**
          * A declared value of that identity does not exist in this scope: a
-         * status, an attribute, one of its options, or a relation type.
+         * status, a milestone, a workstream or a relation type.
          *
          * <p>One reason for all four, because the four are one kind of object
          * — the schema carries them in separate tables only because their
          * platform properties differ, and a caller told "that value is not
-         * declared here" needs no fifth word for which table it was in. The
+         * declared here" needs no fifth word for which table it was in. A
+         * value of a control field outside its type's schema version is no
+         * such value: the contract codes refuse it. The
          * message names the table's subject and the identity; the reason names
          * the class of refusal.
          */
