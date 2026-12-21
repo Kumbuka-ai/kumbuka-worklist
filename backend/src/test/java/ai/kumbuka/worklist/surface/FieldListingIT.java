@@ -339,6 +339,47 @@ class FieldListingIT {
     }
 
     // ====================================================================
+    // A cursor belongs to one request, whatever the spelling of its values
+    // ====================================================================
+
+    @Test
+    void a_cursor_continues_the_same_filter_written_in_another_spelling_of_its_value() {
+        Response first = given().queryParam("filter.fields.size", "5").queryParam("page_size", 1)
+            .get(collection());
+        assertThat(first.statusCode()).as(first.asString()).isEqualTo(200);
+        assertThat(first.jsonPath().getList("objects.fields.title", String.class))
+            .containsExactly("A1");
+        String cursor = first.jsonPath().getString("next_cursor");
+        assertThat(cursor).as("A4 follows").isNotNull();
+        for (String spelling : List.of("+5", " 5 ", "5.0", "5.00")) {
+            Response next = given().queryParam("filter.fields.size", spelling)
+                .queryParam("page_size", 1).queryParam("after", cursor).get(collection());
+            assertThat(next.statusCode()).as("the cursor of 5 under %s: %s", spelling,
+                next.asString()).isEqualTo(200);
+            assertThat(next.jsonPath().getList("objects.fields.title", String.class))
+                .as("under %s", spelling).containsExactly("A4");
+        }
+
+        Map<String, Object> overMcp = Mcp.answer(Mcp.call("worklist_query", Map.of("scope", SLUG,
+            "selector", Selector.ITEM, "page_size", 1, "filter", Map.of("fields.size", 5))));
+        Map<String, Object> continued = Mcp.answer(Mcp.call("worklist_query", Map.of(
+            "scope", SLUG, "selector", Selector.ITEM, "page_size", 1,
+            "filter", Map.of("fields.size", "5.0"), "after", overMcp.get("next_cursor"))));
+        assertThat(String.valueOf(continued.get("objects")))
+            .as("the cursor of the JSON number 5 under the text 5.0 over MCP").contains("A4");
+
+        String ofText = given().queryParam("filter.fields.mixed", "7").queryParam("page_size", 1)
+            .get(collection()).jsonPath().getString("next_cursor");
+        assertThat(ofText).as("B1 follows A1").isNotNull();
+        Response foreign = given().queryParam("filter.fields.mixed", "7.0")
+            .queryParam("page_size", 1).queryParam("after", ofText).get(collection());
+        assertThat(foreign.statusCode()).as(foreign.asString()).isEqualTo(400);
+        assertThat(foreign.jsonPath().getString("reason"))
+            .as("7.0 is the number 7 of alpha but another text of bravo: another request")
+            .isEqualTo("CURSOR_FOREIGN");
+    }
+
+    // ====================================================================
     // Mechanics
     // ====================================================================
 

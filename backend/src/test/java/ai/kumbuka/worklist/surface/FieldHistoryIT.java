@@ -236,6 +236,28 @@ class FieldHistoryIT {
     }
 
     @Test
+    void a_parameter_sent_twice_over_rest_is_refused_as_mcp_refuses_the_list_of_its_values() {
+        Response field = given().queryParam("field", "amount", "labels").get(path() + ":history");
+        assertRefused(field, 400, "ARGUMENT_INVALID", "field");
+        assertThat(Mcp.reason(Mcp.call(TOOL, Map.of("address", item,
+            "field", List.of("amount", "labels")))))
+            .as("over MCP, a field that is no text").isEqualTo("ARGUMENT_INVALID");
+
+        Response size = given().queryParam("field", "amount").queryParam("page_size", 1, 2)
+            .get(path() + ":history");
+        assertRefused(size, 400, Mcp.reason(Mcp.call(TOOL, Map.of("address", item,
+            "field", "amount", "page_size", List.of(1, 2)))), "page_size");
+
+        String cursor = given().queryParam("field", "amount").queryParam("page_size", 1)
+            .get(path() + ":history").jsonPath().getString("next_cursor");
+        assertThat(cursor).as("amount has a second page").isNotNull();
+        Response after = given().queryParam("field", "amount").queryParam("after", cursor, cursor)
+            .get(path() + ":history");
+        assertRefused(after, 400, Mcp.reason(Mcp.call(TOOL, Map.of("address", item,
+            "field", "amount", "after", List.of(cursor, cursor)))), "after");
+    }
+
+    @Test
     void a_history_without_its_field_is_refused_as_a_missing_argument() {
         assertRefused(given().get(path() + ":history"), 400, "ARGUMENT_MISSING", "field");
         assertThat(Mcp.reason(Mcp.call(TOOL, Map.of("address", item))))
