@@ -797,7 +797,7 @@ class SchemaConstraintIT {
         try (Connection c = Db.asService()) {
             Db.bindTenant(c, tenant);
             long version = insertSchemaVersion(c);
-            long enumeration = insertEnumeration(c, version);
+            insertEnumeration(c, version);
 
             assertThatThrownBy(() -> insertControlField(c, version, "level", "choice", false,
                     null))

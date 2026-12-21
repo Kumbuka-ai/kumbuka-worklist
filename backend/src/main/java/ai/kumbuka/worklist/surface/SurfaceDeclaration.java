@@ -823,7 +823,8 @@ public final class SurfaceDeclaration {
     /** The declared path of this spelling. */
     static Optional<ArgumentPath> path(String path) {
         ArgumentPath declared = PATHS.get(path);
-        if (declared == null && ENTRY_PATH.matcher(path).matches()) {
+        if (declared == null
+                && ENTRY_PATHS.stream().anyMatch(form -> form.matcher(path).matches())) {
             declared = ArgumentPath.of(path);
         }
         return Optional.ofNullable(declared);
@@ -838,11 +839,13 @@ public final class SurfaceDeclaration {
      * the members the entry declares. A refusal builds them from a declared
      * name or a position alone, never from a name the caller sent.
      */
-    private static final java.util.regex.Pattern ENTRY_PATH = java.util.regex.Pattern.compile(
-        "fields\\.values\\.[a-z][a-z0-9_]{0,62}"
-            + "|fields\\.(schema|enumerations)"
-            + "|fields\\.schema\\[\\d+](\\.(name|type|enumeration|many|required))?"
-            + "|fields\\.enumerations\\[\\d+](\\.(name|values))?");
+    private static final List<java.util.regex.Pattern> ENTRY_PATHS = List.of(
+            "fields\\.values\\.[a-z][a-z0-9_]{0,62}",
+            "fields\\.schema(\\[\\d+](\\.(name|type|enumeration|many|required))?)?",
+            "fields\\.enumerations(\\[\\d+](\\.(name|values))?)?")
+        .stream()
+        .map(java.util.regex.Pattern::compile)
+        .toList();
 
     /** The declared verb name of this spelling, carried or refused by name. */
     static Optional<VerbName> verbName(String name) {

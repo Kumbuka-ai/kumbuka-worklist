@@ -56,7 +56,7 @@ public class ItemTypeService {
      * The form of the name of an item type: a vocabulary value, lowercase words
      * joined by a hyphen (C7.6), as long as the store holds it.
      */
-    static final Pattern NAME_FORM = Pattern.compile("[a-z][a-z0-9]*(-[a-z0-9]+)*");
+    static final Pattern NAME_FORM = Pattern.compile("[a-z][a-z0-9]*+(?:-[a-z0-9]++)*+");
 
     /** The longest name of an item type. */
     static final int NAME_MAX = 200;

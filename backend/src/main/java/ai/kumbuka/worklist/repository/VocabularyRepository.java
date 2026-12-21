@@ -53,7 +53,6 @@ public class VocabularyRepository {
 
     private static final String P_SCOPE = "scope";
 
-    private static final String P_KEY = "key";
 
     @Inject EntityManager em;
     @Inject Clock clock;

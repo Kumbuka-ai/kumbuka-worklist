@@ -123,25 +123,29 @@ final class SchemaForm {
                 }
             }
             String name = name(at + "." + NAME, entry.get(NAME), names);
-            Object values = entry.get(VALUES);
-            if (values == null) {
-                throw new WorklistException(WorklistException.Reason.ARGUMENT_MISSING,
-                    List.of(at + "." + VALUES));
-            }
-            if (!(values instanceof List<?> list)) {
-                throw invalid(at + "." + VALUES);
-            }
-            List<String> texts = new ArrayList<>();
-            for (Object value : list) {
-                if (!(value instanceof String text) || text.isEmpty()
-                        || text.codePointCount(0, text.length()) > 200 || texts.contains(text)) {
-                    throw invalid(at + "." + VALUES);
-                }
-                texts.add(text);
-            }
-            read.add(new SchemaDraft.NamedValues(name, texts));
+            read.add(new SchemaDraft.NamedValues(name, values(at + "." + VALUES,
+                entry.get(VALUES))));
         }
         return List.copyOf(read);
+    }
+
+    /** The values of one enumeration: each a text of at most 200 code points, once. */
+    private static List<String> values(String at, @Nullable Object given) {
+        if (given == null) {
+            throw new WorklistException(WorklistException.Reason.ARGUMENT_MISSING, List.of(at));
+        }
+        if (!(given instanceof List<?> list)) {
+            throw invalid(at);
+        }
+        List<String> texts = new ArrayList<>();
+        for (Object value : list) {
+            if (!(value instanceof String text) || text.isEmpty()
+                    || text.codePointCount(0, text.length()) > 200 || texts.contains(text)) {
+                throw invalid(at);
+            }
+            texts.add(text);
+        }
+        return texts;
     }
 
     private static List<Map<?, ?>> objects(String at, Object given) {

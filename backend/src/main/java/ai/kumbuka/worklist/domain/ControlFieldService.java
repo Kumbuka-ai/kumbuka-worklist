@@ -227,7 +227,7 @@ public class ControlFieldService {
         for (ControlField field : version.topFields()) {
             if (inForce.containsKey(field.id)) {
                 answer.put(field.name, readFilter.answered(field, caller,
-                    answered(version, field, inForce.get(field.id))));
+                    answered(version, inForce.get(field.id))));
             }
         }
         return answer;
@@ -462,7 +462,7 @@ public class ControlFieldService {
      * a choice as the value of its enumeration; a list as the list of its
      * elements so answered.
      */
-    private static Object answered(DeclaredVersion version, ControlField field, Object held) {
+    private static Object answered(DeclaredVersion version, Object held) {
         if (held instanceof List<?> list) {
             return list.stream().map(element -> one(version, (TypedValue) element)).toList();
         }
