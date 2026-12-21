@@ -55,7 +55,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       the same with {@code return} in place of {@code start} and without
  *       {@code unrelate}, since in progress references and relations are only
  *       appended (REA-0011 D15); a closed item
- *       {@code read} alone. A closed item
+ *       {@code read} alone. In every phase {@code history} follows
+ *       {@code read} where the version of the item declares a field, since it
+ *       reads under the same door (REA-0019 D7, DEC-0040 C18), and is refused
+ *       on an item of no version; the items of the chain carry no version. A
+ *       closed item
  *       still takes {@code book}, which it does not name (Annex A1). A draft
  *       and a closed item are named no {@code plan}, which they are refused;</li>
  *   <li>an open iteration: {@code read}, {@code update}, {@code close},
@@ -91,6 +95,10 @@ class OpenCallsIT {
     private static final String RUNNING = "oc-running";
     private static final String RELATION = "oc-relates";
     private static final String TAG = "oc-tag";
+
+    /** An item type with a version in force that declares the number {@link #WEIGHT}. */
+    private static final String FIELDED = "fielded";
+    private static final String WEIGHT = "weight";
 
     /** The item type an item that starts carries (TAR-0002 B18, REA-0026 D15). */
     private static final String TYPE = "task";
@@ -375,6 +383,55 @@ class OpenCallsIT {
     }
 
     // =======================================================================
+    // history stands beside read where the version of the item declares a field
+    // =======================================================================
+
+    @Test
+    void history_stands_beside_read_wherever_the_version_of_the_item_declares_a_field() {
+        Scope at = stage("open-calls-history",
+            UUID.fromString("0c0a11e5-0000-4000-8000-000000000005"));
+        ControlFields.inForce(at.slug(), FIELDED, Map.of("schema", List.of(
+            ControlFields.field(WEIGHT, "number", false, false, null)), "enumerations", List.of()));
+        Map<String, Object> fielded = Map.of("title", "fielded", "status", OPEN,
+            "type", FIELDED, "values", Map.of(WEIGHT, 1));
+        String item = address(at.open(fielded));
+        String closed = address(at.closed(fielded));
+        String untyped = address(at.open(Map.of("title", "no type", "status", OPEN)));
+        String rest = "/api/" + item.substring("worklist://".length());
+
+        assertThat(AnswerChecks.calls(at.read(item).get("next")))
+            .as("the member: read, then history, then the writes of an open item")
+            .startsWith("worklist_read", "worklist_history", "worklist_update");
+        List<String> offences = new ArrayList<>();
+        check(offences, "a closed item of a version with a field", at.read(closed),
+            List.of("worklist_read " + closed, "worklist_history " + closed));
+        check(offences, "an item of no version", at.read(untyped), at.item(untyped, false));
+        Map<String, Object> history = at.execute("worklist_history " + item);
+        assertThat((List<?>) history.get("objects")).as("the named history is carried out")
+            .hasSize(1);
+
+        SurfaceFixture.asReader(identity);
+        assertThat(AnswerChecks.steps(at.read(item).get("next")))
+            .as("a reader over MCP: read and history, literally")
+            .containsExactly(
+                new AnswerChecks.Step("worklist_read",
+                    "Reads the object at this address as it stands now."),
+                new AnswerChecks.Step("worklist_history", "Reads the acts that wrote one "
+                    + "control field of this item, oldest first: name the field under field."));
+        assertThat(AnswerChecks.steps(given().get(rest).jsonPath().get("next")))
+            .as("a reader over REST: read and history, literally")
+            .containsExactly(
+                new AnswerChecks.Step("read",
+                    "Reads the object at this address as it stands now."),
+                new AnswerChecks.Step("history", "Reads the acts that wrote one "
+                    + "control field of this item, oldest first: name the field under field."));
+        check(offences, "a reader, the item as listed", entry(at.query(Selector.ITEM), item),
+            List.of("worklist_read " + item, "worklist_history " + item));
+        assertThat(offences).as("history is named beside read exactly where the version of "
+            + "the item declares a field").isEmpty();
+    }
+
+    // =======================================================================
     // Who may only read gets only the reading calls
     // =======================================================================
 
@@ -525,6 +582,10 @@ class OpenCallsIT {
             Map<String, Object> arguments = new LinkedHashMap<>();
             switch (tool) {
                 case "worklist_read" -> arguments.put("address", address);
+                case "worklist_history" -> {
+                    arguments.put("address", address);
+                    arguments.put("field", WEIGHT);
+                }
                 case "worklist_update" -> {
                     arguments.put("address", address);
                     arguments.put("conflict_token", token(address));

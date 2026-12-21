@@ -111,7 +111,7 @@ public final class WorklistPermission {
      */
     public static String of(OpenCallService.Call call) {
         return switch (call.verb()) {
-            case READ -> VIEW_READ;
+            case READ, HISTORY -> VIEW_READ;
             case UPDATE -> call.member() == null && Selector.ITEM.equals(call.view())
                 ? ITEM_UPDATE : PLAN_UPDATE;
             case CLOSE -> Selector.ITEM.equals(call.view()) ? ITEM_UPDATE : PLAN_CLOSE;

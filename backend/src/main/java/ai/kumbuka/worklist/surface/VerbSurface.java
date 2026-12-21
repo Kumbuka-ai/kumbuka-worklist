@@ -1487,6 +1487,7 @@ public class VerbSurface {
             .toList();
         Function<NextStepTexts, String> does = switch (call.verb()) {
             case READ -> NextStepTexts::read;
+            case HISTORY -> NextStepTexts::history;
             case UPDATE -> NextStepTexts::update;
             case CLOSE -> Selector.ITEM.equals(call.view()) ? NextStepTexts::closeItem
                 : NextStepTexts::close;

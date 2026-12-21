@@ -25,6 +25,9 @@ public interface NextStepTexts {
     String read();
 
     @Message
+    String history();
+
+    @Message
     String update();
 
     @Message

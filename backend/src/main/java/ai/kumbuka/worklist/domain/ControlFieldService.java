@@ -261,6 +261,21 @@ public class ControlFieldService {
     }
 
     /**
+     * Whether the history of a field can be read on an item of the version
+     * given: the version declares a field at the top of its schema, which is
+     * what {@link #history} reads against. An item of no version declares
+     * none, and every history of it is refused.
+     */
+    @Transactional
+    public boolean historied(@Nullable Long versionId) {
+        return versionOf(versionId).filter(version -> !version.topFields().isEmpty()).isPresent();
+    }
+
+    private Optional<DeclaredVersion> versionOf(@Nullable Long versionId) {
+        return versionId == null ? Optional.empty() : Optional.of(types.version(versionId));
+    }
+
+    /**
      * The history of a field of an item: per act that wrote it, oldest first,
      * the entry with the value the act wrote, read from the acts and never
      * from a projection, each value passed through the read filter, a list
@@ -274,8 +289,7 @@ public class ControlFieldService {
      */
     @Transactional
     public List<HistoryEntry> history(Item item, String field, int rows, @Nullable Long after) {
-        Optional<DeclaredVersion> version = item.typeSchemaVersionId == null ? Optional.empty()
-            : Optional.of(types.version(item.typeSchemaVersionId));
+        Optional<DeclaredVersion> version = versionOf(item.typeSchemaVersionId);
         ControlField declared = version.flatMap(held -> held.field(field)).orElseThrow(() ->
             new WorklistException(WorklistException.Reason.ARGUMENT_UNKNOWN,
                 List.of(HISTORY_FIELD), version.map(DeclaredVersion::topFields).orElseGet(List::of)

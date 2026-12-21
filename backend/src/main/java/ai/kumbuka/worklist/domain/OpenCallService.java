@@ -38,17 +38,21 @@ import java.util.function.LongFunction;
  * {@link IterationService#promotable}, {@link PlanningService#within},
  * {@link ItemService#submittable}, {@link ItemService#startable},
  * {@link ItemService#firstOf}, {@link FieldClass#addendumOpen},
- * {@link FieldClass#edgeAppendOpen}, {@link FieldClass#edgeCancelOpen}, and
+ * {@link FieldClass#edgeAppendOpen}, {@link FieldClass#edgeCancelOpen},
+ * {@link ControlFieldService#historied}, and
  * the membership row {@code plan} refuses as
  * present. So a call named here is never refused for the object's state: a
  * second table would be one the verbs drift away from.
  *
  * <p>Per object and state:
  * <ul>
- *   <li>an item, by its phase (REA-0011 D6, Annex A1): a draft opens
- *       {@code read}, {@code update}, {@code relate}, {@code unrelate},
+ *   <li>an item, by its phase (REA-0011 D6, Annex A1), always {@code read},
+ *       and {@code history}, which reads under the same door (REA-0019 D7),
+ *       wherever the version of the item declares a field, the condition
+ *       {@link ControlFieldService#historied} the call is refused on; besides
+ *       them: a draft {@code update}, {@code relate}, {@code unrelate},
  *       {@code tag_attach}, {@code tag_detach}, {@code submit} where it may
- *       be submitted, and {@code discard}; an open item {@code read},
+ *       be submitted, and {@code discard}; an open item
  *       {@code update}, {@code relate}, {@code unrelate}, {@code tag_attach},
  *       {@code tag_detach}, {@code addendum}, {@code book}, {@code start}
  *       where it may be started, {@code close}, and {@code plan} into each
@@ -56,7 +60,7 @@ import java.util.function.LongFunction;
  *       progress the same, with {@code return} in place of {@code start} and
  *       without {@code unrelate}, since in progress references and relations
  *       are only appended (REA-0011 D15, Annex A1); a
- *       closed item {@code read} alone. A transition into a phase the scope
+ *       closed item nothing more. A transition into a phase the scope
  *       declares no status of is not named, since it is refused. A closed
  *       item still takes {@code book}, and does not name it: that call is
  *       open to the identity concluding an instance, which this service does
@@ -99,10 +103,12 @@ public class OpenCallService extends PlanningService {
     @Inject ItemRepository items;
     @Inject VocabularyRegistry vocabulary;
     @Inject WorkstreamRepository workstreams;
+    @Inject ControlFieldService controlFields;
 
     /** A call a caller may make on an object, by the verb of the surface. */
     public enum Verb {
         READ(false),
+        HISTORY(false),
         UPDATE(true),
         CLOSE(true),
         ADVANCE(true),
@@ -268,6 +274,7 @@ public class OpenCallService extends PlanningService {
         private final List<Room> rooms;
         private final List<ItemStatus> declared;
         private final Map<Long, ItemStatus> statuses = new HashMap<>();
+        private final Map<Long, Boolean> historied = new HashMap<>();
 
         /**
          * @param declared the statuses the scope declares, by rank
@@ -283,11 +290,14 @@ public class OpenCallService extends PlanningService {
             Item item = items.byAddress(scopeId, number).orElseThrow(() -> new WorklistException(
                 WorklistException.Reason.ITEM_UNKNOWN, List.of()));
             Phase phase = item.phase();
-            if (phase == Phase.CLOSED) {
-                return new Open(phase.token(), List.of(at(Verb.READ, Selector.ITEM, number)));
+            List<Call> calls = new ArrayList<>(List.of(at(Verb.READ, Selector.ITEM, number)));
+            if (historied(item)) {
+                calls.add(at(Verb.HISTORY, Selector.ITEM, number));
             }
-            List<Call> calls = new ArrayList<>(List.of(
-                at(Verb.READ, Selector.ITEM, number), at(Verb.UPDATE, Selector.ITEM, number)));
+            if (phase == Phase.CLOSED) {
+                return new Open(phase.token(), List.copyOf(calls));
+            }
+            calls.add(at(Verb.UPDATE, Selector.ITEM, number));
             if (FieldClass.edgeAppendOpen(phase)) {
                 calls.add(at(Verb.RELATE, Selector.ITEM, number));
             }
@@ -324,6 +334,13 @@ public class OpenCallService extends PlanningService {
                         room.iteration(), number)));
             }
             return new Open(phase.token(), List.copyOf(calls));
+        }
+
+        /** Whether the version of the item declares a field whose history can be read. */
+        private boolean historied(Item item) {
+            Long version = item.typeSchemaVersionId;
+            return version != null
+                && historied.computeIfAbsent(version, controlFields::historied);
         }
 
         private ItemStatus statusOf(Item item) {
