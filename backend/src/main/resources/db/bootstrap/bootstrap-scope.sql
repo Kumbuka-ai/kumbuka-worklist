@@ -15,7 +15,7 @@
 -- never minted by first use.
 --
 -- Each of those declarations is an act of the service today: the
--- administration surface (`/api/{scope}/admin`) opens the settings and
+-- administration surface (`/api/<scope>/admin`) opens the settings and
 -- declares statuses, relation types, workstreams and usages; the item
 -- collection declares an item type (`type_declare`), defines a version of its
 -- schema (`define`) and puts it in force (`activate`, the act of a person),
