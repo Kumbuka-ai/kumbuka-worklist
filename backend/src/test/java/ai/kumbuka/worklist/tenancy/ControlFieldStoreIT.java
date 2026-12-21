@@ -11,6 +11,8 @@ import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -145,6 +147,109 @@ class ControlFieldStoreIT {
                     .isEqualTo(PROJECTED.contains(column));
             }
             c.commit();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // The columns of a version, updated under the runtime role.
+    // ------------------------------------------------------------------
+
+    /**
+     * The columns of {@code type_schema_version}, written out here. The three
+     * that {@code activate} moves are updatable (REA-0026 D6, D13; the order
+     * that built the lock of a type names them as the only ones); every other
+     * is refused by the database.
+     */
+    private static final List<String> VERSION_COLUMNS = List.of("id", "tenant_id", "scope_id",
+        "item_type_id", "version", "state", "activated_at", "left_force_at", "created_at");
+
+    private static final Set<String> VERSION_UPDATABLE = Set.of("state", "activated_at",
+        "left_force_at");
+
+    @Test
+    void the_columns_of_a_version_are_the_ones_written_out_here() throws SQLException {
+        try (Connection c = Db.asService()) {
+            assertThat(columns(c, "type_schema_version"))
+                .as("the columns of type_schema_version, so that every one is a case below")
+                .containsExactlyElementsOf(VERSION_COLUMNS);
+            c.commit();
+        }
+    }
+
+    /**
+     * An UPDATE of one column of a version, as the runtime role under its
+     * tenant binding with row level security forced: the three columns
+     * {@code activate} moves are updated, every other column is refused by
+     * the database with {@code insufficient_privilege} (42501), and the row
+     * stands as it was.
+     */
+    @ParameterizedTest(name = "UPDATE of type_schema_version.{0}")
+    @ValueSource(strings = {"id", "tenant_id", "scope_id", "item_type_id", "version", "state",
+        "activated_at", "left_force_at", "created_at"})
+    void an_update_of_a_version_moves_its_three_columns_and_is_refused_every_other(
+            String column) throws SQLException {
+        UUID scope = UUID.randomUUID();
+        long version = plantVersion(tenantA, scope);
+        // `id` is an identity column, which an UPDATE may set to DEFAULT alone.
+        String value = "id".equals(column) ? "DEFAULT" : column;
+        try (Connection c = Db.asService()) {
+            Db.bindTenant(c, tenantA);
+            try (Statement st = c.createStatement()) {
+                if (VERSION_UPDATABLE.contains(column)) {
+                    assertThat(st.executeUpdate("UPDATE worklist.type_schema_version SET "
+                            + column + " = " + value + " WHERE id = " + version))
+                        .as("UPDATE of %s moves the version's row", column)
+                        .isEqualTo(1);
+                    c.commit();
+                    return;
+                }
+                SQLException refused = null;
+                try {
+                    st.executeUpdate("UPDATE worklist.type_schema_version SET " + column
+                        + " = " + value + " WHERE id = " + version);
+                } catch (SQLException e) {
+                    refused = e;
+                }
+                assertThat((Throwable) refused)
+                    .as("UPDATE of %s is refused by the database", column)
+                    .isNotNull();
+                assertThat(refused.getSQLState())
+                    .as("for want of the privilege: %s", refused.getMessage())
+                    .isEqualTo("42501");
+            }
+            c.rollback();
+        }
+    }
+
+    /** A type and a draft version of it, planted by the runtime role; the version's id. */
+    private static long plantVersion(UUID tenant, UUID scope) throws SQLException {
+        try (Connection c = Db.asService()) {
+            Db.bindTenant(c, tenant);
+            long type;
+            try (PreparedStatement st = c.prepareStatement("INSERT INTO worklist.item_type "
+                    + "(tenant_id, scope_id, name, created_at) VALUES (?, ?, 'planted', now()) "
+                    + "RETURNING id")) {
+                st.setObject(1, tenant);
+                st.setObject(2, scope);
+                try (ResultSet rs = st.executeQuery()) {
+                    rs.next();
+                    type = rs.getLong(1);
+                }
+            }
+            long version;
+            try (PreparedStatement st = c.prepareStatement("INSERT INTO "
+                    + "worklist.type_schema_version (tenant_id, scope_id, item_type_id, version, "
+                    + "state, created_at) VALUES (?, ?, ?, 1, 'draft', now()) RETURNING id")) {
+                st.setObject(1, tenant);
+                st.setObject(2, scope);
+                st.setLong(3, type);
+                try (ResultSet rs = st.executeQuery()) {
+                    rs.next();
+                    version = rs.getLong(1);
+                }
+            }
+            c.commit();
+            return version;
         }
     }
 
