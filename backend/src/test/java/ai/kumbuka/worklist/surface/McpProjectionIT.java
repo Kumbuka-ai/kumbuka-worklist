@@ -56,7 +56,6 @@ class McpProjectionIT {
     @Inject TestIdentityAssociation identity;
     @Inject SelectorRegistry selectors;
     @Inject VocabularyRegistry vocabulary;
-    @Inject ai.kumbuka.worklist.domain.ItemTypeService itemTypes;
     @Inject ai.kumbuka.worklist.domain.ScopeSettingService settings;
 
     @BeforeEach
@@ -161,8 +160,25 @@ class McpProjectionIT {
             .declareStatus(SCOPE_ID, "mcp-chain-done", 4, false, false, true, true).name;
         String running = vocabulary
             .declareStatus(SCOPE_ID, "mcp-chain-running", 5, false, true, false, false).name;
-        itemTypes.declare(SCOPE_ID, "task");
         openTheScope();
+
+        // The item type and its schema, through the three schema calls of the
+        // item collection (REA-0019 D7): declared, a version defined, and that
+        // version put in force by a person.
+        call("type_declare", Map.of("scope", SurfaceFixture.SCOPE, "name", "task"))
+            .body("result.isError", is(false))
+            .body("result.structuredContent.fields.type", is("task"));
+        int version = call("define", Map.of("scope", SurfaceFixture.SCOPE, "type", "task",
+                "fields", Map.of("schema", List.of(Map.of("name", "estimate", "type", "text",
+                    "many", false, "required", false)), "enumerations", List.of())))
+            .body("result.isError", is(false))
+            .body("result.structuredContent.fields.state", is("draft"))
+            .extract().path("result.structuredContent.fields.version");
+        call("activate", Map.of("scope", SurfaceFixture.SCOPE, "type", "task",
+                "version", version))
+            .body("result.isError", is(false))
+            .body("result.structuredContent.fields.version", is(version))
+            .body("result.structuredContent.fields.state", is("active"));
 
         // create makes a draft (REA-0011 D12); submit is a second act on MCP.
         String item = created(Selector.ITEM, Map.of("title", "an mcp chain", "status", status));

@@ -34,7 +34,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Each case names the acceptance criterion of the order it covers. Every
  * case works in a scope of its own, published to the tenant and holding no
  * vocabulary row from a migration or a fixture: whatever the scope declares,
- * it declares through the calls under test. The expectations are written here
+ * it declares through the calls of this surface, and its item types through
+ * {@code type_declare} of the item view. The expectations are written here
  * from the order and the nodes, never read from the service.
  *
  * <h2>The red state</h2>
@@ -70,11 +71,18 @@ class AdministrationSurfaceIT {
     }
 
     // ====================================================================
-    // K1: a scope modelled through this surface alone takes work
+    // K1: a scope modelled through this surface and the schema calls of the
+    // item view takes work
     // ====================================================================
 
+    /**
+     * The settings, statuses, relation types and the workstream are declared
+     * through this surface; the item types through {@code type_declare}, the
+     * schema call at the collection of the item view (REA-0019 D7), which is
+     * not a call of this surface. No row comes from a migration or a fixture.
+     */
     @Test
-    void k1_a_scope_modelled_only_through_the_administration_surface_takes_work() {
+    void k1_a_scope_modelled_through_this_surface_and_the_schema_calls_takes_work() {
         model();
 
         Response created = given().contentType(ContentType.JSON)

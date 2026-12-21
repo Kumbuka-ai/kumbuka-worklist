@@ -183,6 +183,9 @@ class MarkerProbeIT {
         minimal.put("start", Map.of("address", item, "conflict_token", "t"));
         minimal.put("return", Map.of("address", item, "conflict_token", "t"));
         minimal.put("addendum", Map.of("address", item));
+        minimal.put("type_declare", Map.of("scope", SCOPE, "name", "probe"));
+        minimal.put("define", Map.of("scope", SCOPE, "type", "probe"));
+        minimal.put("activate", Map.of("scope", SCOPE, "type", "probe", "version", 1));
         minimal.forEach((tool, args) -> {
             Map<String, Object> with = new LinkedHashMap<>(args);
             with.put(MARKER, MARKER);

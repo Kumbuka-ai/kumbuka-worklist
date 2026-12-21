@@ -32,13 +32,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  * and untagged, booked against in its fulfilment ledger, and given an
  * addendum, its status moves within a phase through {@code update}, and its
  * phase through the transitions {@code submit}, {@code discard},
- * {@code start}, {@code return} and {@code close} (REA-0011 D1); an iteration
+ * {@code start}, {@code return} and {@code close} (REA-0011 D1), and the
+ * collection of items declares an item type, defines a version of its schema
+ * and puts it in force ({@code type_declare}, {@code define},
+ * {@code activate}; REA-0019 D7); an iteration
  * is created, read, updated, queried, closed and advanced; a milestone is
  * created, read, updated, queried and closed; a membership is planned,
  * unplanned, read and updated; a workstream is read and queried. Their union
- * is the nineteen below, written
- * here and never read from the service. {@code accept}, {@code withdraw}, {@code claim}, {@code release}
- * and {@code claim_next} are not among them.
+ * is the twenty-two below, written here and never read from the service.
+ * {@code accept}, {@code withdraw}, {@code claim}, {@code release} and
+ * {@code claim_next} are not among them.
  */
 class CallSetTest {
 
