@@ -128,7 +128,7 @@ public class WorkstreamService {
         workstreams.insert(defaultRow);
         workstreams.refresh(defaultRow);
 
-        // V12 (2026-09-09): the milestone counter is scope-wide again
+        // Since 2026-09-09 the milestone counter is scope-wide again
         // (TAR-0002 section 4, REQ-0148 obsolete), so no per-workstream
         // milestone-counter row is opened here. The scope-wide milestone
         // number_space row is planted by bootstrap or by the first
@@ -147,7 +147,7 @@ public class WorkstreamService {
      * <p>Refuses a token that is malformed, an empty description, and any
      * token already declared in the scope.
      *
-     * <p>V12 (2026-09-09): the milestone number space is scope-wide again
+     * <p>Since 2026-09-09 the milestone number space is scope-wide again
      * (TAR-0002 section 4, REQ-0148 obsolete), so no per-workstream
      * milestone counter is opened for a new workstream.
      */
@@ -177,7 +177,7 @@ public class WorkstreamService {
         workstreams.insert(workstream);
         workstreams.refresh(workstream);
 
-        // V12 (2026-09-09): no per-workstream milestone counter is opened;
+        // Since 2026-09-09 no per-workstream milestone counter is opened;
         // the counter is scope-wide (see class comment above).
 
         return workstream;

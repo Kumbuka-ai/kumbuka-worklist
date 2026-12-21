@@ -190,7 +190,8 @@ class ScopeOpeningProbeIT {
      * empty and the default column set empty, and none of the four
      * cardinality numbers of the running service (TAR-0002 B11).
      *
-     * <p>The row in the store carries the defaults V32 gives the four
+     * <p>The row in the store carries the defaults {@code V2__vocabulary_and_planning.sql} gives
+     * the four
      * columns, which are the constants of REA-0011 D9 — the values the
      * previous image, which still reads the columns, finds at a row this
      * release writes. The four numbers below are written here from D9.

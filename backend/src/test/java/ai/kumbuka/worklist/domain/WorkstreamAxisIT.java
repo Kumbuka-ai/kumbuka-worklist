@@ -32,7 +32,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * verb resolves a workstream at create time (from the caller's argument
  * or from the scope's default). Removing that resolution — commenting
  * out the {@code item.workstreamId = workstream.id} line — leaves the
- * column null and the DB refuses it at flush; V10's NOT NULL is the
+ * column null and the DB refuses it at flush; the NOT NULL of
+ * {@code V4__items.sql} is the
  * outer floor. Both are the guard; both were observed rejecting on the
  * dev DB after this suite was written.
  *
@@ -42,7 +43,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * observes the refusal.
  *
  * <p>The third class that used to sit here — "an item whose milestone
- * lies in another workstream" — is retracted by V12 (2026-09-09,
+ * lies in another workstream" — is retracted (2026-09-09,
  * TAR-0002 section 4, REQ-0148 obsolete). Its reversal is asserted in
  * {@link MilestoneWorkstreamDecouplingIT}.
  */

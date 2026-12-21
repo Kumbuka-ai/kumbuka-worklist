@@ -125,7 +125,7 @@ public class WorklistException extends RuntimeException {
          * refusals.
          *
          * <p>Arrived 2026-09-28: {@code milestone.workstream} was
-         * retracted in the database by V12 and stayed on the surface as a
+         * retracted in the database and stayed on the surface as a
          * live-looking field for nineteen days, answering reads and taking
          * writes that landed nowhere. The reason is the general form of that
          * answer and not a special case for one field.

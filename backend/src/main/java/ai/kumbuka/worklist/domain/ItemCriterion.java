@@ -43,7 +43,7 @@ import java.time.Instant;
  * <p><strong>Withdrawal rather than deletion</strong>: a criterion that leaves
  * the list is marked withdrawn, keeps its number and its text, and is no
  * longer answered. The rows go only with the draft they belong to, when
- * {@code discard} deletes it (V33).
+ * {@code discard} deletes it ({@code V4__items.sql}).
  *
  * <p>Criteria are as writable as the description until the field classes per
  * phase arrive with a later step (REA-0011 S10, Annex A2); freezing them at

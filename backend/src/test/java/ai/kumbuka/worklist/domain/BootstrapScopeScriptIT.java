@@ -53,10 +53,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <h2>The red state, and how it was observed</h2>
  *
- * <p>With the script restored to its pre-V20 joins over {@code selector.id},
+ * <p>With the script restored to its earlier joins over {@code selector.id},
  * {@code number_space.selector_id} and {@code attribute_option.definition_id},
  * the first run exits non-zero and both cases fail, the psql error naming the
- * missing column. Measured 2026-10-02 against the V20 schema.
+ * missing column. Measured 2026-10-02 against the schema without those columns.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)

@@ -554,11 +554,9 @@ class ItemDomainIT {
     }
 
     // A withdrawn view used to be probed here: a selector row set to
-    // `withdrawn` refused every create with SELECTOR_WITHDRAWN. Since V24 the
-    // views are constants and no selector row is read, so a withdrawn view is
-    // a state the service cannot be in — V24 refuses to run over one, and
-    // that refusal is what `NumberSpaceViewMigrationIT
-    // #a_withdrawn_selector_stops_the_migration` observes. No surface ever
+    // `withdrawn` refused every create with SELECTOR_WITHDRAWN. The views are
+    // constants and no selector row is read, so a withdrawn view is a state
+    // the service cannot be in. No surface ever
     // withdrew a view; the registry's `withdraw` had no caller outside tests.
 
     /**
@@ -861,7 +859,8 @@ class ItemDomainIT {
      * again, and no second row appears. A delete-and-reinsert would be
      * indistinguishable from the outside, which is why the guarantee is
      * carried by the write path, which withdraws, rather than by this test;
-     * the runtime role deletes an edge only with a discarded draft (V33).
+     * the runtime role deletes an edge only with a discarded draft
+     * ({@code V4__items.sql}).
      */
     @Test
     void relations_are_set_as_a_whole_and_a_removed_edge_comes_back() {

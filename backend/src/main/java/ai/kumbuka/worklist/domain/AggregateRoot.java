@@ -53,7 +53,8 @@ import java.util.Optional;
  * <h2>The modification timestamp is NOT here</h2>
  *
  * {@link Item} carries {@code changed_at} and the planning tables carry
- * {@code updated_at}, as V4 names them. A shared column here would mean
+ * {@code updated_at}, as {@code V2__vocabulary_and_planning.sql} and
+ * {@code V4__items.sql} name them. A shared column here would mean
  * overriding the one that differs, which is a longer way to say the same
  * thing and hides which table is the exception — the same reasoning that
  * keeps the timestamps out of {@link TenantScoped}. So the root declares

@@ -48,7 +48,8 @@ import java.util.UUID;
  * <h2>Append only</h2>
  *
  * Nothing in the ledger is ever changed or removed: the store grants the
- * runtime role SELECT and INSERT on it and nothing else (V30). A second
+ * runtime role SELECT and INSERT on it and nothing else
+ * ({@code V4__items.sql}). A second
  * booking of the same instance for the same criterion is a new entry, and the
  * latest holds. A booking is one act: every entry is written, or none.
  *

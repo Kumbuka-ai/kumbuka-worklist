@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * How {@link IdempotencyService} treats a ledger row written without a caller
- * (by V25 or an image before V37), without a database: it speaks for its key
+ * without a database: it speaks for its key
  * to every caller until it expires, and an expired one becomes the row of the
  * caller that spends the key next.
  *

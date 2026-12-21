@@ -20,7 +20,8 @@ import java.util.Map;
  *
  * <p>A status names its phase beside its predicates (REA-0011 D11): the phase
  * is read off {@code closed} and {@code in_progress} by
- * {@link ItemStatus#phase()}, the same binding the column of V33 stores, and
+ * {@link ItemStatus#phase()}, the same binding the column {@code phase}
+ * of {@code V2__vocabulary_and_planning.sql} stores, and
  * it is answered so that a caller reads which phase a status belongs to
  * without deriving it.
  *

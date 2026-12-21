@@ -43,10 +43,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *
  * <h2>What this case was</h2>
  *
- * It was the probe of V24 of the line of wave B, which keyed the counters of
- * a store V23 left behind by their view and opened the ones a scope lacked.
+ * It was the probe of the migration of the line of wave B that keyed the
+ * counters of a store left behind by their view and opened the ones a scope
+ * lacked.
  * The store line that replaced that line keys every counter by its view from
- * its first version and migrates no data (REA-0019 section 4), so what V24
+ * its first version and migrates no data (REA-0019 section 4), so what that
+ * migration
  * made true is probed here on the line itself; the opening of a missing
  * counter, a data migration, has no counterpart.
  *

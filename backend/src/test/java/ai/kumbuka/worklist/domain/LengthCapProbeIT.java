@@ -26,8 +26,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
- * The write-path length caps on the four fields V7 and V16 also constrain in
- * the database. Both layers exist, and both are exercised here.
+ * The write-path length caps on the four fields
+ * {@code V2__vocabulary_and_planning.sql} and {@code V4__items.sql} also
+ * constrain in the database. Both layers exist, and both are exercised here.
  *
  * <h2>Two halves per field</h2>
  *

@@ -1,3 +1,10 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
 package ai.kumbuka.worklist.tenancy;
 
 import org.eclipse.microprofile.config.ConfigProvider;
@@ -197,11 +204,10 @@ public final class Db {
      * The tenant's default workstream, planted on first use exactly the way
      * {@link #declaredStatus} plants a status.
      *
-     * <p>V10 makes an item's workstream NOT NULL. A
+     * <p>An item's workstream is NOT NULL ({@code V4__items.sql}). A
      * fixture that inserts an item without it would be planting a row the
      * service could not have written; this helper is what keeps the
-     * fixtures shaped like the service. (V10 narrowed the milestone's column
-     * too; V13 widened it again and V17 dropped it.)
+     * fixtures shaped like the service.
      *
      * <p>The workstream selector and its number-space row are opened along
      * the way if they were not already, and the mark is advanced to 1 so

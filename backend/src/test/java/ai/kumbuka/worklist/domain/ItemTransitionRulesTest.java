@@ -25,9 +25,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * declared status of that phase. The database paths are {@code ItemPhaseIT}'s.
  *
  * <p>The title half of submit's guard is shown here and not against the
- * database: the store refuses an item without a title from V1 on
- * ({@code ck_item_title}), and create refuses one, so a draft without a title
- * cannot be planted for an integration test to submit.
+ * database: the store refuses an item without a title
+ * ({@code ck_item_title} in {@code V4__items.sql}), and create refuses one, so
+ * a draft without a title cannot be planted for an integration test to submit.
  */
 class ItemTransitionRulesTest {
 

@@ -44,7 +44,8 @@ import java.util.UUID;
  * <h2>Append only</h2>
  *
  * Nothing written is ever changed or removed: the store grants the runtime
- * role SELECT and INSERT on the table and nothing else (V34). A second
+ * role SELECT and INSERT on the table and nothing else ({@code V4__items.sql}).
+ * A second
  * addendum is a new row and leaves the first as it is.
  *
  * <h2>Who writes</h2>

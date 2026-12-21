@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
- * The addenda of an item (V34) under the real roles: append-only by grant,
+ * The addenda of an item ({@code V4__items.sql}) under the real roles: append-only by grant,
  * and isolated by tenant (K6).
  *
  * <h2>Append only</h2>
@@ -43,7 +43,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * and nothing else, so an UPDATE or a DELETE of an addendum fails at the store
  * for want of the privilege, whatever the service would do.
  *
- * <p>RED PROBE: with a local copy of V34 granting UPDATE to the runtime role,
+ * <p>RED PROBE: with a local copy of {@code V4__items.sql} granting UPDATE on the
+ * addenda to the runtime role,
  * {@link #the_service_role_can_neither_change_nor_remove_an_addendum} turns
  * red at its first assertion -- the UPDATE runs -- and
  * {@code ServiceRolePrivilegeIT} reports {@code item_addendum: holds UPDATE}.
@@ -131,7 +132,8 @@ class ItemAddendumIsolationIT {
 
     /**
      * The owner of the table is bound by the policy only under FORCE. RED
-     * PROBE: V34 without its FORCE line, and this case reads the second
+     * PROBE: {@code V4__items.sql} without the addenda's FORCE line, and this case
+     * reads the second
      * tenant's rows.
      */
     @Test

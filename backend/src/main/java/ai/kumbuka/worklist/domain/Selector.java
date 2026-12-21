@@ -88,7 +88,8 @@ public final class Selector {
      * to one selector, which is an identity statement arrived at by leniency.
      *
      * <p>Here rather than in the registry that uses it, because
-     * {@code ck_selector_token} in V6 is the same expression and the two must
+     * {@code ck_selector_token} in {@code V2__vocabulary_and_planning.sql} is the
+     * same expression and the two must
      * not drift: a Java check that accepted what the database rejects would
      * turn a refusal into a constraint violation, and the other way round
      * would let a token through that nothing can store.

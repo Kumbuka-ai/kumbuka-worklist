@@ -39,9 +39,9 @@ import java.util.UUID;
  *
  * <p>A key belongs to the caller that sent it: two callers who choose the same
  * key never collide on it. The ledger tells them apart by a digest of the
- * calling subject, which names neither (V37). A row written before V37
- * carries no caller; it speaks for its key to every caller in its scope until
- * it expires, as V25 kept it.
+ * calling subject, which names neither ({@code V2__vocabulary_and_planning.sql}).
+ * A row without a caller speaks for its key to every caller in its scope until
+ * it expires.
  */
 @ApplicationScoped
 @TenantBound

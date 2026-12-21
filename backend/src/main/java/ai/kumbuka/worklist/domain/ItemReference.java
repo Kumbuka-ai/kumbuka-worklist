@@ -55,10 +55,10 @@ import java.time.Instant;
  * <p><strong>Cancellation rather than deletion</strong> (REA-0011 D15): an
  * entry a list leaves out is cancelled and left standing, its status moved to
  * {@link #WITHDRAWN}, the stored word of the cancelled state, with when it
- * ended and who ended it (V35). Its label and its target are never
+ * ended and who ended it ({@code V4__items.sql}). Its label and its target are never
  * overwritten: an entry is matched by its content, and a different content is
  * a new row. The rows go only with the draft they belong to, when
- * {@code discard} deletes it (V33).
+ * {@code discard} deletes it ({@code V4__items.sql}).
  */
 @Entity
 @Table(name = "item_reference", schema = "worklist")
@@ -107,8 +107,7 @@ public class ItemReference extends TenantScoped {
     public Instant updatedAt;
 
     /**
-     * When the entry was cancelled. Absent on a living entry, and on one
-     * cancelled before V35 recorded it.
+     * When the entry was cancelled. Absent on a living entry.
      */
     @Column(name = "ended_at")
     public @Nullable Instant endedAt;

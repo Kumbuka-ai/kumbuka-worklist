@@ -65,7 +65,8 @@ class ForeignKeyShapeGuardIT {
 
     /**
      * A platform object's identity held by a row of this schema, as
-     * {@code table.column}: the tag of {@code platform.tag}, by which V26
+     * {@code table.column}: the tag of {@code platform.tag}, by which
+     * {@code V4__items.sql}
      * records an assignment (sprint/210). Named column by column, so a uuid
      * reference between two rows of this schema is still a defect.
      */

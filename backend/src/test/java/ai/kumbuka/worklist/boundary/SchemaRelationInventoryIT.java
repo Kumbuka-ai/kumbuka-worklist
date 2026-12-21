@@ -68,19 +68,22 @@ class SchemaRelationInventoryIT {
      * catalog is a check that the catalog agrees with itself.
      */
     private static final Set<String> EXPECTED_TABLES = Set.of(
-        // The item, from V4 of the store line; DELETE for discard (probe
+        // The item, from V4__items.sql; DELETE for discard (probe
         // fixture, database.grants).
         "item",
-        // The declared vocabularies, from V2. Two tables for one kind of
+        // The declared vocabularies, from V2__vocabulary_and_planning.sql. Two
+        // tables for one kind of
         // object, because the platform properties differ: a status carries the
         // four predicates, a relation type carries whether it blocks.
         "item_status", "relation_type",
-        // The item types and the versions of their schemas, from V3: the
+        // The item types and the versions of their schemas, from
+        // V3__item_types_and_schema_versions.sql: the
         // control fields of a version, its enumerations and their values;
         // SELECT and INSERT, and the columns activate moves.
         "item_type", "type_schema_version", "control_field", "enumeration",
         "enumeration_value",
-        // The acts of an item and the values they write, from V5: SELECT and
+        // The acts of an item and the values they write, from
+        // V5__acts_and_control_field_values.sql: SELECT and
         // INSERT alone; the projections of the values in force, the projected
         // columns updated and the members of a list deleted and written again;
         // the draft workspace, the one changeable place.
@@ -89,7 +92,7 @@ class SchemaRelationInventoryIT {
         // Identity: the declared head of an address, and both high-water marks.
         "selector", "number_space",
         // The item's satellites: an ordered list of external pointers, and the
-        // typed edge; DELETE since V33, for discard (probe fixture, database.grants).
+        // typed edge; DELETE for discard (probe fixture, database.grants).
         "item_reference", "item_relation",
         // The planning layer. Its tables are here and its verbs are not — a
         // planning layer added later would be a second replacement of the
@@ -98,26 +101,31 @@ class SchemaRelationInventoryIT {
         // The fourth view, ratified 2026-09-08. Its table carries the same
         // SELECT/INSERT/UPDATE the schema hands out to every other one.
         "workstream",
-        // What the scope decides. The lease's table `claim` of V4 is gone
-        // since V31 (RETIRED_TABLES).
+        // What the scope decides. The lease's table `claim` is gone
+        // (RETIRED_TABLES).
         "scope_setting", "view_preference",
-        // The ledger of spent idempotency keys (C10.4), from V25: the same
+        // The ledger of spent idempotency keys (C10.4), from
+        // V2__vocabulary_and_planning.sql: the same
         // SELECT/INSERT/UPDATE, and no DELETE -- an expired key is written over.
         "idempotency_key",
-        // The tags an item carries, from V26: the one table with DELETE, for
+        // The tags an item carries, from V4__items.sql: the one table with
+        // DELETE, for
         // tag_detach (probe fixture, database.grants).
         "item_tag",
-        // What a scope declares it uses, from V28: the same SELECT/INSERT/UPDATE,
+        // What a scope declares it uses, from V2__vocabulary_and_planning.sql:
+        // the same SELECT/INSERT/UPDATE,
         // and no DELETE -- no verb takes a usage back.
         "scope_usage",
-        // The acceptance criteria of an item, from V29: a criterion is
-        // withdrawn and keeps its number; DELETE since V33, only for the
+        // The acceptance criteria of an item, from V4__items.sql: a criterion
+        // is withdrawn and keeps its number; DELETE only for the
         // criteria of a discarded draft (probe fixture, database.grants).
         "item_criterion",
-        // The fulfilment ledger of an item, from V30: SELECT and INSERT and
+        // The fulfilment ledger of an item, from V4__items.sql: SELECT and
+        // INSERT and
         // nothing else (probe fixture, database.grants) -- append-only by grant.
         "item_fulfilment",
-        // The addenda of an item, from V34: SELECT and INSERT and nothing
+        // The addenda of an item, from V4__items.sql: SELECT and INSERT and
+        // nothing
         // else (probe fixture, database.grants) -- append-only by grant.
         "item_addendum",
         // The migrator's own record: no privilege for the runtime role, and
@@ -128,10 +136,13 @@ class SchemaRelationInventoryIT {
      * Every sequence this schema is supposed to have, by name: the one each
      * identity column owns, named by PostgreSQL after its table and column.
      *
-     * <p>{@code pk} of seven tables from V18; {@code id} of the ledger from
-     * V25; {@code pk} of the criteria, the fulfilment ledger and the addenda
-     * from V29, V30 and V34. The identities the tables of V1 to V17 carried as
-     * {@code id} were uuids without a sequence, and V20 dropped them.
+     * <p>{@code pk} of the declared vocabularies, the selectors and the
+     * counters from {@code V2__vocabulary_and_planning.sql}, {@code id} of the ledger
+     * from the same file; {@code pk} of the references, the criteria, the
+     * fulfilment ledger and the addenda from {@code V4__items.sql}; {@code id} of
+     * the tables of {@code V3__item_types_and_schema_versions.sql} and
+     * {@code V5__acts_and_control_field_values.sql}. The uuid identities
+     * the tables once carried as {@code id} had no sequence and are gone.
      */
     private static final Set<String> EXPECTED_SEQUENCES = Set.of(
         "item_status_pk_seq", "relation_type_pk_seq", "selector_pk_seq",
@@ -183,7 +194,7 @@ class SchemaRelationInventoryIT {
     /**
      * Tables this schema once had and must not have again, each by name.
      *
-     * <p>{@code claim}, the lease of V4, dropped by V31: the lease left the
+     * <p>{@code claim}, the lease's table: the lease left the
      * surface in the release before, and its store left after it. A table of
      * that name coming back is a relation with grants nobody decided, and a
      * holder store nothing on the surface reads. The catalog-derived check of

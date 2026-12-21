@@ -26,17 +26,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
- * V15's number-space backfill, observed at both halves.
+ * The number-space backfill of the earlier migration line, observed at both
+ * halves.
  *
  * <h2>Why the state is planted by hand</h2>
  *
  * Every fresh scope opened through the verb surface carries its scope-wide
  * counter — {@code SelectorRegistry.open} opens it with the view, so a
- * scope born through this test never falls into the shape V15 exists to
- * repair. To measure V15, the shape has to be constructed: the counter row
+ * scope born through this test never falls into the shape the backfill
+ * exists to repair. To measure the backfill, the shape has to be constructed: the counter row
  * is dropped from a freshly opened scope, so the next {@code create} refuses
  * with {@code SELECTOR_UNDECLARED} — the state the estate reported for the
- * {@code kumbuka} scope on 2026-09-12. The migration's SQL is then re-run
+ * {@code kumbuka} scope on 2026-09-12. The backfill's SQL is then re-run
  * against that scope alone, and the neighbouring {@code create} goes through.
  *
  * <h2>The two probes here</h2>
@@ -45,14 +46,14 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  *   <li>{@link #iteration_create_refuses_typed_when_the_scope_wide_row_is_missing}
  *       — Kriterium 3 red: without a scope-wide row, {@code allocate} refuses
  *       {@code SELECTOR_UNDECLARED}. Kriterium 4 green: the same call goes
- *       through after V15's DO$$-block runs against this scope, and the
+ *       through after the backfill's DO$$-block runs against this scope, and the
  *       first iteration is numbered 1.</li>
  *
  *   <li>{@link #milestone_high_water_mark_is_carried_forward_never_reset}
  *       — Kriterium 2 red: with the counter left at zero over an existing
  *       milestone (number 7), the next {@code create} would hand out a
  *       number already in use and the store's unique index refuses.
- *       Kriterium 2 green: V15's {@code GREATEST(counter, MAX(number))}
+ *       Kriterium 2 green: the backfill's {@code GREATEST(counter, MAX(number))}
  *       moves the mark to 7, and the next {@code create} lands at 8.</li>
  * </ol>
  */
@@ -96,7 +97,7 @@ class NumberSpaceBackfillIT {
                 + "SELECTOR_UNDECLARED — the property Kriterium 3 asserts")
             .isEqualTo(WorklistException.Reason.SELECTOR_UNDECLARED);
 
-        // GREEN HALF — V15's DO$$-block re-run against this one scope.
+        // GREEN HALF — the backfill's DO$$-block re-run against this one scope.
         runV15BackfillFor(scope);
 
         Map<String, Object> answer = iterations.create(scope, Map.of(
@@ -112,7 +113,7 @@ class NumberSpaceBackfillIT {
     @Test
     void milestone_high_water_mark_is_carried_forward_never_reset() throws SQLException {
         // The scope carries seven milestones, numbered 1..7. Planted directly
-        // so we can compare V15's carry-forward against the empty-table
+        // so we can compare the backfill's carry-forward against the empty-table
         // branch of the same SELECT.
         plantMilestoneAt(1);
         plantMilestoneAt(2);
@@ -122,10 +123,10 @@ class NumberSpaceBackfillIT {
         plantMilestoneAt(6);
         plantMilestoneAt(7);
 
-        // Simulate the shape V15 walks into: the counter has drifted to zero
+        // Simulate the shape the backfill walks into: the counter has drifted to zero
         // — either because the scope-wide row is missing (dropped below) or
         // because the mark stood at 0 while rows were planted through some
-        // other path. V15 has to notice the drift and lift the mark to 7.
+        // other path. The backfill has to notice the drift and lift the mark to 7.
         deleteNumberSpaceRows(Selector.MILESTONE);
 
         // RED HALF — with the counter reset to 0, the next create would try
@@ -140,7 +141,7 @@ class NumberSpaceBackfillIT {
                 + "out a number already in use — the red half of Kriterium 2")
             .isNotNull();
 
-        // Reset the state so V15 can lift the mark instead of resetting it.
+        // Reset the state so the backfill can lift the mark instead of resetting it.
         deleteNumberSpaceRows(Selector.MILESTONE);
         runV15BackfillFor(scope);
 
@@ -216,20 +217,20 @@ class NumberSpaceBackfillIT {
     }
 
     /**
-     * The behaviour of V15, run against ONE scope so its effect is
+     * The behaviour of the backfill, run against ONE scope so its effect is
      * observable in this suite. The two selectors are walked exactly as
-     * the migration walks them: for each, the scope-wide row is inserted
+     * the backfill walked them: for each, the scope-wide row is inserted
      * with the carried-forward mark when missing.
      *
-     * <p>The replay runs against the schema after V20, where a counter row
-     * names its selector by surrogate (ADR-0042) and V17 had already dropped
+     * <p>The replay runs against the current schema, where a counter row
+     * names its selector by surrogate (ADR-0042) and carries no
      * {@code number_space.workstream_id}. Every counter row is scope-wide
      * there, so "the scope-wide row" is simply the selector's row, and
-     * V15's closing DELETE of per-workstream duplicates has no shape left to
-     * act on — it is not replayed. V15 itself is applied and stays as it is.
+     * the backfill's closing DELETE of per-workstream duplicates has no shape
+     * left to act on — it is not replayed.
      *
      * <p>Not a {@code DO $$} block: PostgreSQL rejects bind parameters
-     * inside one, and the migration's body is faithful either way.
+     * inside one, and the backfill's body is faithful either way.
      */
     private void runV15BackfillFor(UUID targetScope) throws SQLException {
         try (Connection c = Db.asMigrator()) {

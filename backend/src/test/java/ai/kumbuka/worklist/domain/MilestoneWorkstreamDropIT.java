@@ -1,3 +1,10 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
 package ai.kumbuka.worklist.domain;
 
 import ai.kumbuka.worklist.tenancy.Db;
@@ -13,13 +20,13 @@ import java.sql.SQLException;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * V17 drops the dead milestone-workstream columns, and only those.
+ * The dead milestone-workstream columns are gone, and only those.
  *
- * <p>V12 retracted the milestone-workstream edge (TAR-0002 section 4) and
- * marked {@code milestone.workstream_id} and {@code number_space.workstream_id}
- * DEAD; V17 drops both together with their composite foreign keys. The
+ * <p>The milestone-workstream edge was retracted (TAR-0002 section 4), and
+ * {@code milestone.workstream_id} and {@code number_space.workstream_id}
+ * went with it together with their composite foreign keys. The
  * item's workstream reference expresses a different invariant — an item
- * belongs to exactly one workstream — and must survive; since V20 it is held
+ * belongs to exactly one workstream — and must survive; it is held
  * by {@code item.workstream_number} alone. A drop that took it
  * along would leave every item without its workstream, and nothing else in
  * the suite reads the catalogue to notice.

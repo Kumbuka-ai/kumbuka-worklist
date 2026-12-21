@@ -413,7 +413,7 @@ public class ItemService {
         // The workstream is mandatory — ratified 2026-09-08. If the caller
         // named one, use it (existence, refusal on withdrawn); if not, fall
         // to the scope's default. The store refuses an item without one too
-        // (`item.workstream_number` is NOT NULL since V19); this branch is
+        // (`item.workstream_number` is NOT NULL, V4__items.sql); this branch is
         // what makes such an item inexpressible from the outside, so the
         // caller meets a named refusal rather than a constraint violation.
         Workstream workstream = resolveWorkstream(scopeId,
@@ -1563,7 +1563,7 @@ public class ItemService {
                 WorklistException.Reason.INVALID_VALUE,
                 List.of(field.path()));
         }
-        // V12 (2026-09-09) retracts the milestone-workstream edge:
+        // The milestone-workstream edge is retracted (2026-09-09):
         // TAR-0002 section 4 states "none of the three carries an edge
         // to another", and REQ-0148 is marked obsolete. An item's
         // milestone is unconstrained by the item's workstream — several
@@ -1619,7 +1619,7 @@ public class ItemService {
      * field: the platform's identity is not what a reader ever sees any
      * more. Setting checks existence and refuses a withdrawn one. A
      * milestone the item carries is unaffected: several workstreams reach
-     * one milestone together (TAR-0002 section 4, V12).
+     * one milestone together (TAR-0002 section 4).
      */
     private boolean applyWorkstream(Item item, @Nullable Object held, Field field,
             @Nullable Object value) {
@@ -1641,7 +1641,7 @@ public class ItemService {
      * Resolve a workstream at item-create time.
      *
      * <p>Named by TOKEN → look up + refuse-withdrawn. Absent → the scope's
-     * default. A withdrawn default would be a defect V8 rules out and
+     * default. A withdrawn default would be a defect the service rules out and
      * {@code WorkstreamService.withdraw} refuses; the branch below trusts
      * that. A uuid is a typed refusal.
      */
@@ -1767,7 +1767,8 @@ public class ItemService {
      * cancelled one is a new row beside it.
      *
      * <p><strong>Ordered in four flushes</strong>, because the partial unique
-     * index of V20 holds one living row per ordinal at every statement, and a
+     * index {@code uq_item_reference_ordinal} of {@code V4__items.sql} holds one
+     * living row per ordinal at every statement, and a
      * flush writes its inserts before its updates. The cancelled rows leave
      * the index first; a living row that moves is parked above every ordinal
      * in use, then set to its place; the new rows are inserted last, into
@@ -1814,7 +1815,7 @@ public class ItemService {
      * Moves each living reference the plan keeps to its place in the wanted
      * list, and reports whether any moved. A row that moves is parked above
      * every ordinal in use first, so that no two living rows share one at any
-     * statement (the partial unique index of V20).
+     * statement (the partial unique index of {@code V4__items.sql}).
      */
     private boolean moveLiving(List<ItemReference> living, ItemFields.ReferencePlan plan,
             java.time.Instant now) {
@@ -1879,7 +1880,8 @@ public class ItemService {
      *
      * <p>Two writers on one item meet at the item's lock and conflict token
      * before they reach this method, so the next identifier is read and
-     * issued by one of them at a time; the unique index of V29 over every
+     * issued by one of them at a time; the unique index of {@code V4__items.sql}
+     * over every
      * criterion of the item is the second line.
      *
      * <p>A read answer sent back as it came names every living criterion with

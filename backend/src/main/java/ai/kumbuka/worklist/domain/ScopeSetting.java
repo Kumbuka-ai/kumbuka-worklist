@@ -34,10 +34,11 @@ import java.util.UUID;
  * platform constants of REA-0011 D9, held in {@link PlanningService} and
  * configurable nowhere.
  *
- * <p>The four cardinality columns V4 created ({@code max_planned_iterations},
+ * <p>The four cardinality columns of {@code V2__vocabulary_and_planning.sql}
+ * ({@code max_planned_iterations},
  * {@code warn_planned_iterations}, {@code max_memberships_per_iteration},
  * {@code warn_memberships_per_iteration}) still stand in the table and are
- * deliberately not mapped: the previous image reads them, and V32 gives them
+ * deliberately not mapped: the previous image reads them, and the store gives them
  * defaults equal to the constants, so a row this entity writes without them
  * reads to the previous image with the bounds of D9. They are removed in a
  * later release.

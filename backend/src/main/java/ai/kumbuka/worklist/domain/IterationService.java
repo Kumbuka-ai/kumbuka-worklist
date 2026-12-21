@@ -76,9 +76,10 @@ public class IterationService extends PlanningService {
 
 
     /**
-     * The write-path cap on the title, matching the check constraint V16
-     * carries on the column. Two hundred characters, the same ceiling
-     * {@code item.title} and {@code milestone.title} carry from V7.
+     * The write-path cap on the title, matching the check constraint
+     * {@code V2__vocabulary_and_planning.sql} carries on the column. Two hundred
+     * characters, the same ceiling {@code item.title} and {@code milestone.title}
+     * carry.
      */
     static final int TITLE_MAX = 200;
 

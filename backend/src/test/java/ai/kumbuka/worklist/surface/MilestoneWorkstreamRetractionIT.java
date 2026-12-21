@@ -46,7 +46,7 @@ import static org.hamcrest.Matchers.nullValue;
  *
  * <h2>What went wrong, and what this suite is therefore about</h2>
  *
- * V12 retracted the milestone-workstream edge in the database on 2026-09-09 —
+ * The milestone-workstream edge was retracted in the database on 2026-09-09 —
  * TAR-0002 section 4 (accepted) says a milestone belongs to no workstream, and
  * REQ-0148 is obsolete. The SURFACE kept the field for nineteen days. It came
  * back in every milestone answer carrying a workstream token, and a write on it

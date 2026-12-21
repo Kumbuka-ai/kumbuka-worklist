@@ -70,7 +70,7 @@ class SchemaConstraintIT {
 
     /**
      * Fixture items take distinct numbers: an item's number is unique in its
-     * scope (V18), and every test of this class writes into the one scope.
+     * scope ({@code V4__items.sql}), and every test of this class writes into the one scope.
      * Started well clear of the numbers the probes choose themselves.
      */
     private static final AtomicLong NEXT_NUMBER = new AtomicLong(1000);
@@ -189,8 +189,8 @@ class SchemaConstraintIT {
      *
      * <p>ADR-0042 makes {@code (tenant_id, scope_id, number)} the target of
      * every key onto an item, so the number alone has to name one item in a
-     * scope. V18 replaced the rule this probe asserted before, that two
-     * selectors may share a number; V20 dropped the item's selector.
+     * scope. That replaced the rule this probe asserted before, that two
+     * selectors may share a number; the item carries no selector any more.
      */
     @Test
     void an_items_number_is_unique_in_its_scope()
@@ -430,7 +430,7 @@ class SchemaConstraintIT {
      *
      * <p>This case once asserted that the table refused a lease without a
      * positive duration. The lease left the surface first and its store left
-     * after it, by V31; what the schema holds now is that no relation named
+     * after it; what the schema holds now is that no relation named
      * {@code worklist.claim} exists, and that none of the table's constraints,
      * its index or its policy were left behind under their names.
      *
@@ -487,12 +487,13 @@ class SchemaConstraintIT {
      * Exactly one counter per view in a scope, none without a key, and none
      * for a view that is not one of the four.
      *
-     * <p>Since V24 the counter's key is {@code (tenant_id, scope_id, view)},
+     * <p>The counter's key is {@code (tenant_id, scope_id, view)},
      * unique by {@code uq_number_space_view} and bounded by
-     * {@code ck_number_space_view}. The selector key of V20,
+     * {@code ck_number_space_view} ({@code V2__vocabulary_and_planning.sql}). The selector key,
      * {@code uq_number_space_selector}, stands beside it until the contraction
      * release; the counters below are written the way the previous image
-     * writes them, by selector alone, and the V24 trigger fills the view.
+     * writes them, by selector alone, and the trigger of
+     * {@code V1__schema_and_roles.sql} fills the view.
      */
     @Test
     void a_scope_holds_exactly_one_counter_per_view() throws SQLException {
@@ -542,17 +543,17 @@ class SchemaConstraintIT {
     }
 
     // ==================================================================
-    // V7: the address is mandatory, and text fields carry an upper bound.
+    // The address is mandatory, and text fields carry an upper bound.
     // ==================================================================
 
     /**
      * An item's address is its number in its scope, and the store holds no
      * selector beside it.
      *
-     * <p>Through V18 an item carried the selector its number was drawn under,
-     * and this probe watched a missing one refused; V19 filled it from the
-     * view selector {@code item}, the only one any verb ever gave an item.
-     * V20 drops the column (ADR-0042 stage R3): the number is unique within
+     * <p>An item once carried the selector its number was drawn under, and
+     * this probe watched a missing one refused; it was always the view
+     * selector {@code item}, the only one any verb ever gave an item. The
+     * column is gone (ADR-0042 stage R3): the number is unique within
      * the scope and is the address, so a selector beside it would be a second
      * statement of the same fact.
      */

@@ -55,7 +55,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  *
  * <h2>The red probe</h2>
  *
- * Without {@code FORCE ROW LEVEL SECURITY} in V26 the owner bound to the probe
+ * Without {@code FORCE ROW LEVEL SECURITY} on {@code item_tag} in
+ * {@code V4__items.sql} the owner bound to the probe
  * tenant reads the second tenant's row, and {@link
  * #the_owner_bound_to_one_tenant_reads_no_assignment_of_another} turns red.
  * Without the policy, row-level security stays on with nothing admitting a
@@ -148,7 +149,8 @@ class ItemTagIsolationIT {
 
     /**
      * The owner of the table is bound by the policy only under FORCE. RED
-     * PROBE: V26 without its FORCE line, and this case reads the second
+     * PROBE: {@code V4__items.sql} without the FORCE line of {@code item_tag}, and
+     * this case reads the second
      * tenant's row.
      */
     @Test

@@ -41,7 +41,8 @@ import java.util.UUID;
  *
  * Every scope opens with a default workstream. It admits no rename and no
  * withdrawal — the service refuses both by the {@link #isDefault} flag —
- * and a partial unique index in V8 fixes that a scope has at most one.
+ * and the partial unique index {@code uq_workstream_default_per_scope} in
+ * {@code V2__vocabulary_and_planning.sql} fixes that a scope has at most one.
  *
  * <h2>Numbering is the same mechanism as the other three views</h2>
  *
@@ -82,7 +83,7 @@ public class Workstream extends AggregateRoot {
     /**
      * Allocated from the workstream selector's number space and never reused.
      *
-     * <p>The default carries {@code 1} by convention of V8; further
+     * <p>The default carries {@code 1} by convention; further
      * workstreams draw from the counter through
      * {@link SelectorRegistry#allocate}.
      */

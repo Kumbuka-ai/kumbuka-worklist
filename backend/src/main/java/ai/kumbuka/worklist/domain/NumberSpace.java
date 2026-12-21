@@ -76,27 +76,29 @@ public class NumberSpace extends TenantScoped {
      *
      * <p>Immutable and never null: a counter belongs to one view and does
      * not migrate between address spaces. Together with the scope it is the
-     * counter's key (V24); there is one counter per view and scope.
+     * counter's key ({@code V2__vocabulary_and_planning.sql}); there is one
+     * counter per view and scope.
      *
      * <p>The store still carries {@code selector_pk} beside it until the
      * contraction release. It is not mapped: the repository names it nowhere,
-     * and the trigger of V24 fills it from this column on every insert, so the
+     * and the trigger {@code number_space_fills_view_and_selector}
+     * ({@code V1__schema_and_roles.sql}) fills it from this column on every insert, so the
      * previous image still finds the selector its counters hang on.
      */
     @Column(name = "view", updatable = false, nullable = false)
     public String view;
 
     // No workstream. There was one counter shape per (scope, workstream) for
-    // the `milestone` selector between 2026-09-08 and V12; V12 moved every
-    // milestone counter back to scope-wide, replaced the two partial unique
-    // indexes with the single `uq_number_space_selector (tenant, scope,
-    // selector)` and marked `number_space.workstream_id` DEAD. Every counter
+    // the `milestone` selector between 2026-09-08 and 2026-09-09; then every
+    // milestone counter went back to scope-wide, under the single
+    // `uq_number_space_selector (tenant, scope, selector)`
+    // (V2__vocabulary_and_planning.sql). Every counter
     // now takes one shape, so there is nothing for a discriminator to
     // discriminate.
     //
     // The column was unmapped first, for the reason the milestone's was:
-    // while a deployed image selected it, its DROP was not available. V17
-    // dropped both columns and their foreign keys.
+    // while a deployed image selected it, its DROP was not available. Both
+    // columns and their foreign keys are gone since.
 
     /**
      * The highest number ever handed out in this space. Zero means none has

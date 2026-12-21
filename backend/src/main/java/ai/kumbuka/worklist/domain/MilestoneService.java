@@ -65,16 +65,20 @@ public class MilestoneService extends PlanningService {
 
     /**
      * The write-path caps on the three text fields, matching the check
-     * constraints V7 carries on the columns. A value over the cap is refused
+     * constraints {@code V2__vocabulary_and_planning.sql} carries on the columns.
+     * A value over the cap is refused
      * at both layers — here as a typed refusal, at the flush as a constraint
      * violation — and the two must not disagree.
      */
     static final int TITLE_MAX = 200;
 
-    /** Matching {@code ck_milestone_vision_length} from V7. */
+    /** Matching {@code ck_milestone_vision_length} from {@code V2__vocabulary_and_planning.sql}. */
     static final int VISION_MAX = 200;
 
-    /** Matching {@code ck_milestone_mission_length} from V7. */
+    /**
+     * Matching {@code ck_milestone_mission_length} from
+     * {@code V2__vocabulary_and_planning.sql}.
+     */
     static final int MISSION_MAX = 1500;
 
     /** The argument a refusal about the addressed milestone names (DEC-0043 R18). */
@@ -82,7 +86,8 @@ public class MilestoneService extends PlanningService {
 
     /**
      * The number spaces the views allocate from are this registry's, one per
-     * view and scope (V24), and the milestone view's is the one this allocator
+     * view and scope ({@code V2__vocabulary_and_planning.sql}), and the
+     * milestone view's is the one this allocator
      * reads.
      */
     @Inject SelectorRegistry selectors;
@@ -343,7 +348,8 @@ public class MilestoneService extends PlanningService {
      * A marker is a position and not a goal, so it carries neither a vision
      * nor a mission.
      *
-     * <p>Checked here as a typed refusal because V4 checks it as a
+     * <p>Checked here as a typed refusal because
+     * {@code V2__vocabulary_and_planning.sql} checks it as a
      * constraint, and a constraint violation arrives at flush, under JTA,
      * outside the typed refusal model — which is how a refusal becomes a 500.
      * The constraint stays: it is the mechanism, and this is the message.
@@ -422,7 +428,7 @@ public class MilestoneService extends PlanningService {
         fields.put(Field.MISSION.canonicalName(), milestone.mission);
         fields.put(Field.RANK.canonicalName(), milestone.rank);
         // No `workstream`. Retracted from the milestone on 2026-09-28: the
-        // edge itself went in V12, and the field stayed answerable for
+        // edge itself went on 2026-09-09, and the field stayed answerable for
         // nineteen days after it — which is how a caller came to file
         // milestones per workstream and build on the conclusion.
         // `Field.RETRACTED` carries the sentence one who still sends it gets.

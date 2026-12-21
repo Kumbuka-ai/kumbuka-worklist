@@ -44,10 +44,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *
  * <h2>What this case was</h2>
  *
- * It was the probe of the data migration of V33 of the line of wave B, which
- * placed the items a store held before it by their status. The store line
+ * It was the probe of the data migration of the line of wave B that
+ * introduced the phase, which placed the items a store held before it by
+ * their status. The store line
  * that replaced that line starts on an empty schema and migrates no data
- * (REA-0019 section 4), so no migration places an item any more; what V33
+ * (REA-0019 section 4), so no migration places an item any more; what that
+ * migration
  * made true -- the four phases, the default of the column, the generated
  * phase of a status -- the line carries from its first version, and that is
  * what this case probes now.

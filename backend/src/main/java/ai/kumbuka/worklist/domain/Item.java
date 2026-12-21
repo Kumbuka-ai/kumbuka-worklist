@@ -148,8 +148,8 @@ public class Item extends AggregateRoot {
      * The phase, as its token ({@link Phase#token()}). Written by the
      * transitions and by nothing else; read through {@link #phase()}.
      *
-     * <p>The column defaults to {@code open} for the image before V33, which
-     * inserts without it (N-1); this image writes it on every insert.
+     * <p>The column defaults to {@code open} ({@code V4__items.sql}) for an
+     * image that inserts without it (N-1); this image writes it on every insert.
      */
     @Column(name = "phase", nullable = false)
     public String phaseToken = Phase.OPEN.token();
@@ -176,7 +176,7 @@ public class Item extends AggregateRoot {
     public @Nullable Long milestoneNumber;
 
     /**
-     * The workstream this item belongs to. Mandatory, once V10 lands.
+     * The workstream this item belongs to. Mandatory.
      *
      * <p>Ratified 2026-09-08: an item carries a workstream as an
      * obligation, and a milestone reference on this item — if it carries
@@ -184,8 +184,8 @@ public class Item extends AggregateRoot {
      * by {@code ItemService}, not by a database constraint, because the
      * check spans two tables and a check constraint cannot join.
      *
-     * <p>The column is NOT NULL since V19, which narrows it after V18 added
-     * it nullable and backfilled it. The mapping does not repeat that with
+     * <p>The column is NOT NULL ({@code V4__items.sql}). The mapping does not
+     * repeat that with
      * {@code nullable = false}; the NOT NULL is the database's, and
      * {@code ItemService} sees to it that a create always names a
      * workstream, falling back to the scope's default.
@@ -287,7 +287,8 @@ public class Item extends AggregateRoot {
     /**
      * The phase this item is in.
      *
-     * @throws IllegalStateException for a token the column's CHECK of V33
+     * @throws IllegalStateException for a token the column's CHECK in
+     *         {@code V4__items.sql}
      *         refuses, which no row can carry
      */
     public Phase phase() {

@@ -98,8 +98,8 @@ class ItemDomainIsolationIT {
         "milestone", "iteration", "iteration_membership",
         // The fourth view, ratified 2026-09-08.
         "workstream",
-        // What the scope decides. The lease's table `claim` is dropped by
-        // V31; its absence is asserted by SchemaConstraintIT and
+        // What the scope decides. The lease's table `claim` is gone; its
+        // absence is asserted by SchemaConstraintIT and
         // SchemaRelationInventoryIT.
         "scope_setting", "view_preference");
 
@@ -297,7 +297,8 @@ class ItemDomainIsolationIT {
 
     /**
      * The relations of this domain a draft's {@code discard} deletes from
-     * (V33): its references and its relations. Every other relation listed in
+     * ({@code V4__items.sql}): its references and its relations. Every other relation
+     * listed in
      * {@link #DOMAIN_TABLES} grants no DELETE.
      */
     private static final List<String> DELETED_WITH_A_DRAFT =
@@ -431,7 +432,7 @@ class ItemDomainIsolationIT {
      * tenant.
      *
      * <p>Exactly one, because the read half counts. The two items the edge
-     * needs are not counted — {@code item} comes from V1 and its isolation is
+     * needs are not counted — {@code item}'s isolation is
      * asserted by the conformance kit's {@code RowLevelSecurityProbe}, which is why it is not in
      * the list.
      */
@@ -466,8 +467,8 @@ class ItemDomainIsolationIT {
                 """)) {
             st.setObject(1, tenant);
             st.setObject(2, SCOPE);
-            // A view, because a counter under it must name one of the four
-            // since V24; the tenants are fresh per method, so the token
+            // A view, because a counter under it must name one of the four;
+            // the tenants are fresh per method, so the token
             // cannot collide.
             st.setString(3, ai.kumbuka.worklist.domain.Selector.ITEM);
             return returnedPk(st);
@@ -713,7 +714,8 @@ class ItemDomainIsolationIT {
     /**
      * A selector token the check constraints accept, unique per call.
      *
-     * <p>Lower case, because the form constraint says so since V6. It is
+     * <p>Lower case, because the form constraint of {@code V2__vocabulary_and_planning.sql}
+     * says so. It is
      * deliberately not one of the views: what this class plants are rows
      * to prove isolation on, and the constraint checks FORM only — which view
      * tokens a deployment admits is the domain's refusal and not the database's.

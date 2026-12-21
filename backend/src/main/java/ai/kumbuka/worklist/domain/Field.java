@@ -138,7 +138,8 @@ public enum Field {
      *
      * <p>The item carries {@link #CHANGED_AT} instead, as the target schema
      * names it. The inconsistency is known and is not levelled here: a
-     * uniform name would mean rewriting a column V4 created, and what it
+     * uniform name would mean rewriting a column of {@code V4__items.sql}, and
+     * what it
      * would buy is tidiness.
      */
     UPDATED_AT("updated_at",
@@ -390,10 +391,10 @@ public enum Field {
      *
      * <p>Ratified 2026-09-08. An item carries a workstream as an
      * OBLIGATION: created without it, the create resolves the scope's
-     * default, and V10 turns the column NOT NULL.
+     * default, and the column is NOT NULL ({@code V4__items.sql}).
      *
      * <p><strong>A milestone carries none.</strong> It did between
-     * 2026-09-08 and V12, and the edge was retracted — TAR-0002 section 4
+     * 2026-09-08 and 2026-09-09, and the edge was retracted — TAR-0002 section 4
      * (accepted) states that a milestone belongs to no workstream, and
      * REQ-0148 is obsolete for the same reason. The name is therefore in
      * {@link #RETRACTED} for a milestone rather than merely absent from
@@ -612,7 +613,7 @@ public enum Field {
      */
     // A milestone belongs to no workstream, and several workstreams reach one
     // milestone together (TAR-0002 section 4). The edge was retracted in the
-    // database by V12 and is off the surface too; the edge that stands is the
+    // database and is off the surface too; the edge that stands is the
     // item's. The sentence a caller reads is the catalogue's FIELD_RETRACTED.
     private static final Map<Addressed, Set<String>> RETRACTED = Map.of(
         MILESTONE, Set.of("workstream"));
