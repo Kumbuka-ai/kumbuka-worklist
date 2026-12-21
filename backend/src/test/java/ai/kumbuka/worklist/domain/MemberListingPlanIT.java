@@ -77,7 +77,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * tenant, and one item of it as the template of the rest. The rows of the
  * generator are planted by SQL as the container's superuser, each tenant's
  * under its own tenant and scope, consistently with the store and under its
- * keys: per item a copy of the template under a new number, its intake act,
+ * keys: per item a copy of the template under a new number, created a minute
+ * after the one before and, as a new item, changed at that instant with the
+ * conflict token it renders to, its intake act,
  * per field a list of that act -- also an empty one -- with its elements, and
  * the members of the list in force, which are the elements of that list, with
  * the copies of the type, the number and the field. The drawn shape goes to a
@@ -112,6 +114,10 @@ class MemberListingPlanIT {
     private static final long SEED = 239;
     private static final long FIRST_PLANTED = 100_000;
     private static final int PAGE = 50;
+
+    /** The instant the planted item {@code g} is created at, a minute after the one before. */
+    private static final String PLANTED_AT =
+        "timestamptz '2026-01-01 00:00:00+00' + g * interval '1 minute'";
 
     /** The seven types of the community part, in the order of DEC-0060/C1. */
     private static final List<String> TYPES = List.of("boolean", "number", "date", "text",
@@ -421,8 +427,11 @@ class MemberListingPlanIT {
                 + columns.stream().map(column -> switch (column) {
                     case "id" -> "gen_random_uuid()";
                     case "number" -> FIRST_PLANTED + " + g";
-                    case "created_at" ->
-                        "timestamptz '2026-01-01 00:00:00+00' + g * interval '1 minute'";
+                    // As a new item carries them: changed when created, and the
+                    // conflict token that instant as the service renders it.
+                    case "created_at", "changed_at" -> PLANTED_AT;
+                    case "conflict_token" -> "to_char((" + PLANTED_AT
+                        + ") AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')";
                     default -> "t." + column;
                 }).collect(Collectors.joining(", "))
                 + " FROM worklist.item t, generate_series(1, " + objects + ") g "

@@ -21,6 +21,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -257,9 +258,22 @@ class McpProjectionIT {
         // The item's phase moves through the transitions (REA-0011 D1): it
         // takes a type, starts, returns with a reason, and closes.
         itemToken = call("update", Map.of("address", item, "conflict_token", itemToken,
-            "fields", Map.of("type", "task")))
+            "fields", Map.of("type", "task", "values", Map.of("estimate", "two days"))))
             .body("result.isError", is(false))
             .extract().path("result.structuredContent.fields.conflict_token");
+
+        // The type brought the item its first act, which wrote the estimate:
+        // its history holds that act alone (REA-0019 D7).
+        List<Map<String, Object>> history = call("history", Map.of("address", item,
+                "field", "estimate"))
+            .body("result.isError", is(false))
+            .extract().path("result.structuredContent.objects");
+        assertThat(history).as("one entry, the act of the type").hasSize(1);
+        Map<String, Object> entry = history.get(0);
+        assertThat(entry).containsEntry("act", 1).containsEntry("kind", "retype")
+            .containsEntry("actor", SurfaceFixture.MEMBER).containsEntry("value", "two days");
+        assertThat(Instant.parse(String.valueOf(entry.get("at"))))
+            .as("the time of the act, an instant").isNotNull();
         itemToken = call("start", Map.of("address", item, "conflict_token", itemToken,
                 "status", running))
             .body("result.isError", is(false))

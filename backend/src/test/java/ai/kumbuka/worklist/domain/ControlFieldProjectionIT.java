@@ -57,7 +57,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>RED STATE, planted on every build: a projected value moved by the runtime
  * role, which holds UPDATE on the projected columns, makes the rebuild differ
- * within that transaction, which is then rolled back. Before the history read,
+ * within that transaction, which is then rolled back; so does a member of a
+ * list in force the runtime role deletes, the one change it may make to the
+ * members. Before the history read,
  * the case of the two acts fails at the history.
  */
 @QuarkusTest
@@ -172,6 +174,35 @@ class ControlFieldProjectionIT {
             c.rollback();
             assertThat(rebuiltValues(c, p1)).as("and rolled back, none")
                 .isEqualTo(projectedValues(c, p1));
+            c.rollback();
+        }
+    }
+
+    @Test
+    void a_member_taken_out_of_the_store_makes_the_rebuild_of_the_members_differ()
+            throws Exception {
+        try (Connection c = Db.asService()) {
+            Db.bindTenant(c, tenant());
+            UUID p1 = itemId(c, "P1");
+            assertThat(rebuiltMembers(c, p1)).isEqualTo(projectedMembers(c, p1));
+            // The runtime role holds no UPDATE on the members, only INSERT and
+            // DELETE: the drift it can make is a member missing.
+            try (PreparedStatement taken = c.prepareStatement("DELETE FROM "
+                    + "worklist.item_field_member WHERE item_id = ? "
+                    + "AND field_name = 'many_number' AND ordinal = (SELECT min(ordinal) "
+                    + "FROM worklist.item_field_member WHERE item_id = ? "
+                    + "AND field_name = 'many_number')")) {
+                taken.setObject(1, p1);
+                taken.setObject(2, p1);
+                assertThat(taken.executeUpdate()).isEqualTo(1);
+            }
+            assertThat(rebuiltMembers(c, p1))
+                .as("RED STATE, planted: a member the list in force holds and the store lacks "
+                    + "is a difference")
+                .isNotEqualTo(projectedMembers(c, p1));
+            c.rollback();
+            assertThat(rebuiltMembers(c, p1)).as("and rolled back, none")
+                .isEqualTo(projectedMembers(c, p1));
             c.rollback();
         }
     }

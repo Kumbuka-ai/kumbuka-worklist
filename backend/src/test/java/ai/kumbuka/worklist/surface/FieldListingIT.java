@@ -24,6 +24,7 @@ import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
+import org.jboss.logging.Logger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -56,7 +57,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>B2: mixed "x7";</li>
  *   <li>D1: a draft of alpha whose workspace holds size 5, which is no value in force.</li>
  * </ul>
- * A second scope of this tenant and the same scope of another tenant each hold
+ * Two more types hold no item and have a second version each: {@code charlie}
+ * declares the numbers {@code pace} and {@code beat} in force, and a draft of
+ * it declares {@code pace} as a list of numbers, {@code beat} as a text and the
+ * text {@code sketch}, which no other version declares; {@code delta} declared
+ * the number {@code tempo} in its first version and declares it as a date in
+ * its second, in force. A sort by any of the three is refused, a filter by
+ * {@code sketch} taken.
+ *
+ * <p>A second scope of this tenant and the same scope of another tenant each hold
  * an item of alpha with size 5 and tags x, which no answer here may carry.
  *
  * <p>The values a refusal is provoked with are sentinels no other text of the
@@ -87,6 +96,8 @@ class FieldListingIT {
 
     private static final String ALPHA = "alpha";
     private static final String BRAVO = "bravo";
+    private static final String CHARLIE = "charlie";
+    private static final String DELTA = "delta";
 
     private static final String UNKNOWN = "sentinel_listing_field";
     private static final String UNREADABLE = "sentinel-listing-value";
@@ -131,6 +142,15 @@ class FieldListingIT {
             .body(Map.of("title", "D1", "type", ALPHA, "values", values("size", 5)))
             .post("/api/" + SLUG + "/" + Selector.ITEM);
         assertThat(draft.statusCode()).as(draft.asString()).isEqualTo(201);
+
+        ControlFields.inForce(SLUG, CHARLIE, Schemas.version(Schemas.optional("pace", "number"),
+            Schemas.optional("beat", "number")));
+        defined(CHARLIE, Schemas.version(Schemas.field("pace", "number", true, false, null),
+            Schemas.optional("beat", "text"), Schemas.optional("sketch", "text")));
+        ControlFields.inForce(SLUG, DELTA, Schemas.version(Schemas.optional("tempo", "number")));
+        defined(DELTA, Schemas.version(Schemas.optional("tempo", "date")));
+        Response activated = ControlFields.activate(SLUG, DELTA, 2);
+        assertThat(activated.statusCode()).as(activated.asString()).isEqualTo(200);
 
         ControlFields.inForce(OTHER_SLUG, ALPHA, alpha());
         intake(OTHER_SLUG, "elsewhere", ALPHA, values("size", 5, "tags", List.of("x")));
@@ -236,6 +256,8 @@ class FieldListingIT {
         Response mcp = Mcp.call("worklist_query", Map.of("scope", SLUG,
             "selector", Selector.ITEM, "filter", Map.of("fields." + UNKNOWN, UNREADABLE)));
         assertThat(Mcp.reason(mcp)).isEqualTo("PREDICATE_UNKNOWN");
+        assertThat(mcpOffenders(mcp)).as("over MCP, the argument is named")
+            .containsExactly("filter");
         assertThat(mcp.asString()).doesNotContain(UNKNOWN).doesNotContain(UNREADABLE);
     }
 
@@ -250,11 +272,14 @@ class FieldListingIT {
             assertThat(rest.jsonPath().getList("data.offenders", String.class))
                 .containsExactly("filter.fields." + field);
             assertThat(rest.asString()).doesNotContain(UNREADABLE);
+
+            Response mcp = Mcp.call("worklist_query", Map.of("scope", SLUG,
+                "selector", Selector.ITEM, "filter", Map.of("fields." + field, UNREADABLE)));
+            assertThat(Mcp.reason(mcp)).as("fields.%s over MCP: %s", field, mcp.asString())
+                .isEqualTo("ARGUMENT_INVALID");
+            assertThat(mcpOffenders(mcp)).containsExactly("filter.fields." + field);
+            assertThat(mcp.asString()).doesNotContain(UNREADABLE);
         }
-        Response mcp = Mcp.call("worklist_query", Map.of("scope", SLUG,
-            "selector", Selector.ITEM, "filter", Map.of("fields.due", UNREADABLE)));
-        assertThat(Mcp.reason(mcp)).isEqualTo("ARGUMENT_INVALID");
-        assertThat(mcp.asString()).doesNotContain(UNREADABLE);
     }
 
     @Test
@@ -268,6 +293,17 @@ class FieldListingIT {
             "selector", Selector.ITEM, "sort", "fields.tags")))).isEqualTo("SORT_UNDECLARED");
     }
 
+    @Test
+    void every_version_of_every_item_type_decides_a_sort_and_a_draft_declares_a_filter() {
+        assertSortRefused("fields.pace", List.of("sort", "fields.pace"));
+        assertSortRefused("fields.beat", List.of("sort"));
+        assertSortRefused("fields.tempo", List.of("sort"));
+        assertThat(rest(Map.of("filter.fields.sketch", "drafted")))
+            .as("a name only a draft declares filters, and no item holds it").isEmpty();
+        assertThat(mcp(Map.of("fields.sketch", "drafted"), null, null)).isEmpty();
+    }
+
+    /** A sort refused over REST and over MCP alike, naming the offenders given. */
     private static void assertSortRefused(String sort, List<String> offenders) {
         Response refused = given().queryParam("sort", sort).get(collection());
         assertThat(refused.statusCode()).as("%s: %s", sort, refused.asString()).isEqualTo(400);
@@ -275,6 +311,19 @@ class FieldListingIT {
         assertThat(refused.jsonPath().getList("data.offenders", String.class))
             .as(sort).containsExactlyElementsOf(offenders);
         assertThat(refused.asString()).doesNotContain(UNKNOWN);
+
+        Response mcp = Mcp.call("worklist_query", Map.of("scope", SLUG,
+            "selector", Selector.ITEM, "sort", sort));
+        assertThat(Mcp.reason(mcp)).as("%s over MCP: %s", sort, mcp.asString())
+            .isEqualTo("SORT_UNDECLARED");
+        assertThat(mcpOffenders(mcp)).as("%s over MCP", sort)
+            .containsExactlyElementsOf(offenders);
+        assertThat(mcp.asString()).doesNotContain(UNKNOWN);
+    }
+
+    /** The offenders of a refusal over MCP. */
+    private static List<String> mcpOffenders(Response refused) {
+        return refused.jsonPath().getList("result.structuredContent.data.offenders", String.class);
     }
 
     @Test
@@ -290,6 +339,20 @@ class FieldListingIT {
         }
         assertThat(lines).as("no line carries a value or a name sent")
             .noneMatch(line -> line.contains(UNREADABLE) || line.contains(UNKNOWN));
+    }
+
+    @Test
+    void the_log_capture_sees_the_lines_of_hibernate_and_postgresql_beside_the_service_s() {
+        String mark = "capture-probe-" + UUID.randomUUID();
+        List<String> lines = LogLines.everyLine(SERVICE_CATEGORY, () -> {
+            Logger.getLogger(SERVICE_CATEGORY + ".probe").debug(mark + " service");
+            Logger.getLogger("org.hibernate.probe").info(mark + " hibernate");
+            Logger.getLogger("org.postgresql.probe").info(mark + " postgresql");
+        });
+        assertThat(lines)
+            .as("a line of each foreign category at INFO, the level the application holds "
+                + "it at, is captured beside a line of the service's own category")
+            .contains(mark + " service", mark + " hibernate", mark + " postgresql");
     }
 
     // ====================================================================
@@ -448,6 +511,12 @@ class FieldListingIT {
             "days", List.of("2026-01-02"), "levels", List.of("low"), "flags", List.of(true),
             "links", List.of("document://acme/2"), "keys", List.of("vault:a"), "mixed", 7));
         return values;
+    }
+
+    /** {@code define} of the next version of a type, left a draft. */
+    private static void defined(String type, Map<String, Object> version) {
+        Response defined = ControlFields.define(SLUG, type, version);
+        assertThat(defined.statusCode()).as(defined.asString()).isEqualTo(200);
     }
 
     private static Map<String, Object> alpha() {
