@@ -23,6 +23,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.UUID;
 
 /**
@@ -121,6 +123,39 @@ public class ControlFieldListing {
             matches.add(new ItemRepository.FieldMatch(name, alternatives));
         });
         return List.copyOf(matches);
+    }
+
+    /**
+     * The values of the filters a listing of items narrows by its control
+     * fields, each in one canonical text: per name the readings of every
+     * declaration that reads the value, each by the type of its field and the
+     * value in the canonical form of that type -- a number as an exact decimal
+     * without trailing zeros, a day in ISO-8601, a flag as {@code true} or
+     * {@code false}, a text, a ref, a secret reference and a choice as sent.
+     * Two spellings of the same value read alike are the same filter; a value
+     * one declaration reads as a number and another as a text keeps its
+     * spelling in the text.
+     *
+     * @param matches the filters as {@link #matches} read them
+     * @param fields  the names and the values as the caller sent them
+     */
+    public static Map<String, Object> canonical(List<ItemRepository.FieldMatch> matches,
+                                                Map<String, Object> fields) {
+        Map<String, Object> canonical = new LinkedHashMap<>();
+        for (ItemRepository.FieldMatch match : matches) {
+            Object sent = fields.get(match.name());
+            SortedSet<String> readings = new TreeSet<>();
+            for (ItemRepository.Alternative alternative : match.alternatives()) {
+                readings.add(alternative.type() + ":" + switch (alternative.value()) {
+                    case BigDecimal number -> number.stripTrailingZeros().toPlainString();
+                    case LocalDate day -> day.toString();
+                    case Boolean flag -> flag.toString();
+                    default -> String.valueOf(sent);
+                });
+            }
+            canonical.put(match.name(), String.join(",", readings));
+        }
+        return canonical;
     }
 
     /**

@@ -425,18 +425,37 @@ public class WorklistResource {
 
     /**
      * {@code history}: one page of the history of a control field of an
-     * item, the field and the paging as query parameters, each read by the
-     * verb surface as the MCP argument is.
+     * item, the field and the paging as query parameters, each read as the
+     * MCP argument is. A parameter sent twice is handed on as the list of its
+     * values, as {@link #collectionGet} hands it on, and so refused as the MCP
+     * argument of that form is: {@code field} as {@code ARGUMENT_INVALID}
+     * here, before the scope, as the MCP adapter refuses a field that is no
+     * text; {@code page_size} and {@code after} by the verb surface.
      */
     private Response history(String scope, String selector, String id) {
         calling(HISTORY);
         queryDeclares(HISTORY, ControlFieldService.HISTORY_FIELD, QuerySpec.PAGE_SIZE_ARGUMENT,
             QuerySpec.AFTER_ARGUMENT);
         MultivaluedMap<String, String> query = uri.getQueryParameters();
+        Object field = asSent(query, ControlFieldService.HISTORY_FIELD);
+        if (field != null && !(field instanceof String)) {
+            throw SurfaceException.invalid(ControlFieldService.HISTORY_FIELD);
+        }
         return Response.ok(Payloads.of(verbs.history(caller.subject(), scope, selector, id,
-            query.getFirst(ControlFieldService.HISTORY_FIELD),
-            query.getFirst(QuerySpec.PAGE_SIZE_ARGUMENT),
-            query.getFirst(QuerySpec.AFTER_ARGUMENT)))).build();
+            (String) field, asSent(query, QuerySpec.PAGE_SIZE_ARGUMENT),
+            asSent(query, QuerySpec.AFTER_ARGUMENT)))).build();
+    }
+
+    /**
+     * A query parameter as it was sent: absent, its one value, or the list of
+     * its values where it was sent more than once.
+     */
+    private static @Nullable Object asSent(MultivaluedMap<String, String> query, String name) {
+        List<String> values = query.get(name);
+        if (values == null || values.isEmpty()) {
+            return null;
+        }
+        return values.size() == 1 ? values.get(0) : List.copyOf(values);
     }
 
     // ======================================================================

@@ -273,8 +273,10 @@ public class ItemService {
      * them, by their number, in either direction (REA-0026 D16).
      */
     @Transactional
-    public Page<Map<String, Object>> query(UUID scopeId, PageRequest request) {
-        List<ItemRepository.FieldMatch> fields = fieldListing.matches(scopeId, request.fields());
+    public Page<Map<String, Object>> query(UUID scopeId, PageRequest asked) {
+        List<ItemRepository.FieldMatch> fields = fieldListing.matches(scopeId, asked.fields());
+        PageRequest request = fields.isEmpty() ? asked
+            : PageCursor.bound(asked, ControlFieldListing.canonical(fields, asked.fields()));
         String sortField = request.sortField();
         ItemRepository.SortedBy sorted = sortField == null ? null
             : fieldListing.sortedBy(scopeId, sortField);
@@ -317,8 +319,31 @@ public class ItemService {
             this::project);
     }
 
-    /** An item of a page sorted by a control field, with its value as a cursor carries it. */
-    private record Positioned(Item item, @Nullable String value) {
+    /** An item of a page sorted by a control field, and where it stands in the sort. */
+    private sealed interface Positioned {
+
+        Item item();
+
+        /** The position of the item in the sort, as a cursor carries it. */
+        PageCursor.Position position();
+    }
+
+    /** An item with a value in force of the sorted field: the value as a cursor carries it. */
+    private record Valued(Item item, String value) implements Positioned {
+
+        @Override
+        public PageCursor.Position position() {
+            return new PageCursor.Position(PageCursor.VALUED + value, item.number);
+        }
+    }
+
+    /** An item without a value of the sorted field, listed after every item with one. */
+    private record Unvalued(Item item) implements Positioned {
+
+        @Override
+        public PageCursor.Position position() {
+            return new PageCursor.Position(PageCursor.UNVALUED, item.number);
+        }
     }
 
     /**
@@ -338,11 +363,9 @@ public class ItemService {
         if (read.size() < rows) {
             Long from = amongValued ? null : Objects.requireNonNull(after).number();
             items.unvalued(scopeId, filter, fields, request, sorted, rows - read.size(), from)
-                .forEach(item -> read.add(new Positioned(item, null)));
+                .forEach(item -> read.add(new Unvalued(item)));
         }
-        return request.page(read, positioned -> new PageCursor.Position(
-                positioned.value() == null ? PageCursor.UNVALUED
-                    : PageCursor.VALUED + positioned.value(), positioned.item().number),
+        return request.page(read, Positioned::position,
             positioned -> project(positioned.item()));
     }
 
@@ -360,7 +383,7 @@ public class ItemService {
             : new ItemRepository.ValuedAfter(typed(sorted.column(),
                 ((String) after.lead()).substring(PageCursor.VALUED.length())), after.number());
         return items.valued(scopeId, filter, fields, request, sorted, rows, from).stream()
-            .map(valued -> new Positioned(valued.item(), text(valued.value())))
+            .map(valued -> (Positioned) new Valued(valued.item(), text(valued.value())))
             .toList();
     }
 

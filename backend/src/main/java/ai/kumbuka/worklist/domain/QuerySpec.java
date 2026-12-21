@@ -153,7 +153,7 @@ public record QuerySpec(@Nullable Object filter, @Nullable Object pageSize, @Nul
         PageRequest first = new PageRequest(scopeId, view, filters, fields, size, key, sortField,
             way, null);
         return cursorOf(after)
-            .map(cursor -> first.after(PageCursor.decode(cursor, first)))
+            .map(cursor -> PageCursor.continued(cursor, first))
             .orElse(first);
     }
 

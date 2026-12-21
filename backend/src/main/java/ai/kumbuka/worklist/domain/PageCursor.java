@@ -151,14 +151,53 @@ public final class PageCursor {
      *         out by a query other than this one
      */
     static Position decode(String cursor, PageRequest request) {
+        Formed formed = bindAllButFilter(cursor, request);
+        refuseForeign(formed.parts().get(3), fingerprint(request.filters(), request.fields()));
+        return formed.at();
+    }
+
+    /**
+     * The request continuing after the position a cursor carries, checked as
+     * {@link #decode} checks it -- except that a request filtering by control
+     * fields leaves the filter to {@link #bound}: the same value in another
+     * spelling is the same filter only by the type each declaration reads it
+     * in, which the declarations of the scope give and this does not know.
+     *
+     * @throws WorklistException {@code CURSOR_MALFORMED} or {@code CURSOR_FOREIGN}
+     *         as {@link #decode}
+     */
+    static PageRequest continued(String cursor, PageRequest request) {
+        if (request.fields().isEmpty()) {
+            return request.after(decode(cursor, request));
+        }
+        Formed formed = bindAllButFilter(cursor, request);
+        return request.after(formed.at(), formed.parts().get(3));
+    }
+
+    /**
+     * The request with its control fields in the canonical form the
+     * declarations read them in, its cursor bound to that filter.
+     *
+     * @param read each control field by its name, its value in the canonical
+     *             form of every declaration that reads it
+     * @throws WorklistException {@code CURSOR_FOREIGN} for a cursor of another filter
+     */
+    static PageRequest bound(PageRequest request, Map<String, Object> read) {
+        String carried = request.carried();
+        if (carried != null) {
+            refuseForeign(carried, fingerprint(request.filters(), read));
+        }
+        return request.withFields(read);
+    }
+
+    private static Formed bindAllButFilter(String cursor, PageRequest request) {
         Formed formed = formed(cursor);
         List<String> parts = formed.parts();
         refuseForeign(parts.get(1), fingerprint(request.scopeId().toString()));
         refuseForeign(parts.get(2), request.view());
-        refuseForeign(parts.get(3), fingerprint(request.filters(), request.fields()));
         refuseForeign(parts.get(4), sortName(request.sort(), request.sortField()));
         refuseForeign(parts.get(5), request.direction().wireName());
-        return formed.at();
+        return formed;
     }
 
     /**
@@ -274,8 +313,10 @@ public final class PageCursor {
 
     /**
      * The filter in one canonical text, in declaration order, so that the same
-     * filter written in another order or another spelling of the same value
-     * has the same fingerprint.
+     * filter written in another order has the same fingerprint. A control
+     * field enters by its name and its value as the request holds it: in the
+     * canonical form of its declarations once {@link #bound} gave it, so that
+     * another spelling of the same value has the same fingerprint too.
      */
     private static String fingerprint(Map<QueryFilter, Object> filters,
                                       Map<String, Object> fields) {
@@ -285,8 +326,6 @@ public final class PageCursor {
                 canonical.append(filter.name()).append('=').append(filters.get(filter)).append('\n');
             }
         }
-        // A control field by its name, its value as text: the value a caller
-        // sent as a number and as its digits fingerprints alike.
         new TreeMap<>(fields).forEach((name, value) -> canonical.append(FIELD_SORT).append(name)
             .append('=').append(value).append('\n'));
         return fingerprint(canonical.toString());
