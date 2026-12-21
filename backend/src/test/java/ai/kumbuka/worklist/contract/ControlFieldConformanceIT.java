@@ -58,8 +58,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * versions are written by the calls {@code type_declare}, {@code define} and
  * {@code activate}; a field of a type the community build does not carry is
  * planted under the runtime role past {@code define}, which refuses it. Every
- * expectation is a literal of this class, written from DEC-0060 and DEC-0056;
- * nothing is read from the production code.
+ * expected value is a literal of this class, written from DEC-0060 and
+ * DEC-0056, and no class of the production code is read for one. Two values
+ * are taken from the service under probe, and only to find rows, never as a
+ * value expected: the identity and number of an item from the answer of the
+ * act that wrote it, and the identity of the type {@code catalogue} from the
+ * store ({@code catalogueTypeId}). K17 uses them to name the item and the type
+ * whose rows the copies of a list member must point at; what it expects of a
+ * member -- its ordinal, its type and its value -- stays a literal.
  *
  * <h2>The fixture</h2>
  *
@@ -158,6 +164,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       replaced, with the copies of type, number and field name; the list the
  *       acts did not write keeps its members; after {@code []} no member
  *       stands and the list reads {@code []}.</li>
+ *   <li><b>K18 to K21, a single field of each type not read back above.</b>
+ *       Steps: a boolean, a date, a choice and a ref, each as the single
+ *       field, two values by a first act and the first again by an update,
+ *       written over each surface and read over each. Expectation: each read
+ *       back as the JSON literal sent.</li>
  * </ol>
  *
  * <h2>Red first</h2>
@@ -166,11 +177,22 @@ import static org.assertj.core.api.Assertions.assertThat;
  * refusals were recorded red on the checks of that pull request before the
  * check was built; the cases K13 to K17 and the exact reading of numbers were
  * recorded red or green on the commit that adds this class, before any change
- * to the service, as the return of the order names.
+ * to the service, as the return of the order names. The cases K18 to K21 were
+ * added after the service already read every type back, and were green from
+ * their first run.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class ControlFieldConformanceIT {
+
+    /**
+     * The category of the service's own loggers. application.properties holds
+     * it at INFO, and the line of a refusal is DEBUG: the capture lowers it to
+     * DEBUG for the calls it captures and restores it afterwards. The
+     * categories of the persistence provider and the driver stay at INFO, as
+     * application.properties holds them, because they write values at DEBUG.
+     */
+    private static final String SERVICE_CATEGORY = "ai.kumbuka.worklist";
 
     private static final String SLUG = "control-field-conformance";
     private static final UUID SCOPE = UUID.fromString("0c0a11e5-0000-4000-8000-00000000cf03");
@@ -471,8 +493,12 @@ class ControlFieldConformanceIT {
                     .isEqualTo(before);
                 JsonNode drafted = wire.draft(UNCARRIED, "{\"nested\":{\"inner\":\"" + marker
                     + "\"},\"pinned\":\"document://" + marker + "/1\"}");
+                Map<String, Long> drafts = StoreRows.counts();
                 assertRefused(Way.MCP, "the submit of a record and a versioned ref",
                     wire.submit(drafted), MISTYPED, List.of(path("nested")), marker);
+                assertThat(StoreRows.counts())
+                    .as("the refused submit over MCP wrote no row of any table")
+                    .isEqualTo(drafts);
             }
         });
         assertUnlogged(lines, marker);
@@ -712,6 +738,61 @@ class ControlFieldConformanceIT {
     }
 
     // =======================================================================
+    // A single field of each remaining type (DEC-0060/C1, C2)
+    // =======================================================================
+
+    @Test
+    void k18_a_single_boolean_written_through_rest_and_mcp_reads_back_as_sent() {
+        assertSingleReadsBackAsSent("one_boolean", "true", "false");
+    }
+
+    @Test
+    void k19_a_single_date_written_through_rest_and_mcp_reads_back_as_sent() {
+        assertSingleReadsBackAsSent("one_date", "\"2026-12-10\"", "\"2024-02-29\"");
+    }
+
+    @Test
+    void k20_a_single_choice_written_through_rest_and_mcp_reads_back_as_sent() {
+        assertSingleReadsBackAsSent("one_choice", "\"low\"", "\"high\"");
+    }
+
+    @Test
+    void k21_a_single_ref_written_through_rest_and_mcp_reads_back_as_sent() {
+        assertSingleReadsBackAsSent("one_ref", "\"document://acme/report/7\"",
+            "\"worklist://acme/item/12\"");
+    }
+
+    /**
+     * Each literal, written as the single field over each surface by a first
+     * act, is read back over each surface as the same JSON literal; the last
+     * one is written again by an update and read back so.
+     */
+    private void assertSingleReadsBackAsSent(String field, String... literals) {
+        for (Way written : Way.values()) {
+            JsonNode item = null;
+            for (String literal : literals) {
+                item = taken(written, wire.act(written, CATALOGUE,
+                    "{\"" + field + "\":" + literal + "}"));
+                for (Way read : Way.values()) {
+                    assertThat(ControlFieldWire.literal(wire.raw(read, address(item)), field))
+                        .as("%s = %s written over %s, read over %s", field, literal, written,
+                            read)
+                        .isEqualTo(literal);
+                }
+            }
+            String first = literals[0];
+            item = taken(written, wire.update(written, item, "{\"" + field + "\":" + first
+                + "}"));
+            for (Way read : Way.values()) {
+                assertThat(ControlFieldWire.literal(wire.raw(read, address(item)), field))
+                    .as("%s = %s written by an update over %s, read over %s", field, first,
+                        written, read)
+                    .isEqualTo(first);
+            }
+        }
+    }
+
+    // =======================================================================
     // Mechanics
     // =======================================================================
 
@@ -938,8 +1019,10 @@ class ControlFieldConformanceIT {
     // =======================================================================
 
     /**
-     * Every line any logger of the service writes while the calls run, at
-     * every level the build admits, with the text of what it was thrown with.
+     * Every line any logger writes while the calls run, with the text of what
+     * it was thrown with: the service's own at DEBUG and above, where the line
+     * of a refusal stands, and every other at the level its category is
+     * configured at.
      */
     private static List<String> captured(Runnable calls) {
         List<String> lines = new CopyOnWriteArrayList<>();
@@ -963,14 +1046,18 @@ class ControlFieldConformanceIT {
             }
         };
         Logger root = Logger.getLogger("");
-        Level before = root.getLevel();
+        Logger service = Logger.getLogger(SERVICE_CATEGORY);
+        Level rootBefore = root.getLevel();
+        Level serviceBefore = service.getLevel();
         capture.setLevel(Level.ALL);
         root.addHandler(capture);
         root.setLevel(Level.ALL);
+        service.setLevel(Level.FINE);
         try {
             calls.run();
         } finally {
-            root.setLevel(before);
+            service.setLevel(serviceBefore);
+            root.setLevel(rootBefore);
             root.removeHandler(capture);
         }
         return List.copyOf(lines);

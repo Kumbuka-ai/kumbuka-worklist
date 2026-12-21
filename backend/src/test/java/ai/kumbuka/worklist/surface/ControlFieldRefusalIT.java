@@ -62,6 +62,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class ControlFieldRefusalIT {
 
+    /**
+     * The category of the service's own loggers. application.properties holds
+     * it at INFO, and the line of a refusal is DEBUG: the capture lowers it to
+     * DEBUG for the calls it captures and restores it afterwards. The
+     * categories of the persistence provider and the driver stay at INFO, as
+     * application.properties holds them, because they write values at DEBUG.
+     */
+    private static final String SERVICE_CATEGORY = "ai.kumbuka.worklist";
+
     private static final String SLUG = "control-field-refusals";
     private static final UUID SCOPE = UUID.fromString("0c0a11e5-0000-4000-8000-00000000cf01");
 
@@ -241,8 +250,9 @@ class ControlFieldRefusalIT {
     }
 
     /**
-     * Every line any logger of the service writes while the action runs, at
-     * every level the build admits, as the line prints it.
+     * Every line any logger writes while the action runs, as the line prints
+     * it: the service's own at DEBUG and above, where the line of a refusal
+     * stands, and every other at the level its category is configured at.
      */
     private static List<String> captured(Runnable action) {
         List<String> lines = new CopyOnWriteArrayList<>();
@@ -267,14 +277,18 @@ class ControlFieldRefusalIT {
             }
         };
         Logger root = Logger.getLogger("");
-        Level before = root.getLevel();
+        Logger service = Logger.getLogger(SERVICE_CATEGORY);
+        Level rootBefore = root.getLevel();
+        Level serviceBefore = service.getLevel();
         capture.setLevel(Level.ALL);
         root.addHandler(capture);
         root.setLevel(Level.ALL);
+        service.setLevel(Level.FINE);
         try {
             action.run();
         } finally {
-            root.setLevel(before);
+            service.setLevel(serviceBefore);
+            root.setLevel(rootBefore);
             root.removeHandler(capture);
         }
         return List.copyOf(lines);
