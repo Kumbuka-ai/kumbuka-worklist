@@ -41,10 +41,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  * stays here.
  *
  * <p>The kit's catalogue leaves the column privileges of the runtime role to
- * the service. This service grants none: every grant of its migrations is a
- * table privilege. {@link #no_column_of_the_schema_carries_a_privilege_of_its_own}
- * holds that rest of the catalogue, against PostgreSQL as the migrations left
- * it.
+ * the service. This service grants UPDATE of a few columns beside its table
+ * privileges: of {@code item_type.created_at}, for the lock of {@code define}
+ * and {@code activate} on the row of their type, which the service never
+ * writes; of {@code state}, {@code activated_at} and {@code left_force_at} of
+ * {@code type_schema_version}, which {@code activate} moves; of the projected
+ * columns of {@code item_field_value}; and of the document of the draft
+ * workspace {@code item_draft_fields}.
+ * {@link #no_column_of_the_schema_carries_a_privilege_the_line_does_not_grant}
+ * holds that these and no others carry a privilege of their own, against
+ * PostgreSQL as the migrations left it.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -157,22 +163,35 @@ class SchemaRelationInventoryIT {
 
     /**
      * The columns of this schema that carry a privilege of their own, each the
-     * UPDATE of the runtime role, written out here from the migrations that
-     * grant them (REA-0026 annex A2): the three columns of a version
-     * {@code activate} moves, the projected columns of {@code item_field_value}
-     * a later act moves, the document of a draft workspace, and the
-     * {@code created_at} of an item type, granted for the lock of {@code define}
-     * and {@code activate} on the row of their type and never written. No other
-     * column carries one.
+     * UPDATE of the runtime role. Every entry stands on a source outside this
+     * repository's code, named beside it, and never on the migration it is
+     * held against; a migration that differs from its source is the defect.
+     * No other column carries one.
      */
     private static final Set<String> EXPECTED_COLUMN_PRIVILEGES = Set.of(
+        // activate puts one version of a type in force and takes the one before
+        // it out of force (REA-0026 D6, D13); the order that built the lock of a
+        // type names these three columns as the only ones activate moves.
         "type_schema_version.state", "type_schema_version.activated_at",
         "type_schema_version.left_force_at",
+        // The projection of the value in force is moved by every later act
+        // (DEC-0056 C10) and is no value table: REA-0026 annex A2, "SELECT,
+        // INSERT, UPDATE of the projected columns on item_field_value"; the
+        // projected columns are those of instance_field_value in the dispatch
+        // store, act_id for accepted_by_act_id (annex A2, REA-0026 D14).
         "item_field_value.field_value_id", "item_field_value.act_id",
         "item_field_value.boolean_value", "item_field_value.number_value",
         "item_field_value.date_value", "item_field_value.text_value",
         "item_field_value.choice_value_id", "item_field_value.choice_ordinal",
-        "item_draft_fields.document", "item_type.created_at");
+        // The draft workspace is the only changeable place of the store
+        // (REA-0026 D11, annex A2, after draft_free_fields.document of the
+        // dispatch store).
+        "item_draft_fields.document",
+        // define and activate of one type are serialized by a row lock on the
+        // type, which PostgreSQL takes only for a role holding UPDATE of a
+        // column of the table; the order that built the lock names
+        // created_at, which the service never writes.
+        "item_type.created_at");
 
     /**
      * Every relation this schema is supposed to have, by its kind in

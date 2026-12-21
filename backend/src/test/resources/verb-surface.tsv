@@ -22,21 +22,22 @@
 #   depth     item | membership | collection | none
 #   repeat    the declared repetition behaviour
 #
-# TWENTY-SEVEN OF THE THIRTY-TWO VERBS ARE HERE, in one of four classes: the
-# catalogue's twenty-four, the two tag verbs of sprint/210 (tag_attach,
-# tag_detach), which worklist, dispatch and memory carry alike, book, the
-# call of an item's fulfilment ledger, the four transitions of an item
-# beside close (REA-0011 D1): submit, discard, start and return, and
-# addendum, the append-only text on an item (REA-0011 D1, D13), less the five
-# that left this scheme's surface with its target cut: accept, withdraw,
-# claim, release and claim_next. They are decided too -- by their absence: no
-# route, no tool and no declared call names them; an item's status changes
-# within a phase through `update`, and its phase through the transitions. Any
-# other verb missing from this file is a verb nobody decided about, which is
-# the state this file exists to make impossible.
+# THIRTY OF THE THIRTY-FIVE VERBS ARE HERE, in one of four classes: the
+# catalogue's twenty-four, the two tag verbs (tag_attach, tag_detach), which
+# worklist, dispatch and memory carry alike, book, the call of an item's
+# fulfilment ledger, the four transitions of an item beside close
+# (REA-0011 D1): submit, discard, start and return, addendum, the
+# append-only text on an item (REA-0011 D1, D13), and the three schema calls
+# of the item collection (REA-0019 D7): type_declare, define and activate;
+# less the five that left this scheme's surface with its target cut: accept,
+# withdraw, claim, release and claim_next. They are decided too -- by their
+# absence: no route, no tool and no declared call names them; an item's
+# status changes within a phase through `update`, and its phase through the
+# transitions. Any other verb missing from this file is a verb nobody decided
+# about, which is the state this file exists to make impossible.
 #
 # ---------------------------------------------------------------------------
-# CARRIED -- the nineteen this scheme has and this service has built
+# CARRIED -- the twenty-two this scheme has and this service has built
 # ---------------------------------------------------------------------------
 # Probed END TO END against a running service and a running database: each is
 # called and must be answered by the surface rather than by the framework's

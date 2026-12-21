@@ -68,7 +68,7 @@ when it is submitted, and is corrected from then on by an addendum beside it.
 
 | | |
 |---|---|
-| **One verb surface, two doors** | 19 verbs, exposed over REST under `/api/{scope}` and as MCP tools `worklist_<verb>` at `/mcp`; both call the same implementation. |
+| **One verb surface, two doors** | 22 verbs, exposed over REST under `/api/{scope}` and as MCP tools `worklist_<verb>` at `/mcp`; both call the same implementation. |
 | **A lifecycle in four phases** | `draft`, `open`, `in_progress`, `closed`, moved by explicit transitions only; every declared status belongs to one phase. |
 | **Content freezes, history stays** | An item's content is fixed at submit; corrections are append-only addenda. Relations and references are cancelled with a reason, never deleted. |
 | **Planning built in** | Iterations, milestones and workstreams, with `plan` / `unplan` memberships and `advance`. |

@@ -27,13 +27,15 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
  * set of scopes a call may address, so a caller-supplied subject would be a
  * caller-supplied authorisation.
  *
- * <p><strong>There is no capacity beside the subject, and that is this service
- * rather than an omission.</strong> The sibling service splits its callers into
- * an executing apparatus and a console because two of its guarantees hang off
- * the distinction. Nothing here is projected differently for different callers:
- * an item reads the same to everyone who may see its scope. Inventing a capacity
- * that no verb consults would be a permission-shaped field that decides nothing,
- * and the first person to read it would assume it did.
+ * <p><strong>There is one capacity beside the subject, {@link #person()}, and
+ * exactly one act asks it.</strong> {@code activate} puts a schema in force and
+ * is the act of a person (DEC-0059/C18), so it reads whether the token names
+ * the caller a human identity, from its claim {@code identity_kind}, and is
+ * refused for any other kind. Nothing else is decided by the kind of a caller,
+ * and nothing is projected differently for different callers: an item reads
+ * the same to everyone who may see its scope. A further capacity that no act
+ * consults would be a permission-shaped field that decides nothing, and the
+ * first person to read it would assume it did.
  */
 @RequestScoped
 public class CallerActor {

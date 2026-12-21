@@ -17,10 +17,21 @@ import java.util.Map;
  * a CDI alternative with a priority. No configuration switch and no lookup at
  * runtime.
  *
- * <p>Called at every act that writes control fields, and at {@code define}.
- * It answers refusals and never a value: the service raises the first refusal
- * of a list, and admits the act or the version where the list is empty.
- * Turning a checked value into stored rows stays in the core.
+ * <p>The service asks the check once for every act that writes control
+ * fields, a submit, an intake and every later write of an item, after it has
+ * refused a field the version does not declare and before anything is
+ * written; it raises the first refusal answered as the refusal of the act and
+ * admits the act when the list is empty. For an admitted act it then asks the
+ * check for the tree of each value sent ({@link #checked}); turning that tree
+ * into stored rows stays with the service, which places it against the
+ * declaration of the version and stops the act where it does not fit
+ * (REA-0027 D7).
+ *
+ * <p>It asks the check once for every {@code define}, with the version as the
+ * caller sent it and the form check read it, before anything is written; it
+ * raises the first refusal answered as the refusal of {@code define} and
+ * writes the version when the list is empty. Writing the version stays with
+ * the service.
  */
 public interface ControlFieldTypeCheck {
 

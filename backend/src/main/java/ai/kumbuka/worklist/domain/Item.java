@@ -29,7 +29,7 @@ import java.util.UUID;
  * property of the Markdown store being replaced, and not "issue", which two
  * foreign products already occupy.
  *
- * <h2>A fixed core plus declared attributes</h2>
+ * <h2>A fixed core plus declared control fields</h2>
  *
  * The core is what the SERVICE itself reasons about or what the platform's
  * model fixes for every item. Title and description are core because every
@@ -40,16 +40,19 @@ import java.util.UUID;
  * {@link #severity} and {@link #closeDate} — is core because the model
  * carries it on every item, under one name and with the value sets of the
  * standard: {@code priority} and {@code severity} are columns with a fixed
- * value set, not declarations of a scope. Cluster, size, type and the
- * component tags are core in none of these senses, and they are therefore
- * DECLARED attributes, stored in {@link #attributes} under the identity of
- * their declaration; a scope that declared an attribute of its own with the
- * key {@code priority} keeps it there, beside the core field.
+ * value set, not declarations of a scope. Everything else an item carries is
+ * a CONTROL FIELD of its item type: the scope declares the type ({@link
+ * ItemType}), a version of its schema declares the fields
+ * ({@link TypeSchemaVersion}, {@link ControlField}), and the item names its
+ * type in {@link #itemTypeId} and the version it took at its submit or intake
+ * in {@link #typeSchemaVersionId} (REA-0026 D13, D15). A value of a field is
+ * written by an act on the item and never changed (DEC-0056 C8, C9); a
+ * draft keeps its values unchecked in its workspace until the submit.
  *
  * <p>That is the single most important structural change from the
  * predecessor, whose specification fixes an item at exactly sixteen cells: a
- * seventeenth column was a schema change there, and here it is a row in
- * {@link AttributeDefinition}.
+ * seventeenth column was a schema change there, and here it is a field of a
+ * new version of the schema of a type, put in force by {@code activate}.
  *
  * <h2>The phase is a column, the status a reference</h2>
  *

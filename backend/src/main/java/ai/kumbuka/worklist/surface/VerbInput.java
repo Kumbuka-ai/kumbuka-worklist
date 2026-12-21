@@ -50,7 +50,7 @@ public final class VerbInput {
      *
      * <p>Carried through untouched but for one reading: a member written as
      * JSON {@code null} is a member not sent (C7.4, DEC-0043 R17), at every
-     * depth -- a field, a key of {@code attributes}, a member of an entry of
+     * depth -- a field, a key of {@code fields.values}, a member of an entry of
      * {@code references} -- so it is left out here, once, for both adapters.
      * An update then leaves the field as it is, and a create gives it the
      * value a create without it gives. An element of a list is a value, not a

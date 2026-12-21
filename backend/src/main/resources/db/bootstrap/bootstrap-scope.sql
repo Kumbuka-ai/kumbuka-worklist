@@ -9,17 +9,24 @@
 --
 -- WHY THIS FILE EXISTS AND IS NOT A MIGRATION
 --
--- A scope arrives with nothing declared: no selectors, no statuses, no
--- item types, no relation types. Every write verb refuses against such a
--- scope, and correctly so — a vocabulary is declared deliberately and never
--- minted by first use. The declaration is therefore an act, and today there
--- is no verb for it: the surface projection of `scope_setting` is deferred,
--- and vocabulary is by contract never declared through a machine verb. The
--- console that will carry it does not exist yet.
+-- A scope arrives with nothing declared: no settings, no selectors, no
+-- statuses, no item types, no relation types. Every write verb refuses against
+-- such a scope, and correctly so -- a vocabulary is declared deliberately and
+-- never minted by first use.
 --
--- So this file is the bootstrap path, and it is named as one. It is NOT a
--- fallback and must not become one: the day the console can declare, this
--- file is for opening a scope before there is anyone to click.
+-- Each of those declarations is an act of the service today: the
+-- administration surface (`/api/{scope}/admin`) opens the settings and
+-- declares statuses, relation types, workstreams and usages; the item
+-- collection declares an item type (`type_declare`), defines a version of its
+-- schema (`define`) and puts it in force (`activate`, the act of a person),
+-- over REST and MCP under `worklist.schema.manage`. Each of them needs a
+-- caller holding the permission, in a scope the service can already resolve.
+--
+-- So this file is the bootstrap path, and it is named as one: it opens a scope
+-- before there is anyone to call those acts, with the vocabulary a scope of
+-- this deployment starts from. It is NOT a fallback and must not become one;
+-- a scope that has a caller with the permissions is modelled through the
+-- surface.
 --
 -- It lives OUTSIDE `db/migration` on purpose. Flyway collects everything
 -- under its migration path, and a bootstrap that ran as a migration would run
@@ -48,10 +55,16 @@
 -- so a later DML statement cannot quietly write across the tenant boundary.
 -- The migrator owns the schema and is bound like everyone else.
 --
--- Run it as the MIGRATOR role, not as the service role: the service role
--- holds SELECT, INSERT, UPDATE on `worklist.item` and nothing else, so every
--- statement below would be refused for want of a privilege. That refusal is
--- the isolation working too.
+-- Run it as the MIGRATOR role, not as the service role. The service role
+-- holds the grants the store line writes out per table, and they are cut to
+-- what the service does: SELECT and INSERT alone on the tables of the item
+-- types, their schema versions, enumerations and control fields (V3), with
+-- UPDATE of `state`, `activated_at` and `left_force_at` of a version, which
+-- `activate` moves, and of `item_type.created_at`, which serves the lock of a
+-- type and is never written. This script inserts a version in force directly,
+-- without the act of a person that `activate` is, and writes the vocabulary of
+-- V2 past the surface that checks it; that is the migrator's to do, and the
+-- service role is not the role for it.
 --
 -- IDEMPOTENT. Every insert carries ON CONFLICT DO NOTHING, so a second run
 -- changes nothing and fails nowhere. A bootstrap that cannot be repeated gets

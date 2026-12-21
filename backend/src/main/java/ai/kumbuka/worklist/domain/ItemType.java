@@ -22,8 +22,12 @@ import java.time.Instant;
  *
  * <p>Declared by {@code type_declare} alone and never minted by {@code define}
  * or by use (ADR-0012); its name is unique in its scope and never changes.
- * Withdrawing a type is not built. Every column is insert-only, and the store
- * grants the runtime role SELECT and INSERT on the table and nothing else.
+ * Withdrawing a type is not built. Every column is insert-only: the store
+ * grants the runtime role SELECT and INSERT on the table, and UPDATE of the
+ * one column {@link #createdAt}, which the service never writes. That column
+ * grant is there for the lock of {@code define} and {@code activate} on the
+ * row of their type, which PostgreSQL takes only for a role holding UPDATE of
+ * a column of the table.
  */
 @Entity
 @Table(name = "item_type", schema = "worklist")

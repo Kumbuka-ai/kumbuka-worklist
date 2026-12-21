@@ -33,10 +33,10 @@ exceptions:
   # --- admissible for a migration alone since the kit 0.1.6).
   - guard: EnterpriseCatalogueAbsenceProbe
     target: src/main/resources/db/migration/V3__item_types_and_schema_versions.sql
-    reason: The store line widens the type checks of control fields to record and versioned_ref, as the template store line of dispatch does in its V11; DEC-0060 C11 counts writing and reading a value as a tree expressly as no logic of the enterprise part. The main sources and the texts name neither type.
+    reason: The store line widens the type checks of control fields to record and versioned_ref, as the template store line of dispatch does in its V11; DEC-0060 C11 counts writing and reading a value as a tree expressly as no logic of the enterprise part. The migration carries the two type names as values of its type column alone; the main sources hold no logic for record or versioned_ref but their refusal, and name them only in the documentation of that refusal.
   - guard: EnterpriseCatalogueAbsenceProbe
     target: src/main/resources/db/migration/V5__acts_and_control_field_values.sql
-    reason: The store line widens the type checks of control fields to record and versioned_ref, as the template store line of dispatch does in its V11; DEC-0060 C11 counts writing and reading a value as a tree expressly as no logic of the enterprise part. The main sources and the texts name neither type.
+    reason: The store line widens the type checks of control fields to record and versioned_ref, as the template store line of dispatch does in its V11; DEC-0060 C11 counts writing and reading a value as a tree expressly as no logic of the enterprise part. The migration carries the two type names as values of its type column alone; the main sources hold no logic for record or versioned_ref but their refusal, and name them only in the documentation of that refusal.
 
   # --- Native SQL in the repository, each class with its count (C17.2).
   - guard: RawSqlArchitectureProbe
