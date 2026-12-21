@@ -21,14 +21,12 @@ import java.time.Instant;
  * description.
  *
  * <p>The concept describes ONE kind of object here, and the schema
- * nevertheless carries three tables for it — {@link ItemStatus},
- * {@link AttributeOption} and {@link RelationType} — plus
- * {@link AttributeDefinition} for the declaration an option belongs to. The
- * reason is the platform properties: a status carries the predicates, a
- * relation type carries whether it blocks, an option carries neither. In one
- * table those become two blocks of columns that are null for two of the three
- * kinds and mandatory for the third, which no check constraint expresses
- * without enumerating the kinds — a discriminator by another name.
+ * nevertheless carries two tables for it — {@link ItemStatus} and
+ * {@link RelationType}. The reason is the platform properties: a status
+ * carries the predicates, a relation type carries whether it blocks. In one
+ * table those become blocks of columns that are null for one kind and
+ * mandatory for the other, which no check constraint expresses without
+ * enumerating the kinds — a discriminator by another name.
  *
  * <p><strong>This class is what survives of "they are one kind of
  * object".</strong> The study says so in as many words: what remains is a

@@ -9,6 +9,7 @@ package ai.kumbuka.worklist.adapter.payload;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.SerializerProvider;
@@ -35,6 +36,11 @@ import java.time.temporal.ChronoUnit;
  * <p><strong>An instant is ISO-8601 in UTC, to the microsecond</strong>: the
  * precision the store holds. An instant that went out with more would differ
  * from every later read of the same unchanged value.
+ *
+ * <p><strong>A JSON number with a fraction or an exponent is read as an exact
+ * decimal</strong> from its literal, never through a binary floating point
+ * value (REA-0026 D9): a control field of the type number takes an exact
+ * decimal, and the check of a value refuses one that is not.
  */
 @Singleton
 public class SerialisationCustomizer implements ObjectMapperCustomizer {
@@ -56,6 +62,7 @@ public class SerialisationCustomizer implements ObjectMapperCustomizer {
                 JsonInclude.Include.NON_NULL));
         mapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
         mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        mapper.enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
         mapper.registerModule(new SimpleModule("instants-to-the-microsecond")
             .addSerializer(Instant.class, new InstantSerializer()));
     }

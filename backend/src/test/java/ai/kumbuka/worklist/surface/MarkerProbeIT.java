@@ -9,8 +9,10 @@ package ai.kumbuka.worklist.surface;
 
 import ai.kumbuka.worklist.domain.ItemLifecycle;
 import ai.kumbuka.worklist.domain.ItemService;
+import ai.kumbuka.worklist.domain.ItemTypeService;
 import ai.kumbuka.worklist.domain.IterationService;
 import ai.kumbuka.worklist.domain.MilestoneService;
+import ai.kumbuka.worklist.domain.Schemas;
 import ai.kumbuka.worklist.domain.ScopeSettingService;
 import ai.kumbuka.worklist.domain.Selector;
 import ai.kumbuka.worklist.domain.SelectorRegistry;
@@ -49,9 +51,11 @@ import static io.restassured.RestAssured.given;
  * whole answer as text, so a member nobody thought to check is checked too.
  *
  * <p>The tenant's vocabulary is the second marker. The scope is staged with a
- * status, a workstream, an attribute, an option and a relation type whose names
- * carry it, and the refusals that concern those values must not name them
- * either: R18 binds the tenant's vocabulary as it binds the caller's input.
+ * status, a workstream, an item type, a value of an enumeration and a relation
+ * type whose names carry it, and the refusals that concern those values must
+ * not name them either: R18 binds the tenant's vocabulary as it binds the
+ * caller's input. A control field is named by its path where a refusal
+ * concerns it (REA-0019 D7), so the field of the staged type is unmarked.
  *
  * <p>{@code QueryRefusalWordingIT} holds the same probe for {@code query} alone,
  * with its wording checks; this class carries it to every other verb and to the
@@ -90,14 +94,25 @@ class MarkerProbeIT {
     private static final String OPEN = TENANT + "-open";
     private static final String DONE = TENANT + "-done";
     private static final String WORKSTREAM = TENANT + "-ws";
-    private static final String ATTRIBUTE = TENANT + "_attr";
+    private static final String TYPE = TENANT + "-type";
     private static final String OPTION = TENANT + "-option";
+
+    /**
+     * The control field of the marked type. Unmarked: a refusal of the check
+     * of a control field names it by its path {@code fields.values.<field>}
+     * (REA-0019 D7), and the field is the version's, not a value.
+     */
+    private static final String FIELD = "level";
+
+    /** The number of the open item of the marked type, staged after the two open items. */
+    private static final long TYPED_ITEM = 3;
     private static final String RELATION = TENANT + "-rel";
 
     private static boolean staged;
 
     @Inject TestIdentityAssociation identity;
     @Inject ScopeSettingService settings;
+    @Inject ItemTypeService itemTypes;
     @Inject SelectorRegistry selectors;
     @Inject VocabularyRegistry vocabulary;
     @Inject WorkstreamService workstreams;
@@ -201,9 +216,8 @@ class MarkerProbeIT {
             with(base, "status", MARKER_UUID),
             with(base, "workstream", MARKER),
             with(base, "milestone", MARKER),
-            with(base, "attributes", Map.of(MARKER, MARKER)),
-            with(base, "attributes", Map.of(ATTRIBUTE, MARKER)),
-            with(base, "attributes", MARKER),
+            with(base, "type", MARKER),
+            with(base, "values", MARKER),
             with(base, "relations", List.of(Map.of("type", MARKER, "item", other))),
             with(base, "relations", List.of(Map.of("type", RELATION, "item", MARKER))),
             with(base, "relations", List.of(Map.of("type", RELATION,
@@ -216,6 +230,17 @@ class MarkerProbeIT {
         for (Map<String, Object> fields : fieldCases) {
             absent(soft, "create item " + fields.keySet(), mcpRaw("create",
                 Map.of("scope", SCOPE, "selector", Selector.ITEM, "fields", fields)));
+        }
+        // The control fields of an open item of the marked type: a draft takes
+        // its values unchecked, so the check that refuses them is the act of
+        // an open item (REA-0026 D12).
+        String typed = address(Selector.ITEM, TYPED_ITEM);
+        List<Map<String, Object>> valueCases = List.of(Map.of(MARKER, MARKER),
+            Map.of(FIELD, MARKER), Map.of(FIELD, List.of(OPTION)));
+        for (Map<String, Object> values : valueCases) {
+            absent(soft, "update the control fields " + values.keySet(), mcpRaw("update",
+                Map.of("address", typed, "conflict_token", tokenOf(typed),
+                    "fields", Map.of("values", values))));
         }
         absent(soft, "create with fields as text", mcpRaw("create",
             Map.of("scope", SCOPE, "selector", Selector.ITEM, "fields", MARKER)));
@@ -622,9 +647,9 @@ class MarkerProbeIT {
         vocabulary.declareStatus(SCOPE_ID, DONE, 2, false, false, true, true);
         workstreams.requireDefault(SCOPE_ID);
         workstreams.declare(SCOPE_ID, WORKSTREAM, "a workstream named by the tenant");
-        vocabulary.declareAttribute(SCOPE_ID, ATTRIBUTE, TENANT + " attribute", "choice", 1,
-            false);
-        vocabulary.declareOption(SCOPE_ID, ATTRIBUTE, OPTION, 1);
+        Schemas.inForce(itemTypes, SCOPE_ID, TYPE, Schemas.version(
+            List.of(Schemas.field(FIELD, "choice", false, false, FIELD)),
+            List.of(Schemas.enumeration(FIELD, OPTION))));
         vocabulary.declareRelationType(SCOPE_ID, RELATION, true, 1);
 
         Map<String, Object> milestone = milestones.create(SCOPE_ID,
@@ -637,6 +662,8 @@ class MarkerProbeIT {
                 "title", "marked " + i, "status", OPEN,
                 "milestone", milestone.get("number")))).get("number"));
         }
+        ItemLifecycle.open(items, SCOPE_ID, Map.of("title", "marked and typed", "status", OPEN,
+            "type", TYPE));
         iterations.create(SCOPE_ID, Map.of("title", "first", "motto", "m", "description", "d"));
         given().contentType(ContentType.JSON)
             .body(rpcCall("plan", Map.of(

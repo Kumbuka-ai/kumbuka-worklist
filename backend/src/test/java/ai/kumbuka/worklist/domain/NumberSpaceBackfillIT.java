@@ -202,8 +202,8 @@ class NumberSpaceBackfillIT {
             Db.bindTenant(c, tenant);
             try (var st = c.prepareStatement("""
                     INSERT INTO worklist.milestone
-                        (id, tenant_id, scope_id, number, title, kind, status)
-                    VALUES (gen_random_uuid(), ?, ?, ?, ?, 'milestone', 'planned')
+                        (id, tenant_id, scope_id, number, title, kind, status, updated_at)
+                    VALUES (gen_random_uuid(), ?, ?, ?, ?, 'milestone', 'planned', now())
                     """)) {
                 st.setObject(1, tenant);
                 st.setObject(2, scope);

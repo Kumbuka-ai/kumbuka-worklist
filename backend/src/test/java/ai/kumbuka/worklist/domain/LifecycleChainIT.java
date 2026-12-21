@@ -152,7 +152,8 @@ class LifecycleChainIT {
 
         // 4a. Submit the draft: an item is planned in the phase open.
         Map<String, Object> submitted = items.submit(scope, itemId,
-            (String) itemAnswer.get(Field.CONFLICT_TOKEN.canonicalName())).answer();
+            (String) itemAnswer.get(Field.CONFLICT_TOKEN.canonicalName()),
+            ItemLifecycle.CALLER).answer();
         assertThat(submitted.get(Field.PHASE.canonicalName())).isEqualTo("open");
         String itemToken = (String) submitted.get(Field.CONFLICT_TOKEN.canonicalName());
 

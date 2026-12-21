@@ -79,7 +79,7 @@ class AdministrationSurfaceIT {
 
         Response created = given().contentType(ContentType.JSON)
             .body(Map.of("title", "built on the surface", "status", "planned",
-                "workstream", "platform", "attributes", Map.of("type", "task")))
+                "workstream", "platform", "type", "task"))
             .post("/api/" + scope + "/item");
         assertThat(created.statusCode()).as(created.asString()).isEqualTo(201);
         assertThat(created.jsonPath().getString("fields.phase")).isEqualTo("draft");
@@ -141,12 +141,11 @@ class AdministrationSurfaceIT {
         assertThat(done).containsEntry("closed", true).containsEntry("successful", true)
             .containsEntry("in_progress", false).containsEntry("actionable", false);
 
-        Response attributes = given().get(admin("attributes"));
-        assertThat(attributes.jsonPath().getList("objects.fields.key", String.class))
-            .containsExactly("type");
-        assertThat(attributes.jsonPath().getList("objects[0].fields.options.name", String.class))
-            .as("the types of an item are the options of its attribute type")
-            .containsExactly("task", "bug");
+        Response types = given().get(admin("types"));
+        assertThat(types.statusCode()).as(types.asString()).isEqualTo(200);
+        assertThat(types.jsonPath().getList("objects.fields.type", String.class))
+            .as("the types of an item are the item types of the scope, by name")
+            .containsExactly("bug", "task");
 
         Response relations = given().get(admin("relation-types"));
         assertThat(relations.jsonPath().getList("objects.fields.name", String.class))
@@ -170,7 +169,6 @@ class AdministrationSurfaceIT {
 
         List<Map<String, Object>> undeclared = List.of(
             Map.of("status", "parked"),
-            Map.of("attributes", Map.of("type", "epic")),
             Map.of("relations", List.of(Map.of("type", "mentions",
                 "item", target.jsonPath().getString("address")))));
         for (Map<String, Object> fields : undeclared) {
@@ -182,6 +180,14 @@ class AdministrationSurfaceIT {
             assertThat(refused.jsonPath().getString("reason")).as("%s", fields)
                 .isEqualTo("VALUE_UNDECLARED");
         }
+        // An item type is a declared object of the scope, and one the scope
+        // does not declare is not there (REA-0019 D7).
+        Response refused = given().contentType(ContentType.JSON)
+            .header("If-Match", "\"" + token + "\"")
+            .body(Map.of("type", "epic"))
+            .patch(path);
+        assertThat(refused.statusCode()).as(refused.asString()).isEqualTo(404);
+        assertThat(refused.jsonPath().getString("reason")).isEqualTo("NOT_FOUND");
     }
 
     // ====================================================================
@@ -399,8 +405,9 @@ class AdministrationSurfaceIT {
 
     /**
      * The model of K1, declared through this surface alone: the settings and
-     * views, four statuses, the attribute type with two options, two relation
-     * types, duplicate_of with its target, and one workstream.
+     * views, four statuses, two relation types, duplicate_of with its target,
+     * and one workstream; beside it the two item types, which the verb
+     * {@code type_declare} declares at the item view (REA-0019 D7).
      */
     private void model() {
         expectOk(post("settings", Map.of("default_columns", List.of("title", "status"))));
@@ -410,16 +417,16 @@ class AdministrationSurfaceIT {
         expectOk(post("statuses", Map.of("name", "done", "rank", 3, "closed", true,
             "successful", true)));
         expectOk(post("statuses", Map.of("name", "obsolete", "rank", 4, "closed", true)));
-        expectOk(post("attributes", Map.of("key", "type", "name", "Type", "type", "choice",
-            "rank", 1)));
-        expectOk(post("attributes/type/options", Map.of("name", "task", "rank", 1)));
-        expectOk(post("attributes/type/options", Map.of("name", "bug", "rank", 2)));
         expectOk(post("relation-types", Map.of("name", "depends_on", "blocks", true,
             "rank", 1)));
         expectOk(post("relation-types", Map.of("name", "duplicate_of", "rank", 2,
             "target_status", "obsolete")));
         expectOk(post("workstreams", Map.of("token", "platform",
             "description", "the platform's body of work")));
+        for (String type : List.of("task", "bug")) {
+            expectOk(given().contentType(ContentType.JSON).body(Map.of("name", type))
+                .post("/api/" + scope + "/item:type_declare"));
+        }
     }
 
     /** One call of the declaration, with a body of the right form where it takes one. */
@@ -431,9 +438,6 @@ class AdministrationSurfaceIT {
         Map<String, Object> body = switch (row.call()) {
             case "declare_status" -> Map.of("name", "probe", "rank", 1);
             case "declare_usage" -> Map.of("name", "priority");
-            case "declare_attribute" -> Map.of("key", "probe", "name", "probe", "type", "text",
-                "rank", 1);
-            case "declare_option" -> Map.of("name", "probe", "rank", 1);
             case "declare_relation_type" -> Map.of("name", "probe", "rank", 1);
             case "declare_workstream" -> Map.of("token", "probe", "description", "probe");
             case "change_workstream" -> Map.of("description", "probe");

@@ -55,19 +55,21 @@ class FieldClassTest {
     }
 
     @Test
-    void the_workstream_and_the_attribute_type_are_classification() {
+    void the_workstream_and_the_item_type_are_classification() {
         assertThat(FieldClass.of(Field.WORKSTREAM_ID)).contains(FieldClass.CLASSIFICATION);
-        assertThat(FieldClass.ofAttribute("type")).isEqualTo(FieldClass.CLASSIFICATION);
+        assertThat(FieldClass.of(Field.TYPE))
+            .as("the item type of the scope, a column of the item (REA-0026 D15)")
+            .contains(FieldClass.CLASSIFICATION);
     }
 
     @Test
     void the_other_fields_and_the_status_within_the_phase_are_planning() {
         assertThat(List.of(Field.STATUS, Field.MILESTONE_ID, Field.CONTRIBUTOR, Field.PARENT,
-                Field.PRIORITY, Field.SEVERITY, Field.ATTRIBUTES))
+                Field.PRIORITY, Field.SEVERITY, Field.VALUES))
             .allSatisfy(field -> assertThat(FieldClass.of(field)).contains(FieldClass.PLANNING));
-        assertThat(FieldClass.ofAttribute("effort"))
-            .as("a declared attribute other than type")
-            .isEqualTo(FieldClass.PLANNING);
+        assertThat(FieldClass.of(Field.VALUES))
+            .as("the control fields, written by an act in every phase but closed (REA-0026 D12)")
+            .contains(FieldClass.PLANNING);
     }
 
     /**

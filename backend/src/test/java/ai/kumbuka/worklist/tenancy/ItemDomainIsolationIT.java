@@ -89,7 +89,7 @@ class ItemDomainIsolationIT {
      */
     private static final List<String> DOMAIN_TABLES = List.of(
         // The declared vocabularies.
-        "item_status", "attribute_definition", "attribute_option", "relation_type",
+        "item_status", "item_type", "type_schema_version", "relation_type",
         // Identity.
         "selector", "number_space",
         // The item's satellites.
@@ -442,8 +442,7 @@ class ItemDomainIsolationIT {
         insertNumberSpace(c, tenant, selector);
 
         insertStatus(c, tenant);
-        Long definition = insertAttributeDefinition(c, tenant);
-        insertAttributeOption(c, tenant, definition);
+        insertSchemaVersion(c, tenant, insertItemType(c, tenant));
         Long type = insertRelationType(c, tenant);
 
         UUID from = insertItem(c, tenant, "edge-source");
@@ -502,30 +501,29 @@ class ItemDomainIsolationIT {
         }
     }
 
-    private Long insertAttributeDefinition(Connection c, UUID tenant) throws SQLException {
+    private Long insertItemType(Connection c, UUID tenant) throws SQLException {
         try (var st = c.prepareStatement("""
-                INSERT INTO worklist.attribute_definition (tenant_id, scope_id, key, name, type)
-                VALUES (?, ?, ?, ?, 'choice')
-                RETURNING pk
+                INSERT INTO worklist.item_type (tenant_id, scope_id, name, created_at)
+                VALUES (?, ?, ?, now())
+                RETURNING id
                 """)) {
             st.setObject(1, tenant);
             st.setObject(2, SCOPE);
             st.setString(3, freshKey());
-            st.setString(4, "an attribute");
             return returnedPk(st);
         }
     }
 
-    private void insertAttributeOption(Connection c, UUID tenant, Long definition)
+    private void insertSchemaVersion(Connection c, UUID tenant, Long type)
             throws SQLException {
         try (var st = c.prepareStatement("""
-                INSERT INTO worklist.attribute_option (tenant_id, scope_id, definition_pk, name)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO worklist.type_schema_version
+                    (tenant_id, scope_id, item_type_id, version, state, created_at)
+                VALUES (?, ?, ?, 1, 'draft', now())
                 """)) {
             st.setObject(1, tenant);
             st.setObject(2, SCOPE);
-            st.setLong(3, definition);
-            st.setString(4, "an option");
+            st.setLong(3, type);
             st.executeUpdate();
         }
     }
@@ -577,8 +575,8 @@ class ItemDomainIsolationIT {
             .computeIfAbsent(tenant, t -> new AtomicLong()).incrementAndGet();
         try (var st = c.prepareStatement("""
                 INSERT INTO worklist.item
-                    (id, tenant_id, scope_id, title, status_pk, number, workstream_number)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                    (id, tenant_id, scope_id, title, status_pk, number, workstream_number, changed_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, now())
                 """)) {
             st.setObject(1, id);
             st.setObject(2, tenant);
@@ -624,8 +622,8 @@ class ItemDomainIsolationIT {
     private void insertMilestone(Connection c, UUID tenant) throws SQLException {
         try (var st = c.prepareStatement("""
                 INSERT INTO worklist.milestone
-                    (id, tenant_id, scope_id, number, title)
-                VALUES (?, ?, ?, 1, 'a milestone')
+                    (id, tenant_id, scope_id, number, title, updated_at)
+                VALUES (?, ?, ?, 1, 'a milestone', now())
                 """)) {
             st.setObject(1, UUID.randomUUID());
             st.setObject(2, tenant);
@@ -638,8 +636,8 @@ class ItemDomainIsolationIT {
         UUID id = UUID.randomUUID();
         try (var st = c.prepareStatement("""
                 INSERT INTO worklist.iteration
-                    (id, tenant_id, scope_id, number, title, motto, description)
-                VALUES (?, ?, ?, 1, 'a title', 'a motto', 'a description')
+                    (id, tenant_id, scope_id, number, title, motto, description, updated_at)
+                VALUES (?, ?, ?, 1, 'a title', 'a motto', 'a description', now())
                 """)) {
             st.setObject(1, id);
             st.setObject(2, tenant);
@@ -671,8 +669,9 @@ class ItemDomainIsolationIT {
                 INSERT INTO worklist.scope_setting
                     (tenant_id, scope_id, current_iteration_number, max_planned_iterations,
                      warn_planned_iterations, max_memberships_per_iteration,
-                     warn_memberships_per_iteration)
-                VALUES (?, ?, (SELECT number FROM worklist.iteration WHERE id = ?), 4, 3, 40, 30)
+                     warn_memberships_per_iteration, updated_at)
+                VALUES (?, ?, (SELECT number FROM worklist.iteration WHERE id = ?), 4, 3, 40, 30,
+                        now())
                 """)) {
             st.setObject(1, tenant);
             st.setObject(2, SCOPE);
@@ -706,7 +705,7 @@ class ItemDomainIsolationIT {
         return insertStatus(c, tenant);
     }
 
-    /** An attribute key the check constraint accepts, unique per call. */
+    /** An item type name the check constraint accepts, unique per call. */
     private static String freshKey() {
         return "k" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
     }

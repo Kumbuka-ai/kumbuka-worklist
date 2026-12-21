@@ -66,6 +66,13 @@ carried	unplan	DELETE	/api/{scope}/{selector}/{id}/{member}	membership	conflict-
 carried	relate	POST	/api/{scope}/{selector}/{id}:relate	item	conflict-token
 carried	unrelate	POST	/api/{scope}/{selector}/{id}:unrelate	item	conflict-token
 carried	validate	POST	/api/{scope}/{selector}:validate	collection	none
+# The item types of a scope and the versions of their schemas (REA-0019 D5,
+# D7), at the collection of the item view under worklist.schema.manage: a
+# declared name answers the type as it stands, every define writes a new
+# version, and a version enters force once.
+carried	type_declare	POST	/api/{scope}/{selector}:type_declare	collection	idempotent
+carried	define	POST	/api/{scope}/{selector}:define	collection	none
+carried	activate	POST	/api/{scope}/{selector}:activate	collection	transition-guard
 # The tags (sprint/210). A write on the item that presents no conflict token;
 # repeating either is a successful call that writes nothing. Only the item
 # view carries tags.

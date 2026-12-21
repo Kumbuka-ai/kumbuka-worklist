@@ -376,7 +376,8 @@ class RestRouteFormTest {
         assertThat(RefusalCode.VERB_NOT_CARRIED.status()).as("C3.3").isEqualTo(405);
         assertThat(CustomMethod.accepts(CustomMethod.Depth.COLLECTION))
             .as("a collection carries create, query and its custom methods")
-            .containsExactlyInAnyOrder("create", "query", "advance", "validate");
+            .containsExactlyInAnyOrder("create", "query", "advance", "validate", "type_declare",
+                "define", "activate");
         assertThat(CustomMethod.accepts(CustomMethod.Depth.ITEM))
             .as("an object carries read, update and its custom methods, the transitions of "
                 + "an item among them (REA-0011 D1)")

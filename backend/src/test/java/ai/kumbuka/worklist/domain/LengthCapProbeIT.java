@@ -140,8 +140,8 @@ class LengthCapProbeIT {
             Db.bindTenant(c, tenant);
             try (var st = c.prepareStatement("""
                     INSERT INTO worklist.iteration
-                        (id, tenant_id, scope_id, number, title, motto, description)
-                    VALUES (gen_random_uuid(), ?, ?, 999, ?, 'motto', 'description')
+                        (id, tenant_id, scope_id, number, title, motto, description, updated_at)
+                    VALUES (gen_random_uuid(), ?, ?, 999, ?, 'motto', 'description', now())
                     """)) {
                 st.setObject(1, tenant);
                 st.setObject(2, scope);

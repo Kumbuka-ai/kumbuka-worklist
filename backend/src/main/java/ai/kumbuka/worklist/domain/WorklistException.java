@@ -429,6 +429,39 @@ public class WorklistException extends RuntimeException {
          * carry it keep carrying it and can still have it detached.
          */
         TAG_WITHDRAWN,
+
+        // --- item types, schema versions and control fields ------------
+        //
+        // Arrived with the control fields of an item (REA-0019 D7). The four
+        // contract codes are the dispatch service's, which the catalogue
+        // takes over as its only new codes of the wave; each names the field
+        // by fields.values.<field> -- at define the entry by fields.schema[i]
+        // -- and the item by its address, and carries no value.
+
+        /** A write names a field the version of the item does not declare. */
+        CONTRACT_FIELD_UNDECLARED,
+
+        /** The version requires a field the item carries no value of. */
+        CONTRACT_FIELD_MISSING,
+
+        /** A value is not of its field's type, or not of its form: one or many. */
+        CONTRACT_FIELD_MISTYPED,
+
+        /** A value is no value of its field's enumeration. */
+        CONTRACT_VALUE_UNENUMERATED,
+
+        /** The scope declares no item type of that name: an object that is not there. */
+        ITEM_TYPE_UNKNOWN,
+
+        /** The item type has no version of that number: an object that is not there. */
+        VERSION_UNKNOWN,
+
+        /**
+         * {@code activate} of a version that is or was in force: a version
+         * enters force once, from a draft. Refused as a transition its state
+         * does not open, naming the state.
+         */
+        VERSION_ACTIVATED,
     }
 
     private final transient Reason reason;
@@ -437,6 +470,8 @@ public class WorklistException extends RuntimeException {
     /** The object's token on a {@code CONFLICT_TOKEN_STALE}; absent on every other refusal. */
     private final transient @Nullable String currentToken;
     private final transient List<String> children;
+    private final transient @Nullable String address;
+    private final transient @Nullable String state;
 
     public WorklistException(Reason reason) {
         this(reason, List.of());
@@ -453,17 +488,58 @@ public class WorklistException extends RuntimeException {
      *                  answers with (DEC-0043 R19)
      */
     public WorklistException(Reason reason, List<String> offenders, List<String> accepts) {
-        this(reason, offenders, accepts, null, List.of());
+        this(reason, offenders, accepts, null, List.of(), null, null);
     }
 
     private WorklistException(Reason reason, List<String> offenders, List<String> accepts,
                               @Nullable String currentToken, List<String> children) {
+        this(reason, offenders, accepts, currentToken, children, null, null);
+    }
+
+    private WorklistException(Reason reason, List<String> offenders, List<String> accepts,
+                              @Nullable String currentToken, List<String> children,
+                              @Nullable String address, @Nullable String state) {
         super(reason.name());
         this.reason = reason;
         this.offenders = List.copyOf(offenders);
         this.accepts = List.copyOf(accepts);
         this.currentToken = currentToken;
         this.children = List.copyOf(children);
+        this.address = address;
+        this.state = state;
+    }
+
+    /**
+     * A refusal of the check of a write of control fields (DEC-0060/C5): its
+     * code, the path of the field it concerns, and the item it concerns by its
+     * address; never a value (DEC-0056/C21).
+     *
+     * @param address the address of the item; absent where the write would have
+     *                created it, so that no address names an object that is not there
+     */
+    public static WorklistException contract(Reason reason, List<String> offenders,
+                                             @Nullable String address) {
+        return new WorklistException(reason, offenders, List.of(), null, List.of(), address,
+            null);
+    }
+
+    /**
+     * {@code activate} of a version that is or was in force: refused as a
+     * transition its state does not open, naming the state.
+     */
+    public static WorklistException versionActivated(String state) {
+        return new WorklistException(Reason.VERSION_ACTIVATED, List.of(), List.of(), null,
+            List.of(), null, state);
+    }
+
+    /** The address of the object the refusal concerns, where it names one. */
+    public Optional<String> address() {
+        return Optional.ofNullable(address);
+    }
+
+    /** The state of the object the refusal concerns, where it names one. */
+    public Optional<String> state() {
+        return Optional.ofNullable(state);
     }
 
     /**

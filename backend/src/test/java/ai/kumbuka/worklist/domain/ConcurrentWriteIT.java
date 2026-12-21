@@ -113,7 +113,7 @@ class ConcurrentWriteIT {
         UUID id = idOf(created);
         String token = tokenOf(created);
 
-        contest(ignored -> items.submit(scope, id, token).answer());
+        contest(ignored -> items.submit(scope, id, token, ItemLifecycle.CALLER).answer());
 
         assertThat(items.read(scope, id).get(Field.PHASE.canonicalName()))
             .as("the first submit stands").isEqualTo("open");

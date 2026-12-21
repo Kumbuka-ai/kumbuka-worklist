@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -57,26 +56,14 @@ class ItemTransitionRulesTest {
     }
 
     @Test
-    void an_item_is_typed_by_a_value_under_its_scope_s_attribute_type() {
-        AttributeDefinition type = new AttributeDefinition();
-        type.pk = 41L;
-        type.key = "type";
-
+    void an_item_is_typed_by_an_item_type_of_its_scope() {
         Item item = item("typed", 1L);
-        assertThat(ItemService.typed(item, Optional.empty()))
-            .as("a scope that declares no attribute type holds no typed item").isFalse();
-        assertThat(ItemService.typed(item, Optional.of(type)))
-            .as("no value under the declaration").isFalse();
+        assertThat(ItemService.typed(item))
+            .as("an item that names no item type holds none").isFalse();
 
-        item.attributes = new java.util.LinkedHashMap<>(Map.of("41", ""));
-        assertThat(ItemService.typed(item, Optional.of(type))).as("an empty value").isFalse();
-
-        item.attributes = new java.util.LinkedHashMap<>(Map.of("41", "task"));
-        assertThat(ItemService.typed(item, Optional.of(type))).isTrue();
-
-        item.attributes = new java.util.LinkedHashMap<>(Map.of("42", "task"));
-        assertThat(ItemService.typed(item, Optional.of(type)))
-            .as("a value under another declaration").isFalse();
+        item.itemTypeId = 41L;
+        assertThat(ItemService.typed(item))
+            .as("an item of a declared item type of its scope (REA-0026 D15)").isTrue();
     }
 
     @Test

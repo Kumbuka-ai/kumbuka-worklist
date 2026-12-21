@@ -55,7 +55,8 @@ assistant surface, which name no scope, need a valid token and no permission.
 | `worklist.plan.create` | `create` of an iteration or a milestone |
 | `worklist.plan.update` | `update` of an iteration, a milestone or a membership; `plan`, `unplan`, `advance` |
 | `worklist.plan.close` | `close` of an iteration or a milestone |
-| `worklist.vocabulary.manage` | the administration surface of a scope's vocabulary, REST under `/api/{scope}/admin`: reading and keeping its statuses, usages, attributes, relation types, workstreams and settings |
+| `worklist.vocabulary.manage` | the administration surface of a scope's vocabulary, REST under `/api/{scope}/admin`: reading and keeping its statuses, usages, relation types, workstreams and settings, and reading its item types |
+| `worklist.schema.manage` | `type_declare`, `define` and `activate` at the collection of the item view: declaring an item type, writing a version of its schema and putting it in force (`activate` by a person alone) |
 
 The transitions of an item have no permission of their own yet. Until the platform's catalogue gives
 each one its own, `discard`, which deletes a draft, needs `worklist.item.withdraw`, and `submit`,
@@ -79,7 +80,7 @@ platform, not of the worklist.
 
 | Role | Permissions | Purpose |
 |---|---|---|
-| `owner` | `worklist.view.read`, `worklist.item.create`, `worklist.item.update`, `worklist.item.withdraw`, `worklist.item.claim`, `worklist.item.accept`, `worklist.item.tag`, `worklist.plan.create`, `worklist.plan.update`, `worklist.plan.close`, `worklist.vocabulary.manage` | Owns the tenant, and keeps the vocabulary of its scopes. |
+| `owner` | `worklist.view.read`, `worklist.item.create`, `worklist.item.update`, `worklist.item.withdraw`, `worklist.item.claim`, `worklist.item.accept`, `worklist.item.tag`, `worklist.plan.create`, `worklist.plan.update`, `worklist.plan.close`, `worklist.vocabulary.manage`, `worklist.schema.manage` | Owns the tenant, and keeps the vocabulary of its scopes and the schemas of their item types. |
 | `worklist-reader` | `worklist.view.read` | Reads items, iterations, milestones and workstreams. |
 | `worklist-item-author` | `worklist.item.create`, `worklist.item.update`, `worklist.item.tag` | Files and maintains items: notes, findings, features. |
 | `worklist-planner` | `worklist.item.update`, `worklist.item.withdraw`, `worklist.item.claim`, `worklist.item.accept`, `worklist.plan.create`, `worklist.plan.update`, `worklist.plan.close` | Sorts, plans and closes. |

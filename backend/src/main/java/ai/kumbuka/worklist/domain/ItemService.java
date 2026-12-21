@@ -155,12 +155,6 @@ public class ItemService {
     /** The argument {@code return} and {@code close} take the reason under. */
     public static final String REASON_ARGUMENT = "reason";
 
-    /**
-     * The key of the declared attribute an item's type is stored under. A
-     * scope that declares no attribute of this key holds no typed item.
-     */
-    static final String TYPE_KEY = "type";
-
 
     @Inject ItemRepository items;
     @Inject Clock clock;
@@ -171,6 +165,8 @@ public class ItemService {
     @Inject WorkstreamRepository workstreamRepository;
     @Inject ScopeAccessRepository scopeAccess;
     @Inject TagRepository tags;
+    @Inject ControlFieldService controlFields;
+    @Inject ItemTypeService types;
 
 
     // ------------------------------------------------------------------
@@ -423,6 +419,11 @@ public class ItemService {
         Workstream workstream = resolveWorkstream(scopeId,
             given.get(Field.WORKSTREAM_ID));
 
+        // The type of the item is a declared item type of the scope, never
+        // minted by use; one the scope does not declare is not there.
+        Optional<ItemType> type = typeOf(scopeId, given.get(Field.TYPE));
+        Map<String, Object> values = ItemFields.values(given.get(Field.VALUES));
+
         Item item = new Item();
         item.scopeId = scopeId;
         item.title = title;
@@ -430,12 +431,18 @@ public class ItemService {
         item.number = number;
         item.workstreamNumber = workstream.number;
         item.creator = creator;
+        item.itemTypeId = type.map(declared -> declared.id).orElse(null);
         item.enter(Phase.DRAFT);
         if (submit) {
             if (!submittable(item)) {
                 throw transitionRefused();
             }
             item.enter(Phase.OPEN);
+            // Intake: the item takes the version in force of its type now,
+            // before it is stored, and its first act below writes every field
+            // the call carries, checked against that version.
+            item.typeSchemaVersionId = type.flatMap(types::inForce)
+                .map(declared -> declared.version().id).orElse(null);
         }
         items.insert(item);
 
@@ -448,8 +455,19 @@ public class ItemService {
         rest.remove(Field.TITLE);
         rest.remove(Field.STATUS);
         rest.remove(Field.WORKSTREAM_ID);
+        rest.remove(Field.TYPE);
+        rest.remove(Field.VALUES);
         if (!rest.isEmpty() && applyEffectiveChanges(item, project(item), rest, true, creator)) {
             items.flush();
+        }
+
+        // The control fields: a draft takes its values into its workspace
+        // unchecked and writes no act; an intake writes its first act, whose
+        // refusal leaves nothing stored and so names no item.
+        if (submit) {
+            controlFields.firstAct(item, ItemAct.Kind.INTAKE, values, creator, null);
+        } else if (!values.isEmpty()) {
+            controlFields.writeDraft(item, values);
         }
 
         return new Written<>(project(item), item);
@@ -733,17 +751,28 @@ public class ItemService {
      * <p>Refused by state on an item in any other phase, and on a draft
      * {@link #submittable} says no to: one without a title or without a body
      * of work, which is its workstream (TAR-0002 B20).
+     *
+     * <p>The submit is the first act on the control fields of the item
+     * (REA-0026 D11, D13): the item takes the version in force of its type,
+     * and the act writes every field of its workspace, checked against that
+     * version; a refusal of the check refuses the submit and leaves the draft
+     * as it was.
+     *
+     * @param actor the calling subject, the actor of the act
      */
     @Transactional
     public Written<Map<String, Object>, Item> submit(UUID scopeId, UUID itemId,
-            String conflictToken) {
+            String conflictToken, String actor) {
         Item item = requireLocked(scopeId, itemId);
         item.requireCurrentToken(conflictToken);
         if (item.phase() != Phase.DRAFT || !submittable(item)) {
             throw transitionRefused();
         }
+        Map<String, Object> workspace = controlFields.draftValues(item);
         item.enter(Phase.OPEN);
         item.stamp(clock.instant());
+        controlFields.firstAct(item, ItemAct.Kind.SUBMIT, workspace, actor,
+            addressOf(item, slugOf(item.scopeId)));
         items.flushAndRefresh(item);
         return new Written<>(project(item), item);
     }
@@ -787,6 +816,7 @@ public class ItemService {
                 other.stamp(now);
             });
         }
+        controlFields.discardDraft(item);
         items.delete(item);
         return new Written<>(last, item);
     }
@@ -937,30 +967,9 @@ public class ItemService {
         return status.actionable && typed;
     }
 
-    /** Whether an item carries a type: a value under its scope's attribute {@code type}. */
-    boolean typed(Item item) {
-        return typed(item, vocabulary.attributeByKey(item.scopeId, TYPE_KEY));
-    }
-
-    /**
-     * Whether an item carries a value under the declaration of its type. A
-     * scope that declares no attribute {@code type} holds no typed item.
-     *
-     * @param type the scope's declaration of the attribute {@code type}, if
-     *             it has one
-     */
-    static boolean typed(Item item, Optional<AttributeDefinition> type) {
-        if (type.isEmpty()) {
-            return false;
-        }
-        Object value = item.attributes.get(String.valueOf(type.get().pk));
-        if (value instanceof CharSequence text) {
-            return !text.toString().isBlank();
-        }
-        if (value instanceof java.util.Collection<?> many) {
-            return !many.isEmpty();
-        }
-        return value != null;
+    /** Whether an item carries a type: an item type of its scope (REA-0026 D15). */
+    static boolean typed(Item item) {
+        return item.itemTypeId != null;
     }
 
     /**
@@ -1133,9 +1142,7 @@ public class ItemService {
      * <p>A field carrying the value it holds is no change, as for a read-only
      * field: it is compared against the projection, in the form the write
      * itself normalises it to. A {@code null} is absent (C7.4) and changes
-     * nothing. The attributes are compared key by key, because one of them,
-     * the type, is classification while the rest are planning, and in the
-     * form the column holds ({@link #changesFrozenAttribute}).
+     * nothing.
      */
     private void refuseFrozenChanges(Item item, Map<String, Object> current,
             Map<Field, Object> given) {
@@ -1146,10 +1153,9 @@ public class ItemService {
             if (value == null) {
                 continue;
             }
-            boolean frozen = field == Field.ATTRIBUTES
-                ? changesFrozenAttribute(item, phase, current, value)
-                : FieldClass.of(field).filter(fieldClass -> !fieldClass.writableIn(phase))
-                    .isPresent() && changes(item, current, field, value);
+            boolean frozen = FieldClass.of(field)
+                .filter(fieldClass -> !fieldClass.writableIn(phase))
+                .isPresent() && changes(item, current, field, value);
             if (frozen) {
                 throw transitionRefused();
             }
@@ -1217,47 +1223,6 @@ public class ItemService {
         for (ItemFields.CriterionEntry entry : wanted) {
             ItemCriterion held = entry.number() == null ? null : living.get(entry.number());
             if (held == null || !held.text.equals(entry.text())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Whether an attribute map changes an attribute whose class the phase has
-     * frozen. The map is written whole, so an attribute it leaves out is one
-     * it removes; each key either side names is compared.
-     *
-     * <p>Compared in the form the column holds, never as text: the value the
-     * item stores under the declaration's surrogate against the value
-     * {@link #storedValue} would store for the wanted one, which is the
-     * comparison {@link #applyAttributes} decides a change by. A value
-     * re-spelled in another JSON type -- the number 5 sent as the text
-     * {@code "5"} -- would be stored as that other value, so it is a change,
-     * and on a frozen key it is refused. A read answer sent back as it came
-     * stores what the column holds and is no change. A key the scope does not
-     * declare is left to the write, which refuses it as undeclared.
-     */
-    private boolean changesFrozenAttribute(Item item, Phase phase, Map<String, Object> current,
-            Object value) {
-        Map<String, Object> wanted = ItemFields.attributes(value);
-        Map<?, ?> held = current.get(Field.ATTRIBUTES.canonicalName()) instanceof Map<?, ?> map
-            ? map : Map.of();
-        Set<String> keys = new java.util.TreeSet<>(wanted.keySet());
-        held.keySet().forEach(key -> keys.add(String.valueOf(key)));
-        for (String key : keys) {
-            if (FieldClass.ofAttribute(key).writableIn(phase)) {
-                continue;
-            }
-            Optional<AttributeDefinition> definition =
-                vocabulary.attributeByKey(item.scopeId, key);
-            if (definition.isEmpty()) {
-                continue;
-            }
-            Object stored = item.attributes.get(String.valueOf(definition.get().pk));
-            Object written = wanted.containsKey(key)
-                ? storedValue(definition.get(), wanted.get(key)) : null;
-            if (!Objects.equals(stored, written)) {
                 return true;
             }
         }
@@ -1337,13 +1302,88 @@ public class ItemService {
             Map<Field, Object> settable, boolean creating, String actor) {
         boolean changed = false;
         for (Map.Entry<Field, Object> entry : settable.entrySet()) {
+            if (entry.getKey() == Field.TYPE || entry.getKey() == Field.VALUES) {
+                continue;
+            }
             if (applyOne(item, current, entry.getKey(), entry.getValue(), creating, actor)
                     && !changed) {
                 item.stamp(clock.instant());
                 changed = true;
             }
         }
+        if (settable.containsKey(Field.TYPE) || settable.containsKey(Field.VALUES)) {
+            changed |= applyControlFields(item, settable.get(Field.TYPE),
+                settable.get(Field.VALUES), actor, changed);
+        }
         return changed;
+    }
+
+    /**
+     * Writes the type and the control fields an update names (REA-0019 D8,
+     * REA-0026 D12, D13), and reports whether anything changed.
+     *
+     * <p>In a draft both go into the draft, the type onto the item and the
+     * values into its workspace, unchecked and without an act. In an open
+     * item or one in progress the values are one act that writes exactly the
+     * fields named, checked against the version of the item; a change of the
+     * type of an open item is an act of its own, which takes the version in
+     * force of the new type and writes the values named, checked against it.
+     * A type the scope does not declare is not there. The item is stamped
+     * before it changes, and once.
+     *
+     * @param stamped whether an earlier field of the write stamped the item already
+     */
+    private boolean applyControlFields(Item item, @Nullable Object typeGiven,
+            @Nullable Object valuesGiven, String actor, boolean stamped) {
+        Optional<ItemType> type = typeOf(item.scopeId, typeGiven);
+        Map<String, Object> values = ItemFields.values(valuesGiven);
+        boolean retyped = type.isPresent() && !type.get().id.equals(item.itemTypeId);
+        if (item.phase() == Phase.DRAFT) {
+            boolean changed = false;
+            if (retyped) {
+                stampOnce(item, stamped);
+                item.itemTypeId = type.get().id;
+                changed = true;
+            }
+            if (controlFields.writeDraft(item, values)) {
+                stampOnce(item, stamped || changed);
+                changed = true;
+            }
+            return changed;
+        }
+        String address = addressOf(item, slugOf(item.scopeId));
+        if (retyped) {
+            stampOnce(item, stamped);
+            controlFields.retype(item, type.get(), values, actor, address);
+            return true;
+        }
+        if (valuesGiven != null && controlFields.update(item, values, actor, address)) {
+            stampOnce(item, stamped);
+            return true;
+        }
+        return false;
+    }
+
+    private void stampOnce(Item item, boolean stamped) {
+        if (!stamped) {
+            item.stamp(clock.instant());
+        }
+    }
+
+    /**
+     * The item type a write names under {@code fields.type}, by its name; empty
+     * where the write names none.
+     *
+     * @throws WorklistException {@code INVALID_VALUE} naming {@code fields.type}
+     *                           for a value that is no text; {@code
+     *                           ITEM_TYPE_UNKNOWN} for a type the scope does not
+     *                           declare
+     */
+    private Optional<ItemType> typeOf(UUID scopeId, @Nullable Object given) {
+        return ItemFields.text(Field.TYPE, given).map(name -> {
+            ItemFields.refuseUuidShape(Field.TYPE.path(), name);
+            return types.requireType(scopeId, name);
+        });
     }
 
     private boolean applyOne(Item item, Map<String, Object> current, Field field,
@@ -1380,9 +1420,6 @@ public class ItemService {
             }
             case WORKSTREAM_ID -> {
                 return applyWorkstream(item, held, field, value);
-            }
-            case ATTRIBUTES -> {
-                return applyAttributes(item, ItemFields.attributes(value));
             }
             case REFERENCES -> {
                 return applyReferences(item, value, actor);
@@ -1709,147 +1746,6 @@ public class ItemService {
             .orElseThrow(() -> new WorklistException(
                 WorklistException.Reason.VALUE_UNDECLARED,
                 List.of(Field.STATUS.path())));
-    }
-
-    /**
-     * Set the declared attributes to exactly the given map.
-     *
-     * <p>Keyed by the declaration's KEY on the way in and by its surrogate in
-     * the column (ADR-0042), so a scope may rename a key and an item's stored
-     * value does not move. Every key is resolved against the scope's declarations, and an
-     * undeclared one is a typed refusal rather than a value nothing can read
-     * back.
-     *
-     * <p>An enumerated attribute's value is checked against its declared
-     * options; the other five types are stored as given. That asymmetry is the
-     * concept's: the platform asks no question about what a {@code text} or a
-     * {@code number} means, and it cannot render an option identity that was
-     * never declared.
-     */
-    private boolean applyAttributes(Item item, Map<String, Object> wanted) {
-        Map<String, Object> stored = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : wanted.entrySet()) {
-            AttributeDefinition definition =
-                vocabulary.requireAttribute(item.scopeId, entry.getKey());
-            stored.put(String.valueOf(definition.pk), storedValue(definition, entry.getValue()));
-        }
-
-        if (Objects.equals(item.attributes, stored)) {
-            return false;
-        }
-        item.attributes = stored;
-        return true;
-    }
-
-    /**
-     * One attribute value, in the form the column holds: an option as its
-     * surrogate (ADR-0042), every other type as given.
-     */
-    private Object storedValue(AttributeDefinition definition, Object given) {
-        if (AttributeDefinition.TEXT_LIST.equals(definition.type)) {
-            return textListValue(given);
-        }
-        if (!AttributeDefinition.ENUMERATED.contains(definition.type)) {
-            return given;
-        }
-        if (AttributeDefinition.CHOICE.equals(definition.type)) {
-            return String.valueOf(optionNamed(definition, given).pk);
-        }
-
-        List<String> options = new ArrayList<>();
-        for (String token : ItemFields.tokens(Field.ATTRIBUTES, given)) {
-            String option = String.valueOf(optionNamed(definition, token).pk);
-            if (!options.contains(option)) {
-                options.add(option);
-            }
-        }
-        return List.copyOf(options);
-    }
-
-    /**
-     * The option a caller named. The name is an option's outward form
-     * (ADR-0042), unique within its attribute since V18; a uuid is a form
-     * refusal that names the field, as it is for a status or a workstream.
-     */
-    private AttributeOption optionNamed(AttributeDefinition definition, @Nullable Object given) {
-        String name = ItemFields.text(Field.ATTRIBUTES, given == null ? null : String.valueOf(given))
-            .orElseThrow(() -> new WorklistException(
-                WorklistException.Reason.INVALID_VALUE,
-                List.of(Field.ATTRIBUTES.path())));
-        ItemFields.refuseUuidShape(Field.ATTRIBUTES.path(), name);
-        return vocabulary.requireOptionNamed(definition, name);
-    }
-
-    /**
-     * A text_list value in the form the column holds: an ordered list of the
-     * strings the caller gave, kept as-is.
-     *
-     * <p>Order is preserved, duplicates are preserved, and entries are neither
-     * trimmed nor sorted — the value the reader sees is the value the writer
-     * wrote. That is why the checks below are refusals rather than fix-ups: a
-     * cell whose contents differ from what the caller sent would be a value
-     * two different callers can spell the same, and a read is worth what it is
-     * because it is the round trip of the write.
-     *
-     * <p>An empty list is the absence of the attribute and never reaches this
-     * method — {@link ItemFields#attributes(Object)} drops the key on the way
-     * in, the same way it drops a key with a null value. The refusals are
-     * therefore only for values that CARRY entries and carry the wrong kind.
-     *
-     * <p>Every refusal carries the attribute key as its offender, so a caller
-     * writing several attributes at once can tell which one it was.
-     */
-    private List<String> textListValue(Object given) {
-        List<?> elements = asArrayOrRefuse(given);
-
-        if (elements.size() > 50) {
-            throw new WorklistException(
-                WorklistException.Reason.INVALID_VALUE,
-                List.of(Field.ATTRIBUTES.path()));
-        }
-
-        List<String> out = new ArrayList<>(elements.size());
-        for (Object element : elements) {
-            out.add(validTextListEntry(element));
-        }
-        return List.copyOf(out);
-    }
-
-    /** The caller's value as a list, or a refusal naming the attribute key. */
-    private static List<?> asArrayOrRefuse(Object given) {
-        if (given instanceof java.util.Collection<?> collection) {
-            return new ArrayList<>(collection);
-        }
-        if (given instanceof Object[] array) {
-            return new ArrayList<>(java.util.Arrays.asList(array));
-        }
-        throw new WorklistException(
-            WorklistException.Reason.INVALID_VALUE,
-            List.of(Field.ATTRIBUTES.path()));
-    }
-
-    /**
-     * One text_list entry: a string, not blank after trimming, at most 1500
-     * characters. Returned as-is, so order, spacing and duplicates round-trip.
-     */
-    private static String validTextListEntry(Object element) {
-        if (!(element instanceof CharSequence)) {
-            throw new WorklistException(
-                WorklistException.Reason.INVALID_VALUE,
-                List.of(Field.ATTRIBUTES.path()));
-        }
-        String value = element.toString();
-        if (value.trim().isEmpty()) {
-            throw new WorklistException(
-                WorklistException.Reason.INVALID_VALUE,
-                List.of(Field.ATTRIBUTES.path()));
-        }
-        if (value.length() > 1500) {
-            throw new WorklistException(
-                WorklistException.Reason.INVALID_VALUE,
-                List.of(Field.ATTRIBUTES.path()));
-        }
-        return value;
     }
 
     /**
@@ -2400,7 +2296,11 @@ public class ItemService {
         fields.put(Field.STATUS.canonicalName(), status.map(s -> s.name).orElse(null));
         fields.put(Field.PREDICATES.canonicalName(),
             status.map(s -> predicatesOf(item.phase(), s, used)).orElse(null));
-        fields.put(Field.ATTRIBUTES.canonicalName(), declaredAttributes(item));
+        fields.put(Field.TYPE.canonicalName(),
+            item.itemTypeId == null ? null : types.type(item.itemTypeId).name);
+        fields.put(Field.SCHEMA_VERSION.canonicalName(),
+            controlFields.versionNumberOf(item).orElse(null));
+        fields.put(Field.VALUES.canonicalName(), controlFields.valuesOf(item));
         fields.put(Field.REFERENCES.canonicalName(), assertedReferences(item));
         fields.put(Field.RELATIONS.canonicalName(), assertedRelations(item, scopeSlug));
         // Active edges alone above, and a count of the cancelled ones of each
@@ -2493,61 +2393,6 @@ public class ItemService {
         }
         return workstreamRepository.findByNumber(scopeId, workstreamNumber)
             .map(workstream -> workstream.token);
-    }
-
-    /**
-     * The stored attributes, keyed back by the declaration's KEY.
-     *
-     * <p>The column keys by identity so that a key can be renamed; a caller
-     * addresses the attribute by its key because that is the part it can hold
-     * on to. The translation is here rather than at the boundary, so that a
-     * read answer and the map a write compares against are the same shape.
-     *
-     * <p>A value under a declaration this scope no longer has is dropped from
-     * the answer. It is not lost — the column still carries it — and showing
-     * it would put a key in the answer that no declaration can name.
-     */
-    private Map<String, Object> declaredAttributes(Item item) {
-        Map<String, Object> answer = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : item.attributes.entrySet()) {
-            Optional<AttributeDefinition> definition =
-                surrogateOf(entry.getKey()).flatMap(vocabulary::attributeByPk);
-            if (definition.isPresent()) {
-                answer.put(definition.get().key, answeredValue(definition.get(), entry.getValue()));
-            }
-        }
-        return ItemFields.attributes(answer);
-    }
-
-    /**
-     * A stored value as the answer carries it: an option by its name, every
-     * other type as stored. An option that no declaration renders any more is
-     * answered as stored rather than dropped, so the value stays visible.
-     */
-    private Object answeredValue(AttributeDefinition definition, Object stored) {
-        if (!AttributeDefinition.ENUMERATED.contains(definition.type)) {
-            return stored;
-        }
-        if (stored instanceof java.util.Collection<?> many) {
-            return many.stream().map(this::answeredOption).toList();
-        }
-        return answeredOption(stored);
-    }
-
-    private Object answeredOption(Object stored) {
-        return surrogateOf(String.valueOf(stored))
-            .flatMap(vocabulary::optionByPk)
-            .<Object>map(option -> option.name)
-            .orElse(stored);
-    }
-
-    /** The surrogate a stored key or value holds, if it holds one. */
-    private static Optional<Long> surrogateOf(String stored) {
-        try {
-            return Optional.of(Long.valueOf(stored));
-        } catch (NumberFormatException notASurrogate) {
-            return Optional.empty();
-        }
     }
 
     /** The asserted pointers, in the reader's order. */

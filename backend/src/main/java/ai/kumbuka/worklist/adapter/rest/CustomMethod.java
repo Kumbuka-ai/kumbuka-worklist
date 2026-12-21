@@ -142,6 +142,15 @@ public enum CustomMethod {
 
     VALIDATE("validate", Depth.COLLECTION, Kind.CARRIED),
 
+    // ---- Carried, at collection depth: the item types -------------------
+    //
+    // The item types of a scope and the versions of their schemas
+    // (REA-0019 D7): only the item view answers to them, and each writes at
+    // the collection, where no item is addressed.
+    TYPE_DECLARE("type_declare", Depth.COLLECTION, Kind.CARRIED),
+    DEFINE("define", Depth.COLLECTION, Kind.CARRIED),
+    ACTIVATE("activate", Depth.COLLECTION, Kind.CARRIED),
+
     // ---- Not carried, and answered by name rather than left absent ------
 
     SEND("send", Depth.ITEM, Kind.UNCARRIED),

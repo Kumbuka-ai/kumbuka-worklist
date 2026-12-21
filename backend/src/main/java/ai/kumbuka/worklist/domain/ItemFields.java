@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 /**
@@ -38,8 +37,6 @@ import java.util.regex.Pattern;
  * it twice or in another order says nothing different. {@code references} is
  * a LIST — its order is the reader's order and is part of the value — but two
  * entries that differ only in a trailing space are the same entry.
- * {@code attributes} is a MAP, and the order its keys arrive in says nothing
- * at all.
  *
  * <p>Without normalisation, re-sending a read answer whose list came back in
  * another order would look like a change, and the item would take a new
@@ -655,46 +652,29 @@ final class ItemFields {
     }
 
     /**
-     * The declared attributes as a map, with the keys in a stable order.
+     * The control fields a write names under {@code fields.values}, by field
+     * name, in the order given; a field given as {@code null} is one the write
+     * does not name (C7.4). Empty where the write names none.
      *
-     * <p>Sorted by key, because the order a map arrives in says nothing and
-     * two answers differing only in it would compare unequal. The VALUES are
-     * left as they came: what a value may be is the declared attribute's type,
-     * and that question is answered where the declaration can be read.
+     * @throws WorklistException {@code INVALID_VALUE} naming {@code fields.values}
+     *                           for a value that is no object
      */
-    static Map<String, Object> attributes(@Nullable Object raw) {
+    static Map<String, Object> values(@Nullable Object raw) {
         if (raw == null) {
             return Map.of();
         }
         if (!(raw instanceof Map<?, ?> given)) {
             throw new WorklistException(
                 WorklistException.Reason.INVALID_VALUE,
-                List.of(Field.ATTRIBUTES.path()));
+                List.of(Field.VALUES.path()));
         }
-
-        // A sorted map rather than a sort of the keys followed by a second
-        // lookup: the keys of the incoming map are of unknown type, so a
-        // rendered key cannot be used to read the value back out of it.
-        Map<String, Object> sorted = new TreeMap<>();
-        for (Map.Entry<?, ?> entry : given.entrySet()) {
-            // A key present with a null value is the absence of the
-            // attribute, and it is dropped rather than stored. Otherwise
-            // clearing an attribute and never having set it would be two
-            // different states that read the same.
-            //
-            // An empty collection or array is the same absence: for a
-            // text_list this is the explicit rule from the concept, and
-            // for the other multi-valued types it is the consistent one —
-            // a value that carries no entries is the absence of a value.
-            if (entry.getValue() != null && !isEmptyContainer(entry.getValue())) {
-                sorted.put(String.valueOf(entry.getKey()), entry.getValue());
+        Map<String, Object> values = new LinkedHashMap<>();
+        given.forEach((name, value) -> {
+            if (value != null) {
+                values.put(String.valueOf(name), value);
             }
-        }
-        // Copied into a map that KEEPS the order rather than returned through
-        // Map.copyOf, which guarantees none. The sort is the whole point here:
-        // an answer whose keys came back in another order would compare
-        // unequal to itself.
-        return Collections.unmodifiableMap(new LinkedHashMap<>(sorted));
+        });
+        return Collections.unmodifiableMap(values);
     }
 
     /**
@@ -742,17 +722,6 @@ final class ItemFields {
         throw new WorklistException(
             WorklistException.Reason.INVALID_VALUE,
             List.of(field.path()));
-    }
-
-    /** Whether a value carries no entries — an empty collection or array. */
-    private static boolean isEmptyContainer(Object value) {
-        if (value instanceof Collection<?> collection) {
-            return collection.isEmpty();
-        }
-        if (value instanceof Object[] array) {
-            return array.length == 0;
-        }
-        return false;
     }
 
     /** The distinct, trimmed, non-empty renderings of a caller's collection. */

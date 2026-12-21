@@ -59,6 +59,15 @@ public interface ToolDescriptions {
     String validate();
 
     @Message
+    String typeDeclare();
+
+    @Message
+    String define();
+
+    @Message
+    String activate();
+
+    @Message
     String book();
 
     @Message

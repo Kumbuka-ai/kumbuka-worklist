@@ -188,6 +188,20 @@ public class WorklistResource {
                 arguments(body);
                 yield ok(scope, verbs.validate(caller.subject(), scope, at.address()));
             }
+            case TYPE_DECLARE -> ok(scope, verbs.typeDeclare(caller.subject(), scope,
+                at.address(), arguments(body, NAME).text(NAME).orElse(null)));
+            case DEFINE -> {
+                ArgumentsPayload given = arguments(body, TYPE, FIELDS);
+                yield ok(scope, verbs.define(caller.subject(), scope, at.address(),
+                    given.text(TYPE).orElse(null),
+                    given.object(FIELDS).map(Payloads::fields).orElse(null)));
+            }
+            case ACTIVATE -> {
+                ArgumentsPayload given = arguments(body, TYPE, VERSION);
+                yield ok(scope, verbs.activate(caller.subject(), scope, at.address(),
+                    given.text(TYPE).orElse(null), given.whole(VERSION).orElse(null),
+                    caller.person()));
+            }
             case DIGEST -> uncarried(scope, at.address(), null, at.verb());
             default -> throw new IllegalStateException(
                 "'" + at.verb() + "' is declared at collection depth and has no arm here");
@@ -390,7 +404,8 @@ public class WorklistResource {
             case SEND, APPEND, ABANDON, BLOCK, RESUME, CONSUME ->
                 uncarried(scope, selector, id, at.verb());
 
-            case VALIDATE, ADVANCE, DIGEST -> throw new IllegalStateException(
+            case VALIDATE, ADVANCE, DIGEST, TYPE_DECLARE, DEFINE, ACTIVATE ->
+                throw new IllegalStateException(
                 "'" + at.verb() + "' acts at collection depth and cannot arrive here");
         };
     }
@@ -625,6 +640,9 @@ public class WorklistResource {
     private static final String STATUS = SurfaceDeclaration.STATUS_ARGUMENT;
     private static final String TO_ITEM = "to_item";
     private static final String TYPE = "type";
+    private static final String NAME = "name";
+    private static final String FIELDS = "fields";
+    private static final String VERSION = "version";
     private static final String TAG = "tag";
     private static final String INSTANCE = SurfaceDeclaration.BOOK_INSTANCE;
     private static final String ENTRIES = SurfaceDeclaration.BOOK_ENTRIES;

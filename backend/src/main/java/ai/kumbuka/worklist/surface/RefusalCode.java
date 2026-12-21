@@ -139,7 +139,22 @@ public enum RefusalCode {
     /** A tag the platform withdrew: it takes no new assignment. */
     TAG_WITHDRAWN(409),
     /** A tag verb addressed at an iteration, a milestone or a workstream: only items carry tags. */
-    TAG_ITEM_ONLY(422);
+    TAG_ITEM_ONLY(422),
+
+    // --- the control fields of an item (REA-0019 D7) -------------------------
+    //
+    // The four contract codes of the dispatch service, taken over with their
+    // meaning: a write of control fields refused by the check of its values,
+    // naming the field by fields.values.<field> and the item, never a value.
+
+    /** A write names a field the version of the item does not declare. */
+    CONTRACT_FIELD_UNDECLARED(400),
+    /** The version requires a field the item carries no value of. */
+    CONTRACT_FIELD_MISSING(400),
+    /** A value is not of its field's type, or not of its form: one or many. */
+    CONTRACT_FIELD_MISTYPED(400),
+    /** A value is no value of its field's enumeration. */
+    CONTRACT_VALUE_UNENUMERATED(400);
 
     private final int status;
 
@@ -162,7 +177,8 @@ public enum RefusalCode {
         return switch (reason) {
             // The not-found class, collapsed once for both surfaces (DEC-0042).
             case SCOPE_UNRESOLVED, ITEM_UNKNOWN, MILESTONE_UNKNOWN, ITERATION_UNKNOWN,
-                 MEMBERSHIP_UNKNOWN, WORKSTREAM_UNKNOWN, RELATION_UNKNOWN -> NOT_FOUND;
+                 MEMBERSHIP_UNKNOWN, WORKSTREAM_UNKNOWN, RELATION_UNKNOWN, ITEM_TYPE_UNKNOWN,
+                 VERSION_UNKNOWN -> NOT_FOUND;
             case SESSION_NOT_BOUND -> SESSION_NOT_BOUND;
             case SCOPE_KIND_UNSUPPORTED -> SCOPE_KIND_UNSUPPORTED;
             case SCOPE_LOCKED -> SCOPE_LOCKED;
@@ -186,7 +202,7 @@ public enum RefusalCode {
             case PREDICATE_UNKNOWN -> PREDICATE_UNKNOWN;
             case MARK_REGRESSION -> MARK_REGRESSION;
             case MEMBERSHIP_PRESENT -> MEMBERSHIP_PRESENT;
-            case TRANSITION_REFUSED -> TRANSITION_REFUSED;
+            case TRANSITION_REFUSED, VERSION_ACTIVATED -> TRANSITION_REFUSED;
             case ITERATION_INCOMPLETE -> ITERATION_INCOMPLETE;
             case ITERATION_ABSENT -> ITERATION_ABSENT;
             case ITEM_UNPLANNABLE -> ITEM_UNPLANNABLE;
@@ -201,6 +217,10 @@ public enum RefusalCode {
             case ITEM_WORKSTREAM_MISSING -> ITEM_WORKSTREAM_MISSING;
             case ITERATION_PRODUCED_MISSING -> ITERATION_PRODUCED_MISSING;
             case TAG_WITHDRAWN -> TAG_WITHDRAWN;
+            case CONTRACT_FIELD_UNDECLARED -> CONTRACT_FIELD_UNDECLARED;
+            case CONTRACT_FIELD_MISSING -> CONTRACT_FIELD_MISSING;
+            case CONTRACT_FIELD_MISTYPED -> CONTRACT_FIELD_MISTYPED;
+            case CONTRACT_VALUE_UNENUMERATED -> CONTRACT_VALUE_UNENUMERATED;
         };
     }
 }

@@ -242,8 +242,9 @@ class ItemFulfilmentIsolationIT {
             UUID id;
             try (var st = c.prepareStatement("""
                     INSERT INTO worklist.item
-                        (tenant_id, scope_id, title, status_pk, number, workstream_number)
-                    VALUES (?, ?, 'the second tenant''s item', ?, ?, ?)
+                        (tenant_id, scope_id, title, status_pk, number, workstream_number,
+                         changed_at)
+                    VALUES (?, ?, 'the second tenant''s item', ?, ?, ?, now())
                     RETURNING id
                     """)) {
                 st.setObject(1, foreignTenant);

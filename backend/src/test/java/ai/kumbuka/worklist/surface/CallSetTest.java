@@ -46,7 +46,8 @@ class CallSetTest {
     static final List<String> VERBS = List.of(
         "create", "read", "update", "query", "relate", "unrelate", "validate",
         "tag_attach", "tag_detach", "book", "close", "advance", "plan", "unplan",
-        "submit", "discard", "start", "return", "addendum");
+        "submit", "discard", "start", "return", "addendum", "type_declare", "define",
+        "activate");
 
     /** The same, as the assistant surface names them: {@code worklist_<verb>}. */
     static final List<String> TOOLS = VERBS.stream().map(verb -> "worklist_" + verb).toList();

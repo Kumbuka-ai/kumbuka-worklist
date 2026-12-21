@@ -180,8 +180,6 @@ class AdministrationSurfaceTest {
         AdministrationSurface.StatusDeclaration.class,
         new AdministrationSurface.StatusDeclaration(PROBE, 1, true, false,
             false, false, false, false, false),
-        AdministrationSurface.AttributeDeclaration.class,
-        new AdministrationSurface.AttributeDeclaration(PROBE, PROBE, "text", 1, false),
         AdministrationSurface.RelationDeclaration.class,
         new AdministrationSurface.RelationDeclaration(PROBE, false, 1, null));
 

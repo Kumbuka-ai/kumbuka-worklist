@@ -54,8 +54,9 @@ that can be audited afterwards.
 The service does not know what an item is *about*. In one estate an item is a
 task; in another it is an application, a defect, a fruit tree, an insurance
 case. The service fixes the **form** of a list and the meaning of a small
-number of questions about it. Everything else -- statuses, attributes,
-relation types, workstreams -- is declared by the scope.
+number of questions about it. Everything else -- statuses, item types with
+the schemas of their control fields, relation types, workstreams -- is
+declared by the scope.
 
 It is the sibling of the [dispatch service](https://github.com/Kumbuka-ai/kumbuka-dispatch)
 and the opposite of it in one property: **a worklist item stays plannable
@@ -193,8 +194,8 @@ call is answered, is in
 
 The phase decides which fields `update` may change. An item's content -- its
 title, its description and its acceptance criteria -- is written in a draft
-alone; its classification -- its type, the attribute `type`, and its
-workstream -- in a draft and an open item; everything else, its status within
+alone; its classification -- its item type and its workstream -- in a draft
+and an open item; everything else, its status within
 the phase included, until it closes. A change to a frozen field is refused by
 state, and the refusal names `addendum` among the open calls; a value sent
 back as it is held is taken in every phase, so a read answer may go back as it
@@ -227,8 +228,9 @@ nowhere: `validate` walks the active edges only.
 ## The administration surface
 
 Where a scope is modelled: its statuses with their phase and predicates, the
-optional predicates and properties it uses, its attribute definitions with
-their options (the type of an item is an option of the attribute `type`), its
+optional predicates and properties it uses, its item types with every version
+of their schemas (read here; declared, defined and put in force by the calls
+`type_declare`, `define` and `activate` under `worklist.schema.manage`), its
 relation types, its workstreams and its default column set. It is **not part
 of the work surface**: no MCP tool reaches it, no verb names its calls, and
 `GET /api/declaration` does not carry them. An agent working a scope does not
@@ -242,7 +244,7 @@ PATCH changes under `If-Match`.
 |---|---|
 | `statuses`, `statuses/{name}` | GET, POST; DELETE withdraws a status |
 | `usages` | GET, POST (`reviewed`, `approved`, `verified`, `priority`, `severity`) |
-| `attributes`, `attributes/{key}`, `attributes/{key}/options` | GET, POST; DELETE withdraws an attribute; POST declares an option |
+| `types` | GET: every item type with every version of its schema |
 | `relation-types`, `relation-types/{name}` | GET, POST (`duplicate_of` with its `target_status`); DELETE withdraws |
 | `workstreams`, `workstreams/{number}` | POST; PATCH changes the description or renames the token; DELETE withdraws |
 | `settings` | GET; POST opens the scope in this service with its views; PATCH writes `default_columns` |

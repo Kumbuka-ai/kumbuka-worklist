@@ -35,9 +35,9 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * from {@link FieldClass} or {@link OpenCallService} to form an expectation.
  *
  * <p>Every case works in a scope of its own, with a status of each of the
- * phases open, in progress and closed, the attribute {@code type} and one
- * other declared attribute, a second workstream, a milestone and the priority
- * in use.
+ * phases open, in progress and closed, two item types each with a version in
+ * force that declares the control field {@code effort}, a second workstream, a
+ * milestone and the priority in use.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -48,6 +48,9 @@ class ItemFieldClassIT {
     private static final String DOING = "doing";
     private static final String DONE = "done";
     private static final String OTHER_WORKSTREAM = "backend";
+    private static final String BUG = "bug";
+    private static final String EFFORT = "effort";
+    private static final String ESTIMATE = "estimate";
 
     @Inject ItemService items;
     @Inject AddendumService addenda;
@@ -56,6 +59,7 @@ class ItemFieldClassIT {
     @Inject VocabularyRegistry vocabulary;
     @Inject WorkstreamService workstreams;
     @Inject MilestoneService milestones;
+    @Inject ItemTypeService itemTypes;
 
     private UUID scope;
     private long milestone;
@@ -69,8 +73,11 @@ class ItemFieldClassIT {
         vocabulary.declareStatus(scope, OPEN, 1, true, false, false, false);
         vocabulary.declareStatus(scope, DOING, 2, true, true, false, false);
         vocabulary.declareStatus(scope, DONE, 3, false, false, true, true);
-        vocabulary.declareAttribute(scope, "type", "Type", AttributeDefinition.TEXT, 1, false);
-        vocabulary.declareAttribute(scope, "effort", "Effort", AttributeDefinition.TEXT, 2, false);
+        // The two item types of the scope, each with a version in force that
+        // declares one control field, the effort.
+        Schemas.inForce(itemTypes, scope, ItemLifecycle.TYPE,
+            Schemas.version(Schemas.optional(EFFORT, "text")));
+        Schemas.inForce(itemTypes, scope, BUG, Schemas.version(Schemas.optional(EFFORT, "text")));
         vocabulary.declareUsage(scope, ScopeUsage.Property.PRIORITY);
         workstreams.requireDefault(scope);
         workstreams.declare(scope, OTHER_WORKSTREAM, "the backend stream");
@@ -136,10 +143,10 @@ class ItemFieldClassIT {
 
         Map<String, Object> answer = update(item, Map.of(
             "workstream", OTHER_WORKSTREAM,
-            "attributes", Map.of("type", "bug")));
+            "type", BUG));
 
         assertThat(answer.get("workstream")).isEqualTo(OTHER_WORKSTREAM);
-        assertThat(attributes(answer)).containsEntry("type", "bug");
+        assertThat(answer.get("type")).isEqualTo(BUG);
     }
 
     @Test
@@ -150,71 +157,71 @@ class ItemFieldClassIT {
         assertThat(refusal(() -> update(item, Map.of("workstream", OTHER_WORKSTREAM))).reason())
             .as("the workstream is classification, frozen at start")
             .isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
-        assertThat(refusal(() -> update(item, Map.of("attributes", Map.of("type", "bug"))))
-                .reason())
-            .as("and so is the attribute type")
+        assertThat(refusal(() -> update(item, Map.of("type", BUG))).reason())
+            .as("and so is the item type")
             .isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
-        assertThat(refusal(() -> update(item, Map.of("attributes", Map.of("effort", "small"))))
-                .reason())
-            .as("an attribute map that leaves the type out removes it, and is refused too")
+        assertThat(refusal(() -> update(item, Map.of("type", BUG,
+                "values", Map.of(EFFORT, "small")))).reason())
+            .as("a change of the type that names control fields beside it is refused too")
             .isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
         assertThat(items.read(scope, item)).as("nothing is written").isEqualTo(before);
     }
 
     @Test
-    void k2_another_declared_attribute_is_taken_on_an_item_in_progress_beside_its_type() {
+    void k2_a_control_field_is_taken_on_an_item_in_progress_beside_its_type() {
         UUID item = inProgress();
-        Map<String, Object> attributes = new LinkedHashMap<>(attributes(items.read(scope, item)));
-        attributes.put("effort", "small");
 
-        Map<String, Object> answer = update(item, Map.of("attributes", attributes));
+        Map<String, Object> answer = update(item, Map.of("values", Map.of(EFFORT, "small")));
 
-        assertThat(attributes(answer))
-            .as("the type stays as it was, and the other attribute is planning")
-            .containsEntry("type", "task")
-            .containsEntry("effort", "small");
+        assertThat(answer.get("type"))
+            .as("the type stays as it was")
+            .isEqualTo(ItemLifecycle.TYPE);
+        assertThat(values(answer))
+            .as("and the control field is planning, written by an act (REA-0026 D12)")
+            .containsEntry(EFFORT, "small");
     }
 
     /**
-     * The type compared in the form the column holds, never as text: in a
-     * scope that declares {@code type} as a number, an item in progress typed
-     * 5 is refused the text "5" -- stored, it would be another value -- and
-     * takes the read answer back, which carries 5.
+     * A value compared in the form the store holds, never as text: an item in
+     * progress whose number field holds 5 is refused the text "5" -- a value
+     * of another type than its field's -- and takes the read answer back,
+     * which carries 5, as no change.
      *
-     * <p>RED PROBE: with the frozen attribute compared as text again
+     * <p>RED PROBE: with the values compared as text again
      * ({@code ItemFields.unchangedAsText} over the answered values), "5"
-     * passes as an echo and is written, and the first assertion here fails on
-     * a refusal expected and none thrown.
+     * passes as an echo and nothing refuses it, and the first assertion here
+     * fails on a refusal expected and none thrown.
      */
     @Test
-    void k2_a_type_respelled_in_another_json_type_on_an_item_in_progress_is_refused() {
+    void k2_a_value_respelled_in_another_json_type_on_an_item_in_progress_is_refused() {
         UUID numbered = UUID.randomUUID();
         for (String view : Selector.VIEWS) {
             selectors.open(numbered, view);
         }
         vocabulary.declareStatus(numbered, OPEN, 1, true, false, false, false);
         vocabulary.declareStatus(numbered, DOING, 2, true, true, false, false);
-        vocabulary.declareAttribute(numbered, "type", "Type", "number", 1, false);
         workstreams.requireDefault(numbered);
+        Schemas.inForce(itemTypes, numbered, ItemLifecycle.TYPE,
+            Schemas.version(Schemas.optional(ESTIMATE, "number")));
         UUID item = ItemLifecycle.draft(items, numbered, Map.of(
-            Field.TITLE.canonicalName(), "typed by a number",
-            Field.STATUS.canonicalName(), OPEN));
-        updateIn(numbered, item, Map.of("attributes", Map.of("type", 5)));
+            Field.TITLE.canonicalName(), "estimated by a number",
+            Field.STATUS.canonicalName(), OPEN,
+            Field.TYPE.canonicalName(), ItemLifecycle.TYPE,
+            Field.VALUES.canonicalName(), Map.of(ESTIMATE, 5)));
         ItemLifecycle.submit(items, numbered, item);
         ItemLifecycle.start(items, numbered, item, DOING);
         Map<String, Object> before = items.read(numbered, item);
 
         assertThat(refusal(() -> updateIn(numbered, item,
-                Map.of("attributes", Map.of("type", "5")))).reason())
-            .as("the text \"5\" would be stored as another value than the number 5: a change "
-                + "of the type, frozen in progress (Annex A2)")
-            .isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
+                Map.of("values", Map.of(ESTIMATE, "5")))).reason())
+            .as("the text \"5\" is no value of a number field (DEC-0060 C5)")
+            .isEqualTo(WorklistException.Reason.CONTRACT_FIELD_MISTYPED);
         Map<String, Object> after = items.read(numbered, item);
         assertThat(after).as("nothing is written").isEqualTo(before);
-        assertThat(attributes(after).get("type"))
-            .as("the type is still the number 5")
+        assertThat(values(after).get(ESTIMATE))
+            .as("the value is still the number 5")
             .isInstanceOf(Number.class)
-            .satisfies(type -> assertThat(((Number) type).intValue()).isEqualTo(5));
+            .satisfies(value -> assertThat(((Number) value).intValue()).isEqualTo(5));
 
         Written<Map<String, Object>, Item> echoed = items.update(numbered, item, after, ItemLifecycle.CALLER);
         assertThat(echoed.stored())
@@ -237,19 +244,18 @@ class ItemFieldClassIT {
     }
 
     private void assertPlanningTaken(UUID item) {
-        Map<String, Object> attributes = new LinkedHashMap<>(attributes(items.read(scope, item)));
-        attributes.put("effort", "large");
+        ItemLifecycle.typed(items, scope, item);
 
         Map<String, Object> answer = update(item, Map.of(
             "priority", "high",
             "milestone", milestone,
             "contributor", List.of("subject-of-a-contributor"),
-            "attributes", attributes));
+            "values", Map.of(EFFORT, "large")));
 
         assertThat(answer.get("priority")).isEqualTo("high");
         assertThat(((Number) answer.get("milestone")).longValue()).isEqualTo(milestone);
         assertThat(answer.get("contributor")).isEqualTo(List.of("subject-of-a-contributor"));
-        assertThat(attributes(answer)).containsEntry("effort", "large");
+        assertThat(values(answer)).containsEntry(EFFORT, "large");
     }
 
     // ====================================================================
@@ -356,7 +362,7 @@ class ItemFieldClassIT {
     @Test
     void k7_an_item_driven_through_every_phase_names_exactly_the_calls_of_annex_a1() {
         UUID item = draft();
-        update(item, Map.of("attributes", Map.of("type", "task")));
+        ItemLifecycle.typed(items, scope, item);
         assertThat(openVerbs(item)).as("draft").containsExactlyInAnyOrder(
             "read", "update", "relate", "unrelate", "tag_attach", "tag_detach",
             "submit", "discard");
@@ -437,7 +443,7 @@ class ItemFieldClassIT {
 
     /** An item in progress, typed {@code task} while it was open. */
     private UUID inProgress() {
-        return ItemLifecycle.inProgress(items, vocabulary, scope, fields(), DOING);
+        return ItemLifecycle.inProgress(items, scope, fields(), DOING);
     }
 
     /** An update with the item's current token. */
@@ -468,8 +474,8 @@ class ItemFieldClassIT {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> attributes(Map<String, Object> answer) {
-        return (Map<String, Object>) answer.get("attributes");
+    private static Map<String, Object> values(Map<String, Object> answer) {
+        return (Map<String, Object>) answer.get("values");
     }
 
     @SuppressWarnings("unchecked")

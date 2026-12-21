@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The schema of this service holds exactly the relations its migration line
  * names, of every kind, and none it retired; and no column of it carries a
- * privilege of its own.
+ * privilege of its own but the ones the line grants.
  *
  * <p>What the runtime role may do to each table, privilege by privilege, that
  * it owns nothing, that the history table is the migrator's and that it holds
@@ -68,14 +68,24 @@ class SchemaRelationInventoryIT {
      * catalog is a check that the catalog agrees with itself.
      */
     private static final Set<String> EXPECTED_TABLES = Set.of(
-        // The substrate's, from V1; DELETE since V33, for discard
-        // (probe fixture, database.grants).
+        // The item, from V4 of the store line; DELETE for discard (probe
+        // fixture, database.grants).
         "item",
-        // The declared vocabularies, from V4. Three tables for one kind of
+        // The declared vocabularies, from V2. Two tables for one kind of
         // object, because the platform properties differ: a status carries the
-        // four predicates, a relation type carries whether it blocks, an
-        // option carries neither and belongs to a definition.
-        "item_status", "attribute_definition", "attribute_option", "relation_type",
+        // four predicates, a relation type carries whether it blocks.
+        "item_status", "relation_type",
+        // The item types and the versions of their schemas, from V3: the
+        // control fields of a version, its enumerations and their values;
+        // SELECT and INSERT, and the columns activate moves.
+        "item_type", "type_schema_version", "control_field", "enumeration",
+        "enumeration_value",
+        // The acts of an item and the values they write, from V5: SELECT and
+        // INSERT alone; the projections of the values in force, the projected
+        // columns updated and the members of a list deleted and written again;
+        // the draft workspace, the one changeable place.
+        "item_act", "field_value", "item_field_list", "item_field_list_element",
+        "item_field_value", "item_field_member", "item_draft_fields",
         // Identity: the declared head of an address, and both high-water marks.
         "selector", "number_space",
         // The item's satellites: an ordered list of external pointers, and the
@@ -125,10 +135,31 @@ class SchemaRelationInventoryIT {
      */
     private static final Set<String> EXPECTED_SEQUENCES = Set.of(
         "item_status_pk_seq", "relation_type_pk_seq", "selector_pk_seq",
-        "attribute_definition_pk_seq", "attribute_option_pk_seq", "number_space_pk_seq",
+        "number_space_pk_seq",
         "item_reference_pk_seq",
         "idempotency_key_id_seq",
-        "item_criterion_pk_seq", "item_fulfilment_pk_seq", "item_addendum_pk_seq");
+        "item_criterion_pk_seq", "item_fulfilment_pk_seq", "item_addendum_pk_seq",
+        "item_type_id_seq", "type_schema_version_id_seq", "control_field_id_seq",
+        "enumeration_id_seq", "enumeration_value_id_seq", "item_act_id_seq",
+        "field_value_id_seq", "item_field_list_id_seq", "item_field_list_element_id_seq",
+        "item_field_value_id_seq", "item_field_member_id_seq", "item_draft_fields_id_seq");
+
+    /**
+     * The columns of this schema that carry a privilege of their own, each the
+     * UPDATE of the runtime role, written out here from the migrations that
+     * grant them (REA-0026 annex A2): the three columns of a version
+     * {@code activate} moves, the projected columns of {@code item_field_value}
+     * a later act moves, and the document of a draft workspace. No other
+     * column carries one.
+     */
+    private static final Set<String> EXPECTED_COLUMN_PRIVILEGES = Set.of(
+        "type_schema_version.state", "type_schema_version.activated_at",
+        "type_schema_version.left_force_at",
+        "item_field_value.field_value_id", "item_field_value.act_id",
+        "item_field_value.boolean_value", "item_field_value.number_value",
+        "item_field_value.date_value", "item_field_value.text_value",
+        "item_field_value.choice_value_id", "item_field_value.choice_ordinal",
+        "item_draft_fields.document");
 
     /**
      * Every relation this schema is supposed to have, by its kind in
@@ -232,23 +263,26 @@ class SchemaRelationInventoryIT {
     }
 
     /**
-     * No column of a relation of the schema carries a privilege of its own:
-     * {@code pg_attribute.attacl} is NULL, or empty where a column grant was
-     * revoked again, for every column. What the runtime role may do is what
-     * the table privileges say, which the kit measures; a column privilege
-     * would widen or narrow that without standing in any table grant.
+     * The columns of the schema that carry a privilege of their own are
+     * exactly the ones the store line grants: {@code pg_attribute.attacl} is
+     * NULL, or empty where a column grant was revoked again, for every other
+     * column. What the runtime role may do is what the table privileges say,
+     * which the kit measures, and these column grants beside them, which let
+     * it move a column and no other; any further column privilege would widen
+     * or narrow that without standing in a grant this line writes.
      */
     @Test
-    void no_column_of_the_schema_carries_a_privilege_of_its_own() throws SQLException {
+    void no_column_of_the_schema_carries_a_privilege_the_line_does_not_grant()
+            throws SQLException {
         List<String> granted;
         try (Connection c = admin()) {
             granted = columnsWithPrivileges(c, schema());
         }
 
         assertThat(granted)
-            .as("columns of schema %s carrying a privilege of their own, which no migration "
-                + "of this service grants", schema())
-            .isEmpty();
+            .as("columns of schema %s carrying a privilege of their own: the ones the store "
+                + "line grants, and no other", schema())
+            .containsExactlyInAnyOrderElementsOf(EXPECTED_COLUMN_PRIVILEGES);
     }
 
     /** The column check's own red state: a column grant planted on a planted table. */
@@ -263,7 +297,10 @@ class SchemaRelationInventoryIT {
 
                 assertThat(columnsWithPrivileges(c, schema()))
                     .as("RED STATE, observed: a column grant is reported, by table and column")
-                    .containsExactly("planted_column_grant.planted");
+                    .contains("planted_column_grant.planted");
+                assertThat(EXPECTED_COLUMN_PRIVILEGES)
+                    .as("and it is none the store line grants, so the check fails on it")
+                    .doesNotContain("planted_column_grant.planted");
             } finally {
                 exec(c, "DROP TABLE IF EXISTS " + table);
             }

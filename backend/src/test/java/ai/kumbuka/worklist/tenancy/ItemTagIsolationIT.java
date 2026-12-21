@@ -259,8 +259,9 @@ class ItemTagIsolationIT {
                 Db.ensureDefaultWorkstream(c, FOREIGN_TENANT, SCOPE_ID));
             try (var st = c.prepareStatement("""
                     INSERT INTO worklist.item
-                        (tenant_id, scope_id, title, status_pk, number, workstream_number)
-                    SELECT ?, ?, 'the second tenant''s item', ?, ?, ?
+                        (tenant_id, scope_id, title, status_pk, number, workstream_number,
+                         changed_at)
+                    SELECT ?, ?, 'the second tenant''s item', ?, ?, ?, now()
                     WHERE NOT EXISTS (SELECT 1 FROM worklist.item
                                       WHERE tenant_id = ? AND scope_id = ? AND number = ?)
                     """)) {

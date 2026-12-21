@@ -80,9 +80,16 @@ public record RefusalPayload(
             // address.
             return new RefusalPayload(code.name(), message(code, null), null);
         }
-        return new RefusalPayload(code.name(), message(code, null),
-            dataOf(code, attempted, e.offenders(), e.accepts(),
-                e.currentToken().orElse(null)));
+        RefusalDataPayload data = dataOf(code, attempted, e.offenders(), e.accepts(),
+            e.currentToken().orElse(null));
+        if (e.address().isPresent() || e.state().isPresent()) {
+            // The item a refusal of the check of its control fields names
+            // (REA-0019 D7), and the state of a version activate refused.
+            data = new RefusalDataPayload(attempted, e.address().orElse(null), null,
+                data == null ? null : data.offenders(), data == null ? null : data.accepts(),
+                null, null, null, e.state().orElse(null), null, null);
+        }
+        return new RefusalPayload(code.name(), message(code, null), data);
     }
 
     /**

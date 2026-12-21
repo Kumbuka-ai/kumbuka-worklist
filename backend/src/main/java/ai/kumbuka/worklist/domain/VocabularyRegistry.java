@@ -21,22 +21,22 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The declared vocabularies of a scope: its statuses, its attributes and
- * their options, and its relation types.
+ * The declared vocabularies of a scope: its statuses and its relation
+ * types. Its item types and the versions of their schemas are kept by
+ * {@link ItemTypeService}.
  *
  * <p>The predecessor holds all of this as constants in its own source and
  * gates every row against them, which makes a customer's way of characterising
  * work into a release of this service. Here they are rows, declared per scope,
  * and this service's business is only that a value IS declared.
  *
- * <h2>Four vocabularies, one set of rules</h2>
+ * <h2>Two vocabularies, one set of rules</h2>
  *
  * Every declared value has an identity, a display name, a rank and an optional
  * description, and every one of them is WITHDRAWN rather than deleted. Those
- * rules are the same for all four, which is why they live in one class: three
+ * rules are the same for both, which is why they live in one class: two
  * tables exist only because the platform properties differ — a status carries
- * the predicates, a relation type carries whether it blocks, an option
- * carries neither and belongs to a definition.
+ * the predicates, a relation type carries whether it blocks.
  *
  * <h2>What a scope uses</h2>
  *
@@ -60,12 +60,6 @@ import java.util.UUID;
  * with the other domain rules that are enforced at declaration time, and those
  * are a separate piece of work — asserting it here without that probe would be
  * a rule that exists in prose only.
- *
- * <p><strong>The expression index a sortable attribute needs.</strong>
- * Declaring an attribute sortable is what causes that index to exist, and
- * creating it is a schema act by a role that holds no CREATE on its own
- * schema. The column is declared here; the index arrives with the reading
- * surface that needs it.
  */
 @ApplicationScoped
 @TenantBound
@@ -268,166 +262,6 @@ public class VocabularyRegistry {
             vocabulary.flush();
         }
         return status;
-    }
-
-    // ------------------------------------------------------------------
-    // Attributes
-    // ------------------------------------------------------------------
-
-    /**
-     * Declare an attribute: a key, a display name, and one of the eight
-     * types.
-     *
-     * <p>Idempotent for the same reason declaring a selector is: the caller is
-     * stating that the declaration should exist, and a retry after a timeout
-     * should not have to distinguish "created" from "already there".
-     */
-    @Transactional
-    public AttributeDefinition declareAttribute(UUID scopeId, String key, String name,
-            String type, int rank, boolean sortable) {
-        if (key == null || !AttributeDefinition.KEY_PATTERN.matcher(key).matches()) {
-            throw new WorklistException(
-                WorklistException.Reason.INVALID_VALUE,
-                List.of());
-        }
-        requireName(name);
-        if (!AttributeDefinition.TYPES.contains(type)) {
-            throw new WorklistException(
-                WorklistException.Reason.INVALID_VALUE,
-                List.of());
-        }
-
-        AttributeDefinition existing = vocabulary.definitionByKey(scopeId, key).orElse(null);
-        if (existing != null) {
-            return existing;
-        }
-
-        AttributeDefinition definition = new AttributeDefinition();
-        definition.scopeId = scopeId;
-        definition.key = key;
-        definition.name = name.trim();
-        definition.type = type;
-        definition.rank = rank;
-        definition.sortable = sortable;
-        vocabulary.insert(definition);
-
-        return definition;
-    }
-
-    /** Every attribute a scope declared, by rank then key. */
-    @Transactional
-    public List<AttributeDefinition> attributes(UUID scopeId) {
-        return vocabulary.definitionsIn(scopeId);
-    }
-
-    /**
-     * The declaration of that key in this scope, or a typed refusal naming it.
-     *
-     * <p>Addressed by key rather than by identity, unlike every other declared
-     * value here, and the difference is what the key IS: immutable, unique in
-     * its scope, and the name a caller writes an attribute under. The display
-     * name is the part that may move.
-     */
-    @Transactional
-    public AttributeDefinition requireAttribute(UUID scopeId, String key) {
-        AttributeDefinition definition = vocabulary.definitionByKey(scopeId, key).orElse(null);
-        if (definition == null) {
-            throw new WorklistException(
-                WorklistException.Reason.VALUE_UNDECLARED,
-                List.of(Field.ATTRIBUTES.path()));
-        }
-        return definition;
-    }
-
-    /**
-     * The declaration of that key in this scope, if the scope declared one:
-     * the form a question about an item's type asks it in, where a scope
-     * without the declaration is an answer and no refusal.
-     */
-    @Transactional
-    public Optional<AttributeDefinition> attributeByKey(UUID scopeId, String key) {
-        return vocabulary.definitionByKey(scopeId, key);
-    }
-
-    /**
-     * The declaration of that surrogate, if there is one; the read path's
-     * second key form.
-     */
-    @Transactional
-    public Optional<AttributeDefinition> attributeByPk(Long pk) {
-        return vocabulary.definitionByPk(pk);
-    }
-
-    /** Withdraw an attribute. Its key stays occupied; the items keep their values. */
-    @Transactional
-    public AttributeDefinition withdrawAttribute(UUID scopeId, String key) {
-        AttributeDefinition definition = requireAttribute(scopeId, key);
-        if (!DeclaredValue.WITHDRAWN.equals(definition.status)) {
-            definition.status = DeclaredValue.WITHDRAWN;
-            vocabulary.flush();
-        }
-        return definition;
-    }
-
-    /** Declare one option of a {@code choice} or {@code multi_choice} attribute. */
-    @Transactional
-    public AttributeOption declareOption(UUID scopeId, String key, String name, int rank) {
-        AttributeDefinition definition = requireAttribute(scopeId, key);
-        requireName(name);
-        if (!AttributeDefinition.ENUMERATED.contains(definition.type)) {
-            throw new WorklistException(
-                WorklistException.Reason.INVALID_VALUE,
-                List.of());
-        }
-
-        // Idempotent by name, as declaring an attribute is by key: the name is
-        // unique within its definition since V18, so a second declaration of
-        // the same name is the same statement made twice.
-        AttributeOption existing = vocabulary.optionByName(definition.pk, name.trim()).orElse(null);
-        if (existing != null) {
-            return existing;
-        }
-
-        AttributeOption option = new AttributeOption();
-        option.scopeId = scopeId;
-        option.definitionPk = definition.pk;
-        option.name = name.trim();
-        option.rank = rank;
-        vocabulary.insert(option);
-
-        return option;
-    }
-
-    /** Every option of an attribute, by rank then name. */
-    @Transactional
-    public List<AttributeOption> options(UUID scopeId, String key) {
-        return vocabulary.optionsOf(requireAttribute(scopeId, key).pk);
-    }
-
-    /**
-     * The option of that name under that declaration, or a typed refusal.
-     *
-     * <p>The outward form of an option is its name: unique within its
-     * definition since V18, so a name says which option it is.
-     */
-    @Transactional
-    public AttributeOption requireOptionNamed(AttributeDefinition definition, String name) {
-        AttributeOption option = vocabulary.optionByName(definition.pk, name).orElse(null);
-        if (option == null) {
-            throw new WorklistException(
-                WorklistException.Reason.VALUE_UNDECLARED,
-                List.of(Field.ATTRIBUTES.path()));
-        }
-        return option;
-    }
-
-    /**
-     * The option of that surrogate, if there is one; the read path's second
-     * value form.
-     */
-    @Transactional
-    public Optional<AttributeOption> optionByPk(Long pk) {
-        return vocabulary.optionByPk(pk);
     }
 
     // ------------------------------------------------------------------

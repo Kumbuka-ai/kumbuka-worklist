@@ -40,15 +40,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class VerbSurfaceVocabularyTest {
 
     /**
-     * The verb set is thirty-two: the catalogue's twenty-four, after its two
+     * The verb set is thirty-five: the catalogue's twenty-four, after its two
      * reductions, the two tag verbs of sprint/210, {@code book}, the call of
      * the fulfilment ledger, the four transitions of an item beside
      * {@code close} (REA-0011 D1): {@code submit}, {@code discard},
-     * {@code start} and {@code return}, and {@code addendum} (REA-0011 D1,
-     * D13). Five of them left this scheme's surface with its target cut, so
-     * the specification places twenty-seven.
+     * {@code start} and {@code return}, {@code addendum} (REA-0011 D1,
+     * D13), and the three calls of the item types, {@code type_declare},
+     * {@code define} and {@code activate} (REA-0019 D7). Five of them left
+     * this scheme's surface with its target cut, so the specification places
+     * thirty.
      */
-    private static final int PLACED = 27;
+    private static final int PLACED = 30;
 
     /** The five verbs that left the surface: no class of the specification names them. */
     private static final List<String> RETIRED =
@@ -153,7 +155,8 @@ class VerbSurfaceVocabularyTest {
             .as("the catalogue settles on twenty-four verbs after two reductions, sprint/210 "
                 + "adds the two tag verbs, the fulfilment ledger adds book, the lifecycle of "
                 + "an item adds submit, discard, start and return, the addendum adds addendum, "
-                + "and of the thirty-two the twenty-seven that stay are either carried, refused "
+                + "the item types add type_declare, define and activate, "
+                + "and of the thirty-five the thirty that stay are either carried, refused "
                 + "by name, "
                 + "declared-but-unbuilt, or the platform's")
             .hasSize(PLACED)

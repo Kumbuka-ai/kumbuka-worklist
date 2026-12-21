@@ -16,8 +16,8 @@ import java.util.Set;
  * written (REA-0011 D13, Annex A2; TAR-0002 B1, B20).
  *
  * <p>An item's content is its title, its description and its acceptance
- * criteria; its classification is its type -- the declared attribute
- * {@code type} -- and its body of work, the workstream; everything else on
+ * criteria; its classification is its type -- a declared item type of its
+ * scope -- and its body of work, the workstream; everything else on
  * it is planning, its status within the phase included. What of it may
  * change depends on the phase alone:
  *
@@ -75,26 +75,18 @@ public enum FieldClass {
     }
 
     /**
-     * The class of a field of the item, where it has one. The attributes are
-     * planning as a whole; the one attribute that is classification, the
-     * type, is told apart by its key ({@link #ofAttribute}).
+     * The class of a field of the item, where it has one. The type is
+     * classification; the control fields are planning, written by an act in
+     * every phase but closed (REA-0026 D12).
      */
     public static Optional<FieldClass> of(Field field) {
         return switch (field) {
             case TITLE, DESCRIPTION, CRITERIA -> Optional.of(CONTENT);
-            case WORKSTREAM_ID -> Optional.of(CLASSIFICATION);
-            case STATUS, MILESTONE_ID, ATTRIBUTES, CONTRIBUTOR, PARENT, PRIORITY, SEVERITY ->
+            case WORKSTREAM_ID, TYPE -> Optional.of(CLASSIFICATION);
+            case STATUS, MILESTONE_ID, VALUES, CONTRIBUTOR, PARENT, PRIORITY, SEVERITY ->
                 Optional.of(PLANNING);
             default -> Optional.empty();
         };
-    }
-
-    /**
-     * The class of one declared attribute, by its key: the type is
-     * classification, every other attribute planning.
-     */
-    public static FieldClass ofAttribute(String key) {
-        return ItemService.TYPE_KEY.equals(key) ? CLASSIFICATION : PLANNING;
     }
 
     /**

@@ -238,15 +238,27 @@ public enum Field {
     PREDICATES("predicates", Set.of(ITEM), Set.of()),
 
     /**
-     * The declared attributes, as a map from a definition's stable key to its
-     * value.
-     *
-     * <p>Keyed by the KEY and not by the identity, unlike the stored column:
-     * the key is immutable and unique in its scope, so it is what a caller can
-     * hold on to, while the storage form keys by identity so that a rename of
-     * the key would not be a data migration either.
+     * The item type of the scope the item is of, by its name (REA-0026 D15,
+     * REA-0019 D8); absent where it carries none. Written in a draft and in an
+     * open item; in an open item the change takes the version in force of the
+     * new type and is an act ({@link ControlFieldService#retype}).
      */
-    ATTRIBUTES("attributes", Set.of(ITEM), Set.of(ITEM)),
+    TYPE("type", Set.of(ITEM), Set.of(ITEM)),
+
+    /**
+     * The number of the version of the schema of its type the item took at
+     * its submit or its intake; absent in a draft. Read-only.
+     */
+    SCHEMA_VERSION("schema_version", Set.of(ITEM), Set.of()),
+
+    /**
+     * The control fields of the item, an object from field name to value
+     * (REA-0019 D7, D8): in a draft the workspace as written, otherwise the
+     * value in force of every field an act wrote. A write names the fields it
+     * writes; in a draft they go into the workspace, in an open item or one in
+     * progress they are one act, checked against the version of the item.
+     */
+    VALUES("values", Set.of(ITEM), Set.of(ITEM)),
 
     /**
      * The external pointers, as an ordered list of entries carrying an

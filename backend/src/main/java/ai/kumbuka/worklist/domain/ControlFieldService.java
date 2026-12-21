@@ -1,0 +1,509 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package ai.kumbuka.worklist.domain;
+
+import ai.kumbuka.worklist.repository.ControlFieldRepository;
+import ai.kumbuka.worklist.tenancy.TenantBound;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import org.jspecify.annotations.Nullable;
+
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * The control fields of an item: the draft workspace, the acts that write
+ * them, the check of every act, and the values in force (REA-0026 D11 to
+ * D13, DEC-0060, DEC-0056).
+ *
+ * <h2>When fields are written</h2>
+ *
+ * In phase draft freely, in the workspace, unchecked and without an act. At
+ * submit, and at intake (create and submit in one act), the first act writes
+ * every field the item carries, checked against the version in force of its
+ * type, which the item takes and keeps. In phases open and in progress every
+ * later write is one act that writes exactly the fields it names, each whole
+ * -- a list is replaced, not merged -- checked against the version of the
+ * item; a field it does not name stays in force. In phase closed nothing is
+ * written, which {@link ItemService} refuses before this is reached.
+ *
+ * <h2>Acts on one item are serialized</h2>
+ *
+ * Every method that writes an act is called on an item its caller holds
+ * locked in the transaction of the act ({@link ItemService}), so two acts on
+ * one item never interleave, and the value in force of a field is the one of
+ * the act with the highest id (DEC-0056/C10). The projections are written in
+ * the same transaction.
+ *
+ * <h2>The check</h2>
+ *
+ * A field the version does not declare refuses the whole act with
+ * {@code CONTRACT_FIELD_UNDECLARED}, naming the fields the version declares,
+ * since the name that arrived is the caller's; then the type check answers,
+ * and its first refusal refuses the act. Every refusal names the field by
+ * {@code fields.values.<field>} and the item by its address, and carries no
+ * value (DEC-0056/C21). Nothing here logs.
+ */
+@ApplicationScoped
+@TenantBound
+public class ControlFieldService {
+
+    private static final TypeReference<LinkedHashMap<String, Object>> DOCUMENT =
+        new TypeReference<>() {
+        };
+
+    @Inject ControlFieldRepository store;
+    @Inject ItemTypeService types;
+    @Inject ControlFieldTypeCheck typeCheck;
+    @Inject ControlFieldReadFilter readFilter;
+    @Inject ControlFieldAdditionalStorage additionalStorage;
+    @Inject SecurityIdentity identity;
+    @Inject ObjectMapper json;
+    @Inject Clock clock;
+
+    // ------------------------------------------------------------------
+    // The draft workspace
+    // ------------------------------------------------------------------
+
+    /** The values a draft carries, as written; empty where it carries none. */
+    @Transactional
+    public Map<String, Object> draftValues(Item item) {
+        return store.draftOf(item.id).map(draft -> read(draft.document))
+            .orElseGet(LinkedHashMap::new);
+    }
+
+    /**
+     * Writes the values given into the workspace of a draft, unchecked: each
+     * named field takes the value given, and a field given as {@code null} is
+     * left as it stands (C7.4).
+     *
+     * @return whether the workspace changed
+     */
+    @Transactional
+    public boolean writeDraft(Item item, Map<String, Object> given) {
+        Optional<ItemDraftFields> held = store.draftOf(item.id);
+        Map<String, Object> current = held.map(draft -> read(draft.document))
+            .orElseGet(LinkedHashMap::new);
+        Map<String, Object> written = new LinkedHashMap<>(current);
+        given.forEach((name, value) -> {
+            if (value != null) {
+                written.put(name, value);
+            }
+        });
+        if (written.equals(current)) {
+            return false;
+        }
+        if (held.isPresent()) {
+            held.get().document = write(written);
+            store.flush();
+        } else {
+            ItemDraftFields draft = new ItemDraftFields();
+            draft.scopeId = item.scopeId;
+            draft.itemId = item.id;
+            draft.document = write(written);
+            store.insert(draft);
+        }
+        return true;
+    }
+
+    /** Deletes the workspace of a draft: at its submit, and at its discard. */
+    @Transactional
+    public void discardDraft(Item item) {
+        store.deleteDraft(item.id);
+    }
+
+    // ------------------------------------------------------------------
+    // The acts
+    // ------------------------------------------------------------------
+
+    /**
+     * The first act of an item, at its submit or its intake: the item takes
+     * the version in force of its type, and the act writes every field given,
+     * checked against it, every required field among them. An item without a
+     * type, or of a type without a version in force, carries no control field
+     * (TAR-0002/B23), takes no version and writes no act; a value given to it
+     * is a field no version declares.
+     *
+     * @param values  the values of the workspace at submit, or those the intake carries
+     * @param address the address of the item, as a refusal names it; absent at an
+     *                intake, whose item a refusal leaves unwritten
+     */
+    @Transactional
+    public void firstAct(Item item, ItemAct.Kind kind, Map<String, Object> values, String actor,
+                         @Nullable String address) {
+        Optional<DeclaredVersion> version = item.itemTypeId == null ? Optional.empty()
+            : types.inForce(types.type(item.itemTypeId));
+        item.typeSchemaVersionId = version.map(declared -> declared.version().id).orElse(null);
+        List<CheckedField> checked = check(version, values, Set.of(), address);
+        if (version.isPresent()) {
+            write(item, kind, version.get(), checked, actor);
+        }
+        store.deleteDraft(item.id);
+    }
+
+    /**
+     * A later write of the fields an update names, in phase open or in
+     * progress: one act that writes exactly those fields, checked against the
+     * version of the item. A write whose every value equals the one in force
+     * changes nothing and writes no act.
+     *
+     * @return whether an act was written
+     */
+    @Transactional
+    public boolean update(Item item, Map<String, Object> values, String actor, String address) {
+        Optional<DeclaredVersion> version = item.typeSchemaVersionId == null ? Optional.empty()
+            : Optional.of(types.version(item.typeSchemaVersionId));
+        Map<Long, Object> inForce = version.map(declared -> inForce(item, declared))
+            .orElseGet(Map::of);
+        List<CheckedField> checked = check(version, values, inForce.keySet(), address);
+        if (version.isEmpty() || checked.stream().allMatch(field -> unchanged(field, inForce))) {
+            return false;
+        }
+        write(item, ItemAct.Kind.UPDATE, version.get(), checked, actor);
+        return true;
+    }
+
+    /**
+     * The change of the type of an open item (REA-0026 D13): the item takes the
+     * version in force of its new type, and the change is an act whose fields
+     * are checked against that version; no value of the type before is in force
+     * under it. A type without a version in force leaves the item without one
+     * and writes no act.
+     */
+    @Transactional
+    public void retype(Item item, ItemType type, Map<String, Object> values, String actor,
+                       String address) {
+        Optional<DeclaredVersion> version = types.inForce(type);
+        List<CheckedField> checked = check(version, values, Set.of(), address);
+        item.itemTypeId = type.id;
+        item.typeSchemaVersionId = version.map(declared -> declared.version().id).orElse(null);
+        if (version.isPresent()) {
+            write(item, ItemAct.Kind.RETYPE, version.get(), checked, actor);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Reading
+    // ------------------------------------------------------------------
+
+    /**
+     * The values an item answers under {@code fields.values}: those of its
+     * workspace as written, in phase draft; otherwise the value in force of
+     * every field of its version that an act wrote, each passed through the
+     * read filter, an empty list in force answered as an empty list and a field
+     * never written left out.
+     */
+    @Transactional
+    public Map<String, Object> valuesOf(Item item) {
+        if (item.phase() == Phase.DRAFT) {
+            return draftValues(item);
+        }
+        if (item.typeSchemaVersionId == null) {
+            return new LinkedHashMap<>();
+        }
+        DeclaredVersion version = types.version(item.typeSchemaVersionId);
+        String caller = identity.isAnonymous() ? "" : identity.getPrincipal().getName();
+        Map<Long, Object> inForce = inForce(item, version);
+        Map<String, Object> answer = new LinkedHashMap<>();
+        for (ControlField field : version.topFields()) {
+            if (inForce.containsKey(field.id)) {
+                answer.put(field.name, readFilter.answered(field, caller,
+                    answered(version, field, inForce.get(field.id))));
+            }
+        }
+        return answer;
+    }
+
+    /** The number of the version of an item, where it carries one. */
+    @Transactional
+    public Optional<Integer> versionNumberOf(Item item) {
+        return Optional.ofNullable(item.typeSchemaVersionId)
+            .map(id -> types.version(id).version().version);
+    }
+
+    // ------------------------------------------------------------------
+    // The check, and the rows of an act
+    // ------------------------------------------------------------------
+
+    /**
+     * The values given, checked against a version: the fields an act writes,
+     * typed, in the order of the version.
+     *
+     * @param inForce the fields of the version in force on the item before the act,
+     *                which a required field need not be named again for
+     */
+    private List<CheckedField> check(Optional<DeclaredVersion> version,
+                                     Map<String, Object> given, Set<Long> inForce,
+                                     @Nullable String address) {
+        Map<String, Object> present = new LinkedHashMap<>();
+        given.forEach((name, value) -> {
+            if (value != null) {
+                present.put(name, value);
+            }
+        });
+        List<ControlField> fields = version.map(DeclaredVersion::topFields).orElseGet(List::of);
+        Set<String> declared = new HashSet<>();
+        fields.forEach(field -> declared.add(field.name));
+        if (!declared.containsAll(present.keySet())) {
+            throw WorklistException.contract(WorklistException.Reason.CONTRACT_FIELD_UNDECLARED,
+                fields.stream().map(field -> FieldRefusal.VALUES + field.name).toList(), address);
+        }
+        if (version.isEmpty()) {
+            return List.of();
+        }
+        List<FieldContract> contract = fields.stream()
+            .map(field -> new FieldContract(field, field.required && !inForce.contains(field.id)))
+            .toList();
+        List<FieldRefusal> refusals = typeCheck.refusals(version.get(), contract,
+            Collections.unmodifiableMap(present));
+        if (!refusals.isEmpty()) {
+            FieldRefusal first = refusals.get(0);
+            if (!declared.contains(first.field())) {
+                throw new IllegalStateException("a refusal of the type check names a field of "
+                    + "the version");
+            }
+            throw WorklistException.contract(first.code().reason(), List.of(first.path()),
+                address);
+        }
+        List<CheckedField> checked = new ArrayList<>();
+        for (ControlField field : fields) {
+            Object value = present.get(field.name);
+            if (value != null) {
+                checked.add(typeCheck.checked(version.get(), field, value));
+            }
+        }
+        return List.copyOf(checked);
+    }
+
+    /**
+     * Writes an act with its values and moves the projections, in the
+     * transaction of the act; then hands the act to the additional store, whose
+     * failure rolls the act back.
+     */
+    private void write(Item item, ItemAct.Kind kind, DeclaredVersion version,
+                       List<CheckedField> checked, String actor) {
+        ItemAct act = new ItemAct();
+        act.scopeId = item.scopeId;
+        act.itemId = item.id;
+        act.kind = kind.token();
+        act.actorSubject = actor;
+        act.path = ItemAct.INTERFACE;
+        act.at = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        store.insert(act);
+
+        Map<Long, ItemFieldValue> projected = store.projectedValuesOf(item.id);
+        for (CheckedField field : checked) {
+            if (field.field().many) {
+                writeList(item, act, field);
+            } else {
+                writeValue(item, act, version, field, projected.get(field.field().id));
+            }
+        }
+        store.flush();
+        additionalStorage.store(act, checked);
+    }
+
+    private void writeValue(Item item, ItemAct act, DeclaredVersion version, CheckedField checked,
+                            @Nullable ItemFieldValue projection) {
+        ControlField field = checked.field();
+        TypedValue typed = checked.value();
+        FieldValue value = new FieldValue();
+        value.scopeId = item.scopeId;
+        value.actId = act.id;
+        value.controlFieldId = field.id;
+        value.valueType = field.type;
+        value.enumerationId = field.enumerationId;
+        value.booleanValue = typed.booleanValue();
+        value.numberValue = typed.numberValue();
+        value.dateValue = typed.dateValue();
+        value.textValue = typed.textValue();
+        value.choiceValueId = typed.choiceId();
+        store.insert(value);
+
+        Integer ordinal = typed.choiceId() == null ? null
+            : version.value(typed.choiceId()).map(declared -> declared.ordinal).orElse(null);
+        if (projection != null) {
+            projection.move(value, ordinal);
+            return;
+        }
+        ItemFieldValue row = new ItemFieldValue();
+        row.scopeId = item.scopeId;
+        row.itemId = item.id;
+        row.controlFieldId = field.id;
+        row.itemTypeId = item.itemTypeId;
+        row.itemNumber = item.number;
+        row.fieldName = field.name;
+        row.move(value, ordinal);
+        store.insert(row);
+    }
+
+    private void writeList(Item item, ItemAct act, CheckedField checked) {
+        ControlField field = checked.field();
+        ItemFieldList list = new ItemFieldList();
+        list.scopeId = item.scopeId;
+        list.actId = act.id;
+        list.controlFieldId = field.id;
+        list.valueType = field.type;
+        store.insert(list);
+
+        store.deleteMembers(item.id, field.id);
+        for (int i = 0; i < checked.values().size(); i++) {
+            TypedValue typed = checked.values().get(i);
+            ItemFieldListElement element = new ItemFieldListElement();
+            element.scopeId = item.scopeId;
+            element.fieldListId = list.id;
+            element.controlFieldId = field.id;
+            element.ordinal = i;
+            element.valueType = field.type;
+            element.enumerationId = field.enumerationId;
+            element.booleanValue = typed.booleanValue();
+            element.numberValue = typed.numberValue();
+            element.dateValue = typed.dateValue();
+            element.textValue = typed.textValue();
+            element.choiceValueId = typed.choiceId();
+            store.insert(element);
+
+            ItemFieldMember member = new ItemFieldMember();
+            member.scopeId = item.scopeId;
+            member.itemId = item.id;
+            member.controlFieldId = field.id;
+            member.fieldListId = list.id;
+            member.ordinal = i;
+            member.valueType = field.type;
+            member.booleanValue = typed.booleanValue();
+            member.numberValue = typed.numberValue();
+            member.dateValue = typed.dateValue();
+            member.textValue = typed.textValue();
+            member.choiceValueId = typed.choiceId();
+            member.itemTypeId = Objects.requireNonNull(item.itemTypeId,
+                "an item with a version carries its type");
+            member.itemNumber = item.number;
+            member.fieldName = field.name;
+            store.insert(member);
+        }
+    }
+
+    /**
+     * The values in force on an item of the fields of its version, by field:
+     * the typed value of a field not marked many, the typed values of the list
+     * in force of one marked many. A field no act wrote under the version has
+     * no entry.
+     */
+    private Map<Long, Object> inForce(Item item, DeclaredVersion version) {
+        Map<Long, ItemFieldValue> projected = store.projectedValuesOf(item.id);
+        List<Long> many = version.topFields().stream()
+            .filter(field -> field.many)
+            .map(field -> field.id)
+            .toList();
+        Map<Long, ItemFieldList> lists = store.listsInForce(item.id, many);
+        Map<Long, Object> inForce = new LinkedHashMap<>();
+        for (ControlField field : version.topFields()) {
+            if (field.many && lists.containsKey(field.id)) {
+                inForce.put(field.id, store.elementsOf(lists.get(field.id).id).stream()
+                    .map(ItemFieldListElement::typed)
+                    .toList());
+            } else if (!field.many && projected.containsKey(field.id)) {
+                inForce.put(field.id, projected.get(field.id).typed());
+            }
+        }
+        return inForce;
+    }
+
+    /** Whether a checked value equals the one in force, compared as typed values. */
+    private static boolean unchanged(CheckedField checked, Map<Long, Object> inForce) {
+        Object held = inForce.get(checked.field().id);
+        if (held == null) {
+            return false;
+        }
+        List<TypedValue> current = held instanceof List<?> list
+            ? list.stream().map(TypedValue.class::cast).toList()
+            : List.of((TypedValue) held);
+        if (current.size() != checked.values().size()) {
+            return false;
+        }
+        for (int i = 0; i < current.size(); i++) {
+            if (!same(current.get(i), checked.values().get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Two typed values alike, a number compared by its value and not its scale. */
+    private static boolean same(TypedValue held, TypedValue given) {
+        if (held.numberValue() != null && given.numberValue() != null) {
+            return held.numberValue().compareTo(given.numberValue()) == 0;
+        }
+        return held.equals(given);
+    }
+
+    /**
+     * A value in force as the answer carries it: a boolean and a number as
+     * themselves, a date as {@code yyyy-MM-dd}, a text and a reference as text,
+     * a choice as the value of its enumeration; a list as the list of its
+     * elements so answered.
+     */
+    private static Object answered(DeclaredVersion version, ControlField field, Object held) {
+        if (held instanceof List<?> list) {
+            return list.stream().map(element -> one(version, (TypedValue) element)).toList();
+        }
+        return one(version, (TypedValue) held);
+    }
+
+    private static Object one(DeclaredVersion version, TypedValue value) {
+        if (value.booleanValue() != null) {
+            return value.booleanValue();
+        }
+        if (value.numberValue() != null) {
+            return value.numberValue();
+        }
+        if (value.dateValue() != null) {
+            return value.dateValue().toString();
+        }
+        if (value.choiceId() != null) {
+            return version.value(value.choiceId()).map(declared -> declared.value)
+                .orElseThrow(() -> new IllegalStateException(
+                    "a choice names a value of its field's enumeration"));
+        }
+        return Objects.requireNonNull(value.textValue(),
+            "a typed value holds one of its five columns");
+    }
+
+
+    private Map<String, Object> read(String document) {
+        try {
+            return json.readValue(document, DOCUMENT);
+        } catch (JsonProcessingException unreadable) {
+            throw new IllegalStateException("the workspace of a draft holds a JSON object",
+                unreadable);
+        }
+    }
+
+    private String write(Map<String, Object> values) {
+        try {
+            return json.writeValueAsString(values);
+        } catch (JsonProcessingException unwritable) {
+            throw new IllegalStateException("the values of a draft are a JSON object",
+                unwritable);
+        }
+    }
+}

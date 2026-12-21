@@ -84,9 +84,6 @@ public class AdministrationResource {
     private static final String REVIEWED = "reviewed";
     private static final String APPROVED = "approved";
     private static final String VERIFIED = "verified";
-    private static final String KEY = "key";
-    private static final String TYPE = "type";
-    private static final String SORTABLE = "sortable";
     private static final String BLOCKS = "blocks";
     private static final String TARGET_STATUS = "target_status";
     private static final String TOKEN = "token";
@@ -158,48 +155,15 @@ public class AdministrationResource {
     }
 
     // ======================================================================
-    // Attributes
+    // Item types
     // ======================================================================
 
+    /** Every item type of the scope with every version of its schema. */
     @GET
-    @Path(AdministrationSurface.ATTRIBUTES_PATH)
-    public Response attributes(@PathParam("scope") String scope) {
-        calling(HttpMethod.GET, AdministrationSurface.ATTRIBUTES_PATH);
-        return listing(scope, administration.attributes(caller.subject(), scope));
-    }
-
-    /**
-     * Declares an attribute: {@code key}, {@code name}, {@code type} and
-     * {@code rank} mandatory, {@code sortable} {@code false} where left out.
-     */
-    @POST
-    @Path(AdministrationSurface.ATTRIBUTES_PATH)
-    public Response declareAttribute(@PathParam("scope") String scope, @Nullable String body) {
-        calling(HttpMethod.POST, AdministrationSurface.ATTRIBUTES_PATH);
-        ArgumentsPayload given = arguments(body, KEY, NAME, TYPE, RANK, SORTABLE);
-        AdministrationSurface.AttributeDeclaration declared =
-            new AdministrationSurface.AttributeDeclaration(text(given, KEY), text(given, NAME),
-                text(given, TYPE), rankOf(given), flag(given, SORTABLE));
-        return ok(scope, administration.declareAttribute(caller.subject(), scope, declared));
-    }
-
-    @DELETE
-    @Path(AdministrationSurface.ATTRIBUTES_PATH + "/{key}")
-    public Response withdrawAttribute(@PathParam("scope") String scope,
-                                      @PathParam("key") String key) {
-        calling(HttpMethod.DELETE, AdministrationSurface.ATTRIBUTES_PATH);
-        return ok(scope, administration.withdrawAttribute(caller.subject(), scope, key));
-    }
-
-    /** Declares one option of the attribute: {@code name} and {@code rank} mandatory. */
-    @POST
-    @Path(AdministrationSurface.ATTRIBUTES_PATH + "/{key}/options")
-    public Response declareOption(@PathParam("scope") String scope,
-                                  @PathParam("key") String key, @Nullable String body) {
-        calling(HttpMethod.POST, AdministrationSurface.ATTRIBUTES_PATH);
-        ArgumentsPayload given = arguments(body, NAME, RANK);
-        return ok(scope, administration.declareOption(caller.subject(), scope, key,
-            text(given, NAME), rankOf(given)));
+    @Path(AdministrationSurface.TYPES_PATH)
+    public Response types(@PathParam("scope") String scope) {
+        calling(HttpMethod.GET, AdministrationSurface.TYPES_PATH);
+        return listing(scope, administration.types(caller.subject(), scope));
     }
 
     // ======================================================================

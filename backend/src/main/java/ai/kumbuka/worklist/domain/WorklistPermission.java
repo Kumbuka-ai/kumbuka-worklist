@@ -83,6 +83,14 @@ public final class WorklistPermission {
     public static final String VOCABULARY_MANAGE = "worklist.vocabulary.manage";
 
     /**
+     * {@code type_declare}, {@code define} and {@code activate}: declaring the
+     * item types of a scope and writing and putting in force the versions of
+     * their schemas (REA-0019 D7). Reading the control fields of an item is
+     * {@link #VIEW_READ}.
+     */
+    public static final String SCHEMA_MANAGE = "worklist.schema.manage";
+
+    /**
      * The argument a declaring method carries the addressed scope's slug in.
      * The check reads it by this name, so every such method names its
      * parameter {@code scope}.

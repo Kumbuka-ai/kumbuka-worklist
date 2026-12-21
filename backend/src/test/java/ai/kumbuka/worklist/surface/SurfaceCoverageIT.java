@@ -390,6 +390,23 @@ class SurfaceCoverageIT {
             .body("fields.status", org.hamcrest.Matchers.is("coverage-done"))
             .body("fields.phase", org.hamcrest.Matchers.is("closed"));
 
+        // ---- the schema of an item type: declared, defined, put in force ---
+        call("POST", collection(Selector.ITEM) + ":type_declare", null,
+                Map.of("name", "coverage"))
+            .statusCode(200)
+            .body("fields.type", org.hamcrest.Matchers.is("coverage"));
+        call("POST", collection(Selector.ITEM) + ":define", null,
+                Map.of("type", "coverage", "fields", Map.of(
+                    "schema", List.of(Map.of("name", "size", "type", "text", "many", false,
+                        "required", false)),
+                    "enumerations", List.of())))
+            .statusCode(200)
+            .body("fields.version", org.hamcrest.Matchers.is(1));
+        call("POST", collection(Selector.ITEM) + ":activate", null,
+                Map.of("type", "coverage", "version", 1))
+            .statusCode(200)
+            .body("fields.state", org.hamcrest.Matchers.is("active"));
+
         // ---- POST on an item address with no verb in it --------------------
         call("POST", item(Selector.ITEM, itemNumber), null, null)
             .statusCode(405)

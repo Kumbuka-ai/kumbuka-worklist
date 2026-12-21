@@ -34,17 +34,27 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       workstream — targets exactly {@code (tenant_id, scope_id, number)},
  *       and the referencing row's own {@code scope_id} sits opposite the
  *       target's, so the two rows share a scope.</li>
- *   <li>Every other key targets exactly {@code (tenant_id, pk)}.</li>
+ *   <li>Every other key between the tables of wave B targets exactly
+ *       {@code (tenant_id, pk)}.</li>
+ *   <li>A key from or onto a table of the control fields ({@link #CONTROL})
+ *       has the shape of the store line of the dispatch service those tables
+ *       follow (REA-0026 D14, annex A2): it targets the tenant, the scope and
+ *       the {@code id} of its target, among the columns of a unique tuple, and
+ *       the referencing row's own {@code tenant_id} and {@code scope_id} sit
+ *       opposite the target's -- an item among the targets, by its
+ *       {@code id}.</li>
  *   <li>A uuid column exists only as {@code id} of the four primary tables
- *       and as {@code tenant_id} and {@code scope_id} -- and as the identities
- *       of the platform's objects named in {@link #PLATFORM_IDENTITIES}, which
- *       live in another schema, carry no key across the boundary, and are the
+ *       and as {@code tenant_id} and {@code scope_id} -- as {@code item_id} of
+ *       a table of the control fields, the item's identity the template's key
+ *       onto its instance stands for -- and as the identities of the
+ *       platform's objects named in {@link #PLATFORM_IDENTITIES}, which live in
+ *       another schema, carry no key across the boundary, and are the
  *       platform's identity in the way {@code scope_id} is.</li>
  * </ol>
  *
- * <p>The expectations — which tables are primary, which uuid columns are
- * admitted — are written here from ADR-0042, not read from the schema they
- * judge. Read as the administrator, so nothing the service role cannot see
+ * <p>The expectations — which tables are primary, which are the control
+ * fields', which uuid columns are admitted — are written here from ADR-0042
+ * and REA-0026 annex A2, not read from the schema they judge. Read as the administrator, so nothing the service role cannot see
  * escapes the check.
  */
 @QuarkusTest
@@ -60,6 +70,15 @@ class ForeignKeyShapeGuardIT {
      * reference between two rows of this schema is still a defect.
      */
     private static final Set<String> PLATFORM_IDENTITIES = Set.of("item_tag.tag_id");
+
+    /**
+     * The tables of the control fields, which carry the keys of the store
+     * line of the dispatch service (REA-0026 D10, D14, annex A2).
+     */
+    private static final Set<String> CONTROL = Set.of("item_type", "type_schema_version",
+        "control_field", "enumeration", "enumeration_value", "item_act", "field_value",
+        "item_field_list", "item_field_list_element", "item_field_value", "item_field_member",
+        "item_draft_fields");
 
     /** Every key, as: table, constraint, its columns, target table, target columns. */
     private static final String KEYS = """
@@ -139,10 +158,14 @@ class ForeignKeyShapeGuardIT {
         try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(KEYS)) {
             while (rs.next()) {
                 String name = rs.getString(1) + "." + rs.getString(2);
+                String table = rs.getString(1).substring(rs.getString(1).indexOf('.') + 1);
                 List<String> own = List.of(rs.getString(3).split(","));
                 String target = rs.getString(4);
                 List<String> targets = List.of(rs.getString(5).split(","));
-                if (!shapeHolds(own, target, targets)) {
+                boolean holds = CONTROL.contains(table) || CONTROL.contains(target)
+                    ? templateShapeHolds(own, targets)
+                    : shapeHolds(own, target, targets);
+                if (!holds) {
                     offenders.add(name + " (" + own + " -> " + target + targets + ")");
                 }
             }
@@ -163,6 +186,19 @@ class ForeignKeyShapeGuardIT {
         return targets.size() == 2 && targets.contains("pk");
     }
 
+    /**
+     * The key of the template: the tenant and the scope of the referencing
+     * row opposite the target's, and the target's {@code id} among the
+     * columns it targets.
+     */
+    private static boolean templateShapeHolds(List<String> own, List<String> targets) {
+        int tenant = targets.indexOf("tenant_id");
+        int scope = targets.indexOf("scope_id");
+        return tenant >= 0 && "tenant_id".equals(own.get(tenant))
+            && scope >= 0 && "scope_id".equals(own.get(scope))
+            && targets.contains("id");
+    }
+
     private static List<String> inadmissibleUuidColumns(Connection c) throws SQLException {
         List<String> offenders = new ArrayList<>();
         try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(UUID_COLUMNS)) {
@@ -171,6 +207,7 @@ class ForeignKeyShapeGuardIT {
                 String column = rs.getString(2);
                 boolean admitted = "tenant_id".equals(column) || "scope_id".equals(column)
                     || ("id".equals(column) && PRIMARY.contains(table))
+                    || ("item_id".equals(column) && CONTROL.contains(table))
                     || PLATFORM_IDENTITIES.contains(table + "." + column);
                 if (!admitted) {
                     offenders.add(table + "." + column);

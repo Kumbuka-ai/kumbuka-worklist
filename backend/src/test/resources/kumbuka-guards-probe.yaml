@@ -62,24 +62,38 @@ database:
     - probe/open/seed-worklist.sql
     - probe/open/other-worklist.sql
     - probe/seed.sql
-  # The table privileges of kumbuka_worklist: SELECT, INSERT and UPDATE on
-  # every table of the schema worklist (V2 and the migration that creates each
-  # table), DELETE where a row is removed by design (item, item_criterion,
-  # item_reference, item_relation, item_tag), no UPDATE on the append-only
-  # ledgers (item_fulfilment, item_addendum); SELECT on the two views the
-  # platform publishes to it (V21, V24 and V26 of the platform chain).
+  # The table privileges of kumbuka_worklist, as the store line writes them
+  # out beside each table: SELECT, INSERT and UPDATE on the tables of the
+  # vocabulary, the planning and the item, DELETE where a row is removed by
+  # design (item, item_criterion, item_reference, item_relation, item_tag, the
+  # projection item_field_member and the draft workspace item_draft_fields),
+  # no UPDATE on the append-only ledgers (item_fulfilment, item_addendum) and
+  # on the tables of the item types, their schemas, the acts and the values,
+  # where a stored value is never changed (the column grants of
+  # type_schema_version, item_field_value and item_draft_fields are no table
+  # privilege); SELECT on the two views the platform publishes to it (V21, V24
+  # and V26 of the platform chain).
   grants:
-    worklist.attribute_definition: SELECT, INSERT, UPDATE
-    worklist.attribute_option: SELECT, INSERT, UPDATE
+    worklist.control_field: SELECT, INSERT
+    worklist.enumeration: SELECT, INSERT
+    worklist.enumeration_value: SELECT, INSERT
+    worklist.field_value: SELECT, INSERT
     worklist.idempotency_key: SELECT, INSERT, UPDATE
     worklist.item: SELECT, INSERT, UPDATE, DELETE
+    worklist.item_act: SELECT, INSERT
     worklist.item_addendum: SELECT, INSERT
     worklist.item_criterion: SELECT, INSERT, UPDATE, DELETE
+    worklist.item_draft_fields: SELECT, INSERT, DELETE
+    worklist.item_field_list: SELECT, INSERT
+    worklist.item_field_list_element: SELECT, INSERT
+    worklist.item_field_member: SELECT, INSERT, DELETE
+    worklist.item_field_value: SELECT, INSERT
     worklist.item_fulfilment: SELECT, INSERT
     worklist.item_reference: SELECT, INSERT, UPDATE, DELETE
     worklist.item_relation: SELECT, INSERT, UPDATE, DELETE
     worklist.item_status: SELECT, INSERT, UPDATE
     worklist.item_tag: SELECT, INSERT, UPDATE, DELETE
+    worklist.item_type: SELECT, INSERT
     worklist.iteration: SELECT, INSERT, UPDATE
     worklist.iteration_membership: SELECT, INSERT, UPDATE
     worklist.milestone: SELECT, INSERT, UPDATE
@@ -88,6 +102,7 @@ database:
     worklist.scope_setting: SELECT, INSERT, UPDATE
     worklist.scope_usage: SELECT, INSERT, UPDATE
     worklist.selector: SELECT, INSERT, UPDATE
+    worklist.type_schema_version: SELECT, INSERT
     worklist.view_preference: SELECT, INSERT, UPDATE
     worklist.workstream: SELECT, INSERT, UPDATE
     platform.scope_access: SELECT

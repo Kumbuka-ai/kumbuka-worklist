@@ -124,7 +124,8 @@ class ItemPhaseIT {
         UUID item = ItemLifecycle.open(items, scope, Map.of("title", "open already"));
 
         WorklistException refusal = refusalFrom(() ->
-            items.submit(scope, item, ItemLifecycle.tokenOf(items, scope, item)));
+            items.submit(scope, item, ItemLifecycle.tokenOf(items, scope, item),
+                ItemLifecycle.CALLER));
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
     }
 
@@ -135,7 +136,7 @@ class ItemPhaseIT {
     @Test
     void k3_start_is_refused_where_the_status_is_not_actionable() {
         UUID item = ItemLifecycle.open(items, scope, Map.of("title", "raw", "status", "intake"));
-        ItemLifecycle.typed(items, vocabulary, scope, item);
+        ItemLifecycle.typed(items, scope, item);
         Map<String, Object> before = items.read(scope, item);
 
         WorklistException refusal = refusalFrom(() -> ItemLifecycle.start(items, scope, item, null));
@@ -161,7 +162,7 @@ class ItemPhaseIT {
     void k3_an_actionable_typed_item_starts_into_the_first_status_of_the_phase_in_progress() {
         UUID item = ItemLifecycle.open(items, scope,
             Map.of("title", "ready", "status", "planned"));
-        ItemLifecycle.typed(items, vocabulary, scope, item);
+        ItemLifecycle.typed(items, scope, item);
 
         Map<String, Object> started = ItemLifecycle.start(items, scope, item, null);
         assertThat(started.get("phase")).isEqualTo("in_progress");
@@ -176,7 +177,7 @@ class ItemPhaseIT {
     void a_transition_naming_a_status_of_another_phase_is_refused_naming_it() {
         UUID item = ItemLifecycle.open(items, scope,
             Map.of("title", "ready", "status", "planned"));
-        ItemLifecycle.typed(items, vocabulary, scope, item);
+        ItemLifecycle.typed(items, scope, item);
 
         WorklistException refusal = refusalFrom(() ->
             ItemLifecycle.start(items, scope, item, "done"));
@@ -331,7 +332,7 @@ class ItemPhaseIT {
 
     @Test
     void return_and_close_out_of_the_phase_in_progress_take_a_reason() {
-        UUID item = ItemLifecycle.inProgress(items, vocabulary, scope,
+        UUID item = ItemLifecycle.inProgress(items, scope,
             Map.of("title", "worked on", "status", "planned"), null);
 
         WorklistException noReason = refusalFrom(() -> items.close(scope, item,

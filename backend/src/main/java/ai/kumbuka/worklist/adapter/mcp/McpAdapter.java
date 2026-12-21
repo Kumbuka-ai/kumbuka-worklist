@@ -24,6 +24,7 @@ import ai.kumbuka.worklist.adapter.payload.ToolListPayload;
 import ai.kumbuka.worklist.adapter.payload.ToolResultPayload;
 import ai.kumbuka.worklist.domain.QueryFilter;
 import ai.kumbuka.worklist.domain.QuerySpec;
+import ai.kumbuka.worklist.domain.Selector;
 import ai.kumbuka.worklist.domain.WorklistException;
 import ai.kumbuka.worklist.surface.AddressParser;
 import ai.kumbuka.worklist.surface.CallerActor;
@@ -131,6 +132,8 @@ public class McpAdapter {
     /** The graph verbs' target and type arguments. */
     private static final String ARG_TO_ITEM = "to_item";
     private static final String ARG_TYPE = "type";
+    private static final String ARG_NAME = "name";
+    private static final String ARG_VERSION = "version";
 
     /** The token a tag verb attaches or detaches. */
     private static final String ARG_TAG = "tag";
@@ -448,6 +451,11 @@ public class McpAdapter {
             case "unrelate" -> unrelate(in);
             case "validate" -> validate(in);
 
+            // The item types and the versions of their schemas, at the item view.
+            case "type_declare" -> typeDeclare(in);
+            case "define" -> define(in);
+            case "activate" -> activate(in);
+
             // The tags, addressed at an item.
             case "tag_attach" -> tagAttach(in);
             case "tag_detach" -> tagDetach(in);
@@ -612,6 +620,48 @@ public class McpAdapter {
         String scope = required(in, ARG_SCOPE);
         return dressed(scope, verbs.validate(caller.subject(), scope,
             required(in, ARG_SELECTOR)));
+    }
+
+    /** {@code type_declare}, at the item view of the scope. */
+    private Object typeDeclare(Map<String, Object> in) {
+        String scope = required(in, ARG_SCOPE);
+        return dressed(scope, verbs.typeDeclare(caller.subject(), scope, Selector.ITEM,
+            text(in, ARG_NAME).orElse(null)));
+    }
+
+    /**
+     * {@code define}, at the item view of the scope. The version is checked
+     * here for its JSON type alone, a form fault decided before the scope
+     * (C1.3); its form is read by the domain against the version's own rules.
+     */
+    private Object define(Map<String, Object> in) {
+        String scope = required(in, ARG_SCOPE);
+        return dressed(scope, verbs.define(caller.subject(), scope, Selector.ITEM,
+            text(in, ARG_TYPE).orElse(null), fields(in).orElse(null)));
+    }
+
+    /** {@code activate}, at the item view of the scope, by a person alone. */
+    private Object activate(Map<String, Object> in) {
+        String scope = required(in, ARG_SCOPE);
+        return dressed(scope, verbs.activate(caller.subject(), scope, Selector.ITEM,
+            text(in, ARG_TYPE).orElse(null), version(in).orElse(null), caller.person()));
+    }
+
+    /**
+     * The number of a version, where it arrived: a whole number from 1, and a
+     * form fault decided before the scope (C1.3) for any other value.
+     */
+    private static Optional<Integer> version(Map<String, Object> in) {
+        Object value = in.get(ARG_VERSION);
+        if (value == null) {
+            return Optional.empty();
+        }
+        if ((value instanceof Integer || value instanceof Long)
+                && ((Number) value).longValue() >= 1
+                && ((Number) value).longValue() <= Integer.MAX_VALUE) {
+            return Optional.of(((Number) value).intValue());
+        }
+        throw SurfaceException.invalid(ARG_VERSION);
     }
 
     private Object tagAttach(Map<String, Object> in) {

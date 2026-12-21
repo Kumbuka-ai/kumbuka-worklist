@@ -10,6 +10,7 @@ package ai.kumbuka.worklist.surface;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.jwt.JsonWebToken;
 
 /**
  * Derives the calling subject from the token, and from nothing else.
@@ -50,4 +51,21 @@ public class CallerActor {
     public String subject() {
         return identity.getPrincipal().getName();
     }
+
+    /**
+     * Whether the token names the caller a person: its claim
+     * {@code identity_kind} is {@code human} (DEC-0059/C17), as the verified
+     * access token, which quarkus-oidc makes the principal, carries it. A token
+     * that names another kind, or none, names no person.
+     */
+    public boolean person() {
+        return identity.getPrincipal() instanceof JsonWebToken token
+            && HUMAN.equals(String.valueOf((Object) token.getClaim(IDENTITY_KIND)));
+    }
+
+    /** The claim of the access token that names the kind of the identity. */
+    static final String IDENTITY_KIND = "identity_kind";
+
+    /** The kind a person's token names. */
+    static final String HUMAN = "human";
 }

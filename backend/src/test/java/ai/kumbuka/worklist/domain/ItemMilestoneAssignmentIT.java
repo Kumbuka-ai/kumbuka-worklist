@@ -321,11 +321,11 @@ class ItemMilestoneAssignmentIT {
             Db.bindTenant(c, PlanningFixture.boundTenant());
             try (var st = c.prepareStatement(
                     "INSERT INTO worklist.milestone "
-                        + "(id, tenant_id, scope_id, number, title, kind, status) "
+                        + "(id, tenant_id, scope_id, number, title, kind, status, updated_at) "
                         + "VALUES (?, ?, ?, "
                         + "(SELECT coalesce(max(number),0)+1 FROM worklist.milestone "
                         + "  WHERE scope_id = ?), "
-                        + "?, ?, ?)")) {
+                        + "?, ?, ?, now())")) {
                 st.setObject(1, id);
                 st.setObject(2, PlanningFixture.boundTenant());
                 st.setObject(3, scope);

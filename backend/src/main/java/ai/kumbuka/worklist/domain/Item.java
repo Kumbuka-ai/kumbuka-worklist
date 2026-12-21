@@ -18,9 +18,7 @@ import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -196,22 +194,22 @@ public class Item extends AggregateRoot {
     public Long workstreamNumber;
 
     /**
-     * Every declared attribute of this item, keyed by the DEFINITION'S
-     * SURROGATE, with an option stored as the option's surrogate (ADR-0042).
-     *
-     * <p>Not by its key: a rename of a declaration would otherwise be a data
-     * migration, which the separation of identity from name exists to
-     * prevent.
-     *
-     * <p><strong>One document column and not an entity-attribute-value
-     * table</strong>, and the reason is the read path rather than elegance.
-     * Under EAV a single item read fans out to one row per attribute,
-     * filtering on two attributes needs two joins, and the item's own row
-     * stops being the item.
+     * The item type of the scope this item is of (REA-0026 D15); absent where
+     * the item carries none, and then it carries no control fields. Written in
+     * a draft and in an open item alone ({@link FieldClass#CLASSIFICATION}).
      */
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "attributes", nullable = false, columnDefinition = "jsonb")
-    public Map<String, Object> attributes = new LinkedHashMap<>();
+    @Column(name = "item_type_id")
+    public @Nullable Long itemTypeId;
+
+    /**
+     * The version of the schema of its type the item took at its submit or its
+     * intake and keeps (REA-0026 D13): every later act on its control fields is
+     * checked against it. Absent in a draft, and where the type had no version
+     * in force; a change of the type of an open item takes the version in force
+     * of the new type.
+     */
+    @Column(name = "type_schema_version_id")
+    public @Nullable Long typeSchemaVersionId;
 
     // --- the property core (DEC-0037 C3) ----------------------------------
 

@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import ai.kumbuka.worklist.domain.ItemTypeService;
 import ai.kumbuka.worklist.domain.ScopeSettingService;
 import ai.kumbuka.worklist.domain.Selector;
 import ai.kumbuka.worklist.domain.SelectorRegistry;
@@ -91,8 +92,8 @@ class OpenCallsIT {
     private static final String RELATION = "oc-relates";
     private static final String TAG = "oc-tag";
 
-    /** The attribute an item's type is stored under (TAR-0002 B18). */
-    private static final String TYPE = "type";
+    /** The item type an item that starts carries (TAR-0002 B18, REA-0026 D15). */
+    private static final String TYPE = "task";
 
     /** The calls that move an item's phase, carried out last in a state. */
     private static final List<String> TRANSITIONS = List.of(
@@ -102,6 +103,7 @@ class OpenCallsIT {
     @Inject TestIdentityAssociation identity;
     @Inject SelectorRegistry selectors;
     @Inject VocabularyRegistry vocabulary;
+    @Inject ItemTypeService itemTypes;
     @Inject WorkstreamService workstreams;
     @Inject ScopeSettingService settings;
 
@@ -424,7 +426,7 @@ class OpenCallsIT {
         vocabulary.declareStatus(id, DONE, 2, false, false, true, true);
         vocabulary.declareStatus(id, RESTING, 3, false, false, false, false);
         vocabulary.declareStatus(id, RUNNING, 4, true, true, false, false);
-        vocabulary.declareAttribute(id, TYPE, "Type", "text", 1, false);
+        itemTypes.declare(id, TYPE);
         if (vocabulary.relationTypeByName(id, RELATION).isEmpty()) {
             vocabulary.declareRelationType(id, RELATION, false, 1);
         }
@@ -481,10 +483,10 @@ class OpenCallsIT {
                 "status", DONE));
         }
 
-        /** Gives an item a type, the value of its attribute {@code type}. */
+        /** Gives an item a type, an item type of its scope. */
         void typed(String item) {
             mcp("worklist_update", Map.of("address", item, "conflict_token", token(item),
-                "fields", Map.of("attributes", Map.of(TYPE, "task"))));
+                "fields", Map.of("type", TYPE)));
         }
 
         /** The arguments of a booking on an item's first criterion. */

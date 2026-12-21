@@ -56,6 +56,7 @@ class McpProjectionIT {
     @Inject TestIdentityAssociation identity;
     @Inject SelectorRegistry selectors;
     @Inject VocabularyRegistry vocabulary;
+    @Inject ai.kumbuka.worklist.domain.ItemTypeService itemTypes;
     @Inject ai.kumbuka.worklist.domain.ScopeSettingService settings;
 
     @BeforeEach
@@ -160,7 +161,7 @@ class McpProjectionIT {
             .declareStatus(SCOPE_ID, "mcp-chain-done", 4, false, false, true, true).name;
         String running = vocabulary
             .declareStatus(SCOPE_ID, "mcp-chain-running", 5, false, true, false, false).name;
-        vocabulary.declareAttribute(SCOPE_ID, "type", "Type", "text", 1, false);
+        itemTypes.declare(SCOPE_ID, "task");
         openTheScope();
 
         // create makes a draft (REA-0011 D12); submit is a second act on MCP.
@@ -231,7 +232,7 @@ class McpProjectionIT {
         // The item's phase moves through the transitions (REA-0011 D1): it
         // takes a type, starts, returns with a reason, and closes.
         itemToken = call("update", Map.of("address", item, "conflict_token", itemToken,
-            "fields", Map.of("attributes", Map.of("type", "task"))))
+            "fields", Map.of("type", "task")))
             .body("result.isError", is(false))
             .extract().path("result.structuredContent.fields.conflict_token");
         itemToken = call("start", Map.of("address", item, "conflict_token", itemToken,

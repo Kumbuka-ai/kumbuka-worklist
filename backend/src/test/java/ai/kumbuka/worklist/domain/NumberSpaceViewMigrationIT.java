@@ -12,7 +12,6 @@ import ai.kumbuka.worklist.tenancy.SubstrateDatabaseResource;
 import ai.kumbuka.worklist.tenancy.TenantMigrationCallback;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.flywaydb.core.Flyway;
-import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -31,35 +30,37 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * V24 keys every counter by its view, and loses no mark doing it.
+ * Every counter is keyed by its view, and hands out the next number of that
+ * view and of no other.
  *
  * <h2>Why the service is not booted</h2>
  *
- * The question is what V24 does to a store that V23 left behind, so the store
- * has to be built at V23 and migrated past it. A booted service has migrated
- * to the latest version before a test can plant anything. This probe drives
- * the real migration chain with Flyway against a database of its own, stops at
- * V23, plants a scope the way the previous image leaves one, and then lets V24
- * run. The next number is then drawn under the runtime role, by the statement
- * the registry runs: lock the counter of (scope, view), move it by one.
+ * The question is what the store line holds, so the store is built by the
+ * real migration chain with Flyway against a database of this class's own, a
+ * scope is planted as a writer of the rows plants it, and the next number is
+ * then drawn under the runtime role, by the statement the registry runs: lock
+ * the counter of (scope, view), move it by one.
+ *
+ * <h2>What this case was</h2>
+ *
+ * It was the probe of V24 of the line of wave B, which keyed the counters of
+ * a store V23 left behind by their view and opened the ones a scope lacked.
+ * The store line that replaced that line keys every counter by its view from
+ * its first version and migrates no data (REA-0019 section 4), so what V24
+ * made true is probed here on the line itself; the opening of a missing
+ * counter, a data migration, has no counterpart.
  *
  * <h2>The marks are different per view, and none is zero</h2>
  *
  * A key that swapped two views would still find a counter for each, and with
  * equal marks it would hand out the same numbers. So every view stands at a
  * mark of its own — item 7, iteration 3, milestone 5, workstream 4 — and a
- * swapped key turns into a wrong next number. That is the counter-probe of
- * this class, and it was observed: V24 with the item and iteration tokens
- * exchanged in its fill makes the first case fail on item (next 4, expected
- * 8).
+ * swapped key turns into a wrong next number.
  */
 class NumberSpaceViewMigrationIT {
 
     private static final String MIGRATOR = "view_key_migrator";
     private static final String MIGRATOR_PASSWORD = "test-only-view-key-password";
-
-    /** The last version before the view became the key. */
-    private static final String BEFORE = "23";
 
     private static final Map<String, Long> MARKS = marks();
 
@@ -81,66 +82,67 @@ class NumberSpaceViewMigrationIT {
         }
     }
 
-    /**
-     * Acceptance criterion 1 and the second half of the red probe: every mark
-     * survives, and the next number per view is the mark plus one.
-     */
+    /** Every view draws from its own counter, and the next number is its mark plus one. */
     @Test
-    void every_view_hands_out_its_mark_plus_one_after_the_migration() throws SQLException {
+    void every_view_hands_out_its_mark_plus_one() throws SQLException {
         String url = freshDatabase("view_key_marks");
-        migrate(url, BEFORE);
+        migrate(url);
         UUID scope = UUID.randomUUID();
         plantScope(url, scope, MARKS);
-
-        migrate(url, null);
 
         Map<String, Long> next = new LinkedHashMap<>();
         for (String view : Selector.VIEWS) {
             next.put(view, allocateAsService(url, scope, view));
         }
         assertThat(next)
-            .as("each view draws from its own counter, keyed by the view since V24, and the "
-                + "number it hands out is the mark V23 left plus one — item 8, iteration 4, "
-                + "milestone 6, workstream 5")
+            .as("each view draws from its own counter, keyed by the view, and the number it "
+                + "hands out is its mark plus one — item 8, iteration 4, milestone 6, "
+                + "workstream 5")
             .containsExactlyInAnyOrderEntriesOf(Map.of(
                 Selector.ITEM, 8L, Selector.ITERATION, 4L,
                 Selector.MILESTONE, 6L, Selector.WORKSTREAM, 5L));
     }
 
     /**
-     * The gap the bootstrap script left: a workstream selector with no
-     * counter. Existence is read off the counter since V24, so V24 opens it,
-     * past the highest workstream number the scope already holds.
+     * A view whose counter a scope lacks hands out no number: the store line
+     * opens no counter by migration (REA-0019 section 4), and a view is open
+     * in a scope where its counter stands. The counter of a scope is opened
+     * with its selector by the registry, and by the bootstrap of a scope.
      */
     @Test
-    void a_selector_without_its_counter_gets_one_above_its_highest_number()
-            throws SQLException {
+    void a_selector_without_its_counter_has_no_number_to_hand_out() throws SQLException {
         String url = freshDatabase("view_key_gap");
-        migrate(url, BEFORE);
+        migrate(url);
         UUID scope = UUID.randomUUID();
         Map<String, Long> withoutWorkstream = new LinkedHashMap<>(MARKS);
         withoutWorkstream.remove(Selector.WORKSTREAM);
         plantScope(url, scope, withoutWorkstream);
 
-        migrate(url, null);
-
-        assertThat(allocateAsService(url, scope, Selector.WORKSTREAM))
-            .as("the scope holds workstreams 1 to 4 and no workstream counter; the counter "
-                + "V24 opens stands at 4, so the next workstream is 5 and no number in use "
-                + "is handed out twice")
-            .isEqualTo(5L);
+        try (Connection c = asService(url);
+             PreparedStatement st = prepare(c, "UPDATE worklist.number_space "
+                 + "SET high_water_mark = high_water_mark + 1 "
+                 + "WHERE scope_id = ? AND view = ? RETURNING high_water_mark",
+                 scope, Selector.WORKSTREAM);
+             ResultSet rs = st.executeQuery()) {
+            assertThat(rs.next())
+                .as("no counter of the workstream view stands, and nothing is drawn")
+                .isFalse();
+            c.rollback();
+        }
+        assertThat(allocateAsService(url, scope, Selector.ITEM))
+            .as("while the item view draws from its own")
+            .isEqualTo(8L);
     }
 
     /**
-     * Both images write a counter after V24, each naming one key: the
-     * previous image the selector, this one the view. The trigger fills the
-     * other, so the previous image runs against this schema after a
-     * rollback, and the selector rows it reads keep their counters.
+     * A writer may name either key of a counter: the selector or the view.
+     * The trigger fills the other, so a counter always carries both, and the
+     * selector rows a reader reads keep their counters.
      */
     @Test
     void a_counter_written_with_either_key_carries_both() throws SQLException {
         String url = freshDatabase("view_key_both");
-        migrate(url, null);
+        migrate(url);
         UUID scope = UUID.randomUUID();
 
         try (Connection c = asService(url)) {
@@ -148,11 +150,11 @@ class NumberSpaceViewMigrationIT {
                 execute(c, "INSERT INTO worklist.selector (tenant_id, scope_id, token) "
                     + "VALUES (?::uuid, ?, ?)", tenant, scope, view);
             }
-            // The previous image: selector key only.
+            // A writer naming the selector alone.
             execute(c, "INSERT INTO worklist.number_space (tenant_id, scope_id, selector_pk) "
                 + "SELECT tenant_id, scope_id, pk FROM worklist.selector "
                 + "WHERE scope_id = ? AND token = 'item'", scope);
-            // This image: view only.
+            // A writer naming the view alone.
             execute(c, "INSERT INTO worklist.number_space (tenant_id, scope_id, view) "
                 + "VALUES (?::uuid, ?, 'iteration')", tenant, scope);
             c.commit();
@@ -166,34 +168,41 @@ class NumberSpaceViewMigrationIT {
     }
 
     /**
-     * A withdrawn selector stops V24. This image reads no selector status, so
-     * a withdrawn view would accept writes again; no surface ever withdrew
-     * one, and one found here was set by hand.
+     * A counter is the counter of one of the four views, and the address of
+     * the selector it names never moves: the store refuses a fifth view and a
+     * renamed selector, so a counter cannot come to hand out the numbers of
+     * another view.
      */
     @Test
-    void a_withdrawn_selector_stops_the_migration() throws SQLException {
+    void a_counter_names_one_of_the_four_views_and_its_selector_never_moves()
+            throws SQLException {
         String url = freshDatabase("view_key_withdrawn");
-        migrate(url, BEFORE);
+        migrate(url);
         UUID scope = UUID.randomUUID();
         plantScope(url, scope, MARKS);
-        asSuperuser(url, "UPDATE worklist.selector SET status = 'withdrawn' "
-            + "WHERE scope_id = '" + scope + "' AND token = 'milestone'");
 
-        assertThatThrownBy(() -> migrate(url, null))
-            .as("RED STATE, observed: a withdrawn view in the store must stop V24 rather "
-                + "than be opened again by it")
-            .isInstanceOf(FlywayException.class)
-            .hasMessageContaining("withdrawn view");
+        assertThatThrownBy(() -> asSuperuser(url, "INSERT INTO worklist.number_space "
+                + "(tenant_id, scope_id, selector_pk, view) SELECT tenant_id, scope_id, pk, "
+                + "'parked' FROM worklist.selector WHERE scope_id = '" + scope
+                + "' AND token = 'milestone'"))
+            .as("RED STATE, observed: a counter of a fifth view must be refused")
+            .isInstanceOf(SQLException.class)
+            .hasMessageContaining("ck_number_space_view");
+        assertThatThrownBy(() -> asSuperuser(url, "UPDATE worklist.selector SET token = "
+                + "'parked' WHERE scope_id = '" + scope + "' AND token = 'milestone'"))
+            .as("and the address of a selector never moves")
+            .isInstanceOf(SQLException.class)
+            .hasMessageContaining("immutable");
     }
 
     // ------------------------------------------------------------------
-    // The store at V23.
+    // The store a writer leaves.
     // ------------------------------------------------------------------
 
     /**
-     * A scope as V23 holds it: a selector per view, a counter per entry of
-     * {@code marks} at that mark, and rows in each view numbered 1 up to the
-     * view's mark. Written as the superuser, which no policy binds.
+     * A scope: a selector per view, a counter per entry of {@code marks} at
+     * that mark, named by its selector, and rows in each view numbered 1 up to
+     * the view's mark. Written as the superuser, which no policy binds.
      */
     private static void plantScope(String url, UUID scope, Map<String, Long> marks)
             throws SQLException {
@@ -220,25 +229,27 @@ class NumberSpaceViewMigrationIT {
             }
             for (long n = 1; n <= MARKS.get(Selector.WORKSTREAM); n++) {
                 execute(c, "INSERT INTO worklist.workstream "
-                    + "(tenant_id, scope_id, number, token, description, is_default) "
-                    + "VALUES (?::uuid, ?, ?, ?, 'planted', ?)",
+                    + "(tenant_id, scope_id, number, token, description, is_default, updated_at) "
+                    + "VALUES (?::uuid, ?, ?, ?, 'planted', ?, now())",
                     tenant, scope, n, "ws-" + n, n == 1);
             }
             for (long n = 1; n <= MARKS.get(Selector.ITEM); n++) {
                 execute(c, "INSERT INTO worklist.item (tenant_id, scope_id, title, number, "
-                    + "status_pk, workstream_number) VALUES (?::uuid, ?, 't', ?, ?, 1)",
+                    + "status_pk, workstream_number, changed_at) "
+                    + "VALUES (?::uuid, ?, 't', ?, ?, 1, now())",
                     tenant, scope, n, status);
             }
             for (long n = 1; n <= MARKS.get(Selector.ITERATION); n++) {
                 execute(c, "INSERT INTO worklist.iteration "
-                    + "(id, tenant_id, scope_id, number, title, motto, description) "
-                    + "VALUES (gen_random_uuid(), ?::uuid, ?, ?, 't', 'm', 'd')",
+                    + "(id, tenant_id, scope_id, number, title, motto, description, updated_at) "
+                    + "VALUES (gen_random_uuid(), ?::uuid, ?, ?, 't', 'm', 'd', now())",
                     tenant, scope, n);
             }
             for (long n = 1; n <= MARKS.get(Selector.MILESTONE); n++) {
                 execute(c, "INSERT INTO worklist.milestone "
-                    + "(id, tenant_id, scope_id, number, title, kind, status) "
-                    + "VALUES (gen_random_uuid(), ?::uuid, ?, ?, 't', 'milestone', 'planned')",
+                    + "(id, tenant_id, scope_id, number, title, kind, status, updated_at) "
+                    + "VALUES (gen_random_uuid(), ?::uuid, ?, ?, 't', 'milestone', 'planned', "
+                    + "now())",
                     tenant, scope, n);
             }
         }
@@ -302,8 +313,8 @@ class NumberSpaceViewMigrationIT {
         return marks;
     }
 
-    /** The real chain, to {@code target} or to the end when it is null. */
-    private static void migrate(String url, String target) {
+    /** The real chain, to its end. */
+    private static void migrate(String url) {
         var configuration = Flyway.configure()
             .dataSource(url, MIGRATOR, MIGRATOR_PASSWORD)
             .schemas("worklist")
@@ -311,9 +322,6 @@ class NumberSpaceViewMigrationIT {
             .createSchemas(true)
             .locations("classpath:db/migration")
             .callbacks(new TenantMigrationCallback());
-        if (target != null) {
-            configuration.target(target);
-        }
         configuration.load().migrate();
     }
 

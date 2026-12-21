@@ -178,8 +178,7 @@ public class OpenCallService extends PlanningService {
             rooms.add(new Room(iteration.number, members,
                 within(countedMemberships(held) + 1, MEMBERSHIPS_PER_ITERATION)));
         }
-        return new Items(scopeId, List.copyOf(rooms), vocabulary.statuses(scopeId),
-            vocabulary.attributeByKey(scopeId, ItemService.TYPE_KEY))::open;
+        return new Items(scopeId, List.copyOf(rooms), vocabulary.statuses(scopeId))::open;
     }
 
     /** The calls open on one iteration. */
@@ -268,20 +267,15 @@ public class OpenCallService extends PlanningService {
         private final UUID scopeId;
         private final List<Room> rooms;
         private final List<ItemStatus> declared;
-        private final Optional<AttributeDefinition> type;
         private final Map<Long, ItemStatus> statuses = new HashMap<>();
 
         /**
          * @param declared the statuses the scope declares, by rank
-         * @param type     the scope's declaration of the attribute
-         *                 {@code type}, if it has one
          */
-        Items(UUID scopeId, List<Room> rooms, List<ItemStatus> declared,
-              Optional<AttributeDefinition> type) {
+        Items(UUID scopeId, List<Room> rooms, List<ItemStatus> declared) {
             this.scopeId = scopeId;
             this.rooms = rooms;
             this.declared = declared;
-            this.type = type;
         }
 
         /** The calls open on the item of this number, by its phase. */
@@ -314,7 +308,7 @@ public class OpenCallService extends PlanningService {
             }
             calls.add(at(Verb.BOOK, Selector.ITEM, number));
             if (phase == Phase.OPEN && declares(Phase.IN_PROGRESS)
-                    && ItemService.startable(statusOf(item), ItemService.typed(item, type))) {
+                    && ItemService.startable(statusOf(item), ItemService.typed(item))) {
                 calls.add(at(Verb.START, Selector.ITEM, number));
             }
             if (phase == Phase.IN_PROGRESS && declares(Phase.OPEN)) {
