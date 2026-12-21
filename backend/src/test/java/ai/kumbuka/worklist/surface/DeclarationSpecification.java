@@ -109,8 +109,8 @@ public final class DeclarationSpecification {
 
     /** The effect classes the worklist verbs take, in the order the declaration lists them. */
     public static final List<String> DECLARED_EFFECT_CLASSES = List.of(
-        "ITEM_READ", "COLLECTION_READ", "CREATE", "FIELD_WRITE", "GRAPH_ADD_OR_REMOVE",
-        "ITEM_TRANSITION", "COLLECTION_COMPOUND");
+        "ITEM_READ", "ITEM_READ_CALL", "COLLECTION_READ", "CREATE", "FIELD_WRITE",
+        "GRAPH_ADD_OR_REMOVE", "ITEM_TRANSITION", "COLLECTION_COMPOUND");
 
     private static final Arg SCOPE = Arg.req("scope", "string");
     private static final Arg ITEM_VIEW = Arg.view("item");
@@ -176,6 +176,16 @@ public final class DeclarationSpecification {
                 new Arg("fulfilment", "string", false, "latest", List.of("latest", "all")),
                 new Arg("cancelled", "string", false, "count", List.of("count", "all"))),
             reasons(List.of("SELECTOR_UNDECLARED", "ITERATION_ABSENT"))),
+        // The history of a control field of an item (REA-0019 D7): a read at
+        // the item, the field by its name, one page of the acts that wrote it,
+        // paged as a query is. A field the version does not declare is an
+        // argument the call does not know.
+        new Verb("worklist_history", "ITEM_READ_CALL", "OBJECT_LISTING",
+            List.of(ADDRESS, Arg.req("field", "string"),
+                Arg.opt("page_size", "integer", 50).bounded(1, 200),
+                Arg.opt("after", "string", null)),
+            reasons(List.of("SELECTOR_UNDECLARED", "VERB_UNCARRIED", "PAGE_SIZE_REJECTED",
+                "CURSOR_MALFORMED", "CURSOR_FOREIGN"))),
         new Verb("worklist_update", "FIELD_WRITE", "OBJECT",
             List.of(ADDRESS, TOKEN, FIELDS),
             reasons(WRITE, TOKENED, List.of("SELECTOR_DECLARED_NOT_WRITTEN",
@@ -187,7 +197,8 @@ public final class DeclarationSpecification {
                 Arg.opt("filter", "object", null),
                 Arg.opt("page_size", "integer", 50).bounded(1, 200),
                 Arg.opt("after", "string", null),
-                new Arg("sort", "string", false, "id", List.of("id", "created_at", "rank")),
+                new Arg("sort", "string", false, "id",
+                    List.of("id", "created_at", "rank", "fields.<name>")),
                 new Arg("direction", "string", false, "asc", List.of("asc", "desc"))),
             reasons(List.of("SELECTOR_UNDECLARED", "SELECTOR_WITHDRAWN", "PREDICATE_UNKNOWN",
                 "VALUE_UNDECLARED", "PAGE_SIZE_REJECTED", "CURSOR_MALFORMED", "CURSOR_FOREIGN",

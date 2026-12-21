@@ -120,6 +120,10 @@ class NullArgumentEveryCallIT {
         Map<String, Map<String, Object>> calls = new LinkedHashMap<>();
         calls.put("create", args("scope", SCOPE, "selector", Selector.ITEM, "fields", Map.of()));
         calls.put("read", args("address", item, "fulfilment", "latest", "cancelled", "count"));
+        // The history of a field the item's version does not declare: refused
+        // alike whether page_size and after are null or left out.
+        calls.put("history", args("address", item, "field", "no_such_field", "page_size", 1,
+            "after", "no-such-cursor"));
         calls.put("update", args("address", item, "conflict_token", "stale",
             "fields", Map.of("title", "x")));
         calls.put("query", args("scope", SCOPE, "selector", Selector.ITEM,

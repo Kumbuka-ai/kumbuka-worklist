@@ -41,9 +41,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * and each observed called where the service has to call it -- the type check
  * at an act and at {@code define}, the additional store at an act and at
  * {@code define}, the read filter at every control field value the service
- * answers (the read of an item, a listing of items) and at no {@code define}.
- * The history read is built with the listing filters in the next step and
- * gets its case there.
+ * answers (the read of an item, the history read of a field, a listing of
+ * items, also one filtered by a control field) and at no {@code define}.
  *
  * <p>The doubles are alternatives without a priority, enabled by the profile
  * of this class alone, as an enterprise build enables its own parts by an
@@ -308,6 +307,61 @@ class ReplaceablePartsIT {
                     assertThat(each.get(AMOUNT)).isEqualTo(ReplacedReadFilter.REPLACED);
                 }
             });
+    }
+
+    @Test
+    void the_read_filter_is_asked_for_every_value_the_history_read_answers() {
+        Response item = intake(values(AMOUNT, 3, TAGS, List.of("a", "b")));
+        updated(item, values(AMOUNT, 5));
+        readFilter.reset();
+
+        Response history = given().queryParam("field", AMOUNT).get(path(item) + ":history");
+        assertThat(history.statusCode()).as(history.asString()).isEqualTo(200);
+        assertThat(readFilter.calls())
+            .as("one call per value the history answers, each with its field and the caller")
+            .extracting(call -> List.of(call.field(), call.type(), call.many(), call.caller(),
+                call.value()))
+            .containsExactly(
+                List.of(AMOUNT, "number", false, SurfaceFixture.MEMBER, new BigDecimal("3")),
+                List.of(AMOUNT, "number", false, SurfaceFixture.MEMBER, new BigDecimal("5")));
+        assertThat(history.jsonPath().getList("objects.value"))
+            .as("RED STATE, observed: every value the double replaced stands replaced")
+            .containsExactly(ReplacedReadFilter.REPLACED, ReplacedReadFilter.REPLACED);
+
+        readFilter.reset();
+        Response list = given().queryParam("field", TAGS).get(path(item) + ":history");
+        assertThat(list.statusCode()).as(list.asString()).isEqualTo(200);
+        assertThat(readFilter.calls()).as("a list is asked about whole, once per act")
+            .extracting(call -> List.of(call.field(), call.many(), call.value()))
+            .containsExactly(List.of(TAGS, true, List.of("a", "b")));
+
+        readFilter.reset();
+        Map<String, Object> overMcp = Mcp.answer(Mcp.call("worklist_history",
+            Map.of("address", item.jsonPath().getString("address"), "field", AMOUNT)));
+        assertThat(readFilter.calls()).as("the history over MCP asks it the same").hasSize(2);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> entries = (List<Map<String, Object>>) overMcp.get("objects");
+        assertThat(entries).extracting(entry -> entry.get("value"))
+            .containsExactly(ReplacedReadFilter.REPLACED, ReplacedReadFilter.REPLACED);
+    }
+
+    @Test
+    void the_read_filter_is_asked_for_every_value_a_listing_filtered_by_a_field_answers() {
+        intake(values(AMOUNT, 41, TAGS, List.of("filtered")));
+        intake(values(AMOUNT, 42));
+        readFilter.reset();
+
+        Response listed = given().queryParam("filter.fields." + TAGS, "filtered")
+            .get(collection());
+        assertThat(listed.statusCode()).as(listed.asString()).isEqualTo(200);
+
+        List<Map<String, Object>> answered = listed.jsonPath().getList("objects.fields.values");
+        assertThat(answered).as("the one item whose list holds the value").hasSize(1);
+        assertThat(readFilter.calls()).as("one call per value the filtered listing answers")
+            .extracting(ReplacedReadFilter.Call::field)
+            .containsExactly(AMOUNT, TAGS);
+        assertThat(answered.get(0)).isEqualTo(values(AMOUNT, ReplacedReadFilter.REPLACED,
+            TAGS, List.of("filtered")));
     }
 
     @Test

@@ -407,6 +407,14 @@ class SurfaceCoverageIT {
             .statusCode(200)
             .body("fields.state", org.hamcrest.Matchers.is("active"));
 
+        // ---- the history of a control field, a read at the item ------------
+        //
+        // Without its field the call is refused by the surface for the
+        // argument it lacks, which is what reaching the form takes.
+        call("GET", item(Selector.ITEM, itemNumber) + ":history", null, null)
+            .statusCode(400)
+            .body("reason", org.hamcrest.Matchers.is("ARGUMENT_MISSING"));
+
         // ---- POST on an item address with no verb in it --------------------
         call("POST", item(Selector.ITEM, itemNumber), null, null)
             .statusCode(405)

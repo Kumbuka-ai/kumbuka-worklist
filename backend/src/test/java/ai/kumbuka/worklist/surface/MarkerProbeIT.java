@@ -186,6 +186,7 @@ class MarkerProbeIT {
         minimal.put("type_declare", Map.of("scope", SCOPE, "name", "probe"));
         minimal.put("define", Map.of("scope", SCOPE, "type", "probe"));
         minimal.put("activate", Map.of("scope", SCOPE, "type", "probe", "version", 1));
+        minimal.put("history", Map.of("address", item, "field", "probe"));
         minimal.forEach((tool, args) -> {
             Map<String, Object> with = new LinkedHashMap<>(args);
             with.put(MARKER, MARKER);
@@ -194,6 +195,15 @@ class MarkerProbeIT {
             soft.assertThat(answer).as("%s refuses it as ARGUMENT_UNKNOWN", tool)
                 .contains("ARGUMENT_UNKNOWN");
         });
+
+        // The name of a control field, where a call names one: the history
+        // of a field, a filter and a sort of a listing (REA-0019 D7, D9).
+        absent(soft, "history of a field", mcpRaw("history",
+            Map.of("address", item, "field", MARKER)));
+        absent(soft, "filter by a field", mcpRaw("query", Map.of("scope", SCOPE,
+            "selector", Selector.ITEM, "filter", Map.of("fields." + MARKER, MARKER))));
+        absent(soft, "sort by a field", mcpRaw("query", Map.of("scope", SCOPE,
+            "selector", Selector.ITEM, "sort", "fields." + MARKER)));
 
         // Every address part.
         for (String address : List.of(MARKER, "worklist://" + MARKER + "/item/1",
