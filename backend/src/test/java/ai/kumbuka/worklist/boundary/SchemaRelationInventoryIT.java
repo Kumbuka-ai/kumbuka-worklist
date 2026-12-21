@@ -160,7 +160,9 @@ class SchemaRelationInventoryIT {
      * UPDATE of the runtime role, written out here from the migrations that
      * grant them (REA-0026 annex A2): the three columns of a version
      * {@code activate} moves, the projected columns of {@code item_field_value}
-     * a later act moves, and the document of a draft workspace. No other
+     * a later act moves, the document of a draft workspace, and the
+     * {@code created_at} of an item type, granted for the lock of {@code define}
+     * and {@code activate} on the row of their type and never written. No other
      * column carries one.
      */
     private static final Set<String> EXPECTED_COLUMN_PRIVILEGES = Set.of(
@@ -170,7 +172,7 @@ class SchemaRelationInventoryIT {
         "item_field_value.boolean_value", "item_field_value.number_value",
         "item_field_value.date_value", "item_field_value.text_value",
         "item_field_value.choice_value_id", "item_field_value.choice_ordinal",
-        "item_draft_fields.document");
+        "item_draft_fields.document", "item_type.created_at");
 
     /**
      * Every relation this schema is supposed to have, by its kind in
