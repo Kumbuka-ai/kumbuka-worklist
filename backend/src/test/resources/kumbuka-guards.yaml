@@ -28,16 +28,6 @@ exceptions:
     target: ai.kumbuka.worklist.tenancy.StringUuidConverter
     reason: The tenant converter is a class of the tenancy template (C19.1), which C17.1 does not name; reported as a gap of the contract.
 
-  # --- Applied migrations that unbind the tenant in their own text and run DDL
-  # --- after it (C18.1): an applied migration is never changed, so each stands
-  # --- as a departure named by its file; every later migration stays bound.
-  - guard: MigrationCallbackWitnessProbe
-    target: src/main/resources/db/migration/V9__workstream_membership.sql
-    reason: Applied before the rule; it resets app.tenant_id to the empty string in its own text (after each of its two backfills) and runs DDL after it, and an applied migration is never changed.
-  - guard: MigrationCallbackWitnessProbe
-    target: src/main/resources/db/migration/V12__milestone_workstream_decoupling.sql
-    reason: Applied before the rule; it resets app.tenant_id to the empty string in its own text after its backfill and runs DDL after it, and an applied migration is never changed.
-
   # --- Native SQL in the repository, each class with its count (C17.2).
   - guard: RawSqlArchitectureProbe
     target: ai.kumbuka.worklist.repository.ScopeAccessRepository native 6
@@ -52,23 +42,6 @@ exceptions:
     target: ai.kumbuka.worklist.repository.SpentKeyRepository native 1
     reason: The lock of one caller's key is pg_advisory_xact_lock, a function of PostgreSQL that JPQL has no form for; it serialises two first uses of one key, which no row exists yet to lock.
 
-  # --- Time (C20.1).
-  - guard: ClockUsageProbe
-    target: item.changed_at default
-    reason: The default of V1 stamps no token the service hands out; the service writes changed_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
-  - guard: ClockUsageProbe
-    target: iteration.updated_at default
-    reason: The default of V4 stamps no token the service hands out; the service writes updated_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
-  - guard: ClockUsageProbe
-    target: milestone.updated_at default
-    reason: The default of V4 stamps no token the service hands out; the service writes updated_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
-  - guard: ClockUsageProbe
-    target: scope_setting.updated_at default
-    reason: The default of V4 stamps no token the service hands out; the service writes updated_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
-  - guard: ClockUsageProbe
-    target: workstream.updated_at default
-    reason: The default of V8 stamps no token the service hands out; the service writes updated_at from the injected clock on every insert and every change, so the default is never read. It stays for the previous image, which inserts without the column and would fail on NOT NULL after an image rollback (additive, N-1 compatible migrations); dropping it is a contraction of an existing column for a release of its own.
-
   # --- The rows of the shared code table whose condition the worklist
   # --- service does not have (CATALOGUE.md, "The shared code table").
   - guard: SharedCodeTableProbe
@@ -76,10 +49,10 @@ exceptions:
     reason: No caller names the address it creates; the service assigns the number of every object in its scope's number space.
   - guard: SharedCodeTableProbe
     target: CLAIM_HELD not carried
-    reason: No call of the worklist holds an item; the claim and its lease left the surface with the cut of the scheme's target (V31 dropped them).
+    reason: No call of the worklist holds an item; the claim and its lease left the surface with the cut of the scheme's target, and the store holds neither.
   - guard: SharedCodeTableProbe
     target: CLAIM_ABSENT not carried
-    reason: No call of the worklist needs a hold; the claim and its lease left the surface (V31 dropped them).
+    reason: No call of the worklist needs a hold; the claim and its lease left the surface and the store.
   - guard: SharedCodeTableProbe
     target: RECEIPT_WRONG not carried
     reason: No call of the worklist takes a receipt.
@@ -103,7 +76,7 @@ exceptions:
     reason: No call withdraws a view of a scope, so no view is ever withdrawn and every call on an absent view answers SELECTOR_UNDECLARED; the code stays declared beside it as the shared table names it (C8.7).
   - guard: RefusalCoverageProbe
     target: WORKSTREAM_MILESTONE_MISMATCH
-    reason: A milestone belongs to no workstream since its workstream edge was retracted (V12, V17), so an item and its milestone can no longer lie in different workstreams; the declared code has no condition left that raises it.
+    reason: A milestone belongs to no workstream since its workstream edge was retracted, and the store holds none, so an item and its milestone can no longer lie in different workstreams; the declared code has no condition left that raises it.
 
 settings:
   # The tokens the writes check (C10.1).

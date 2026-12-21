@@ -10,7 +10,7 @@
 -- WHY THIS FILE EXISTS AND IS NOT A MIGRATION
 --
 -- A scope arrives with nothing declared: no selectors, no statuses, no
--- attributes, no relation types. Every write verb refuses against such a
+-- item types, no relation types. Every write verb refuses against such a
 -- scope, and correctly so — a vocabulary is declared deliberately and never
 -- minted by first use. The declaration is therefore an act, and today there
 -- is no verb for it: the surface projection of `scope_setting` is deferred,
@@ -44,7 +44,7 @@
 --   ERROR: new row violates row-level security policy for table "scope_setting"
 --
 -- and that refusal is the isolation working rather than a misconfiguration.
--- V3 sets FORCE ROW LEVEL SECURITY, which binds the OWNER as well, precisely
+-- The store line sets FORCE ROW LEVEL SECURITY, which binds the OWNER as well, precisely
 -- so a later DML statement cannot quietly write across the tenant boundary.
 -- The migrator owns the schema and is bound like everyone else.
 --
@@ -60,10 +60,15 @@
 -- their inserts are therefore guarded by NOT EXISTS on the name, which is
 -- what keeps a repeat from declaring every status and relation type twice.
 --
--- REFERENCES BY KEY, NOT BY UUID. Since V20 (ADR-0042) a support row carries
--- no uuid: a counter names its selector, and an option its definition, by the
--- target's surrogate `pk`, and the statements below join on it. From outside,
--- the vocabulary rows are named by what always named them: token, key, name.
+-- REFERENCES BY KEY, NOT BY UUID. A support row carries no uuid: a counter
+-- names its selector by the target's surrogate `pk`, a schema version its
+-- item type and a control field its version by their `id`, and the statements
+-- below join on them. From outside, the vocabulary rows are named by what
+-- always named them: token and name.
+--
+-- THE TIMESTAMPS THE SERVICE WRITES are written here too: `updated_at` of the
+-- settings and the workstream is the conflict token the service stamps from
+-- its clock, and the store gives it no default.
 --
 -- WHAT IT DELIBERATELY DOES NOT DO
 --
@@ -101,8 +106,7 @@ BEGIN;
 -- selectors — `item`, `iteration`, `milestone`, `workstream` — as part of the
 -- same act. They are the classes of thing this service reasons about, they
 -- are fixed by the platform, and they are not the estate's own vocabulary.
--- What an item is ABOUT is a declared attribute further down, never a
--- selector.
+-- What an item is ABOUT is its item type further down, never a selector.
 --
 -- The four cardinality thresholds are NOT NULL with no default, so they are
 -- stated here rather than inherited. The values are the predecessor's ratified
@@ -117,9 +121,9 @@ INSERT INTO worklist.scope_setting
     (tenant_id, scope_id,
      max_planned_iterations, warn_planned_iterations,
      max_memberships_per_iteration, warn_memberships_per_iteration,
-     default_columns)
+     default_columns, updated_at)
 VALUES
-    (:'tenant_id', :'scope_id', 5, 3, 15, 10, '{}')
+    (:'tenant_id', :'scope_id', 5, 3, 15, 10, '{}', now())
 ON CONFLICT DO NOTHING;
 
 INSERT INTO worklist.selector (tenant_id, scope_id, token)
@@ -139,35 +143,33 @@ ON CONFLICT DO NOTHING;
 -- settable. Number 1 is reserved for it, and the workstream counter is
 -- advanced to match below, once it is open.
 --
--- No milestone counter is opened here for the default workstream: since V12
--- the milestone counter is scope-wide and belongs to no workstream, and it
--- opens with the other counters below.
+-- No milestone counter is opened here for the default workstream: the
+-- milestone counter is scope-wide and belongs to no workstream, and it opens
+-- with the other counters below.
 -- ---------------------------------------------------------------------------
 INSERT INTO worklist.workstream
-    (tenant_id, scope_id, number, token, description, is_default)
+    (tenant_id, scope_id, number, token, description, is_default, updated_at)
 VALUES
     (:'tenant_id', :'scope_id', 1, 'default',
      'The default workstream. Everything that names no other lands here; '
         || 'its identity is fixed and only the description is settable.',
-     true)
+     true, now())
 ON CONFLICT DO NOTHING;
 
 
 -- The counters, one per view.
 --
--- A view is open in a scope when its counter is there: since V24 the service
--- finds a counter by (tenant, scope, view) and reads nothing else to decide
--- whether an address under the view resolves. `SelectorRegistry.open` opens
--- the counter alongside the selector row — a scope opened through the verb
+-- A view is open in a scope when its counter is there: the service finds a
+-- counter by (tenant, scope, view) and reads nothing else to decide whether
+-- an address under the view resolves. `SelectorRegistry.open` opens the
+-- counter alongside the selector row — a scope opened through the verb
 -- surface therefore always has one — but this bootstrap seeds the selectors
 -- directly through DML, so the counter rows have to be seeded here too. The
--- counter names its view and its selector both; V24's trigger would fill
--- either one left out.
+-- counter names its view and its selector both; the trigger of the counter
+-- would fill either one left out.
 --
 -- All four open at zero, which is what the store carries for a scope with
--- nothing in it yet. Until 2026-10-28 the `workstream` counter was missing
--- here and only the update below named it, so it matched nothing; V24 opened
--- the counter for every scope bootstrapped that way.
+-- nothing in it yet.
 INSERT INTO worklist.number_space
     (tenant_id, scope_id, selector_pk, view, high_water_mark)
 SELECT :'tenant_id', :'scope_id', s.pk, s.token, 0
@@ -190,7 +192,7 @@ WHERE tenant_id = :'tenant_id'
 -- The status vocabulary, and its four predicates.
 --
 -- A status is a declared value carrying platform-readable properties, which is
--- why it is its own table and not an attribute: the platform computes over
+-- why it is its own table and not a control field: the platform computes over
 -- `actionable`, `in_progress`, `closed` and `successful`, and over nothing
 -- else.
 --
@@ -236,109 +238,89 @@ SELECT :'tenant_id', :'scope_id', v.name, v.description, v.rank,
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
--- The declared attributes.
+-- The item types, and the first version of the schema of each.
 --
--- Five axes, and the values live in the item's JSONB keyed by the definition's
--- identity. A sixth axis later is a declaration and not a migration — that is
--- the whole point of the layer.
+-- The kind of work an item is is its item type, a declared vocabulary of the
+-- scope: feature, bugfix, chore, test and doc. Each type carries version 1 of
+-- its schema, in force from this script on, with the same four control
+-- fields, each optional: `cluster`, the strategic placement, whose rank
+-- carries the weighting; `priority`, advisory on every type; `size`, a rough
+-- estimate; and `component`, which parts an item concerns, a list of texts.
+-- A fifth field later is a new version of a schema, put in force by
+-- `activate`, and not a migration.
 --
--- The KEY is what a caller writes and what a filter narrows on; the NAME is a
--- label and may read in any language. Keys are English because everything
--- outside the session material is.
+-- A field name is what a caller writes under `fields.values`; names are
+-- English because everything outside the session material is.
 --
--- `component` was called `Scope` in the predecessor and is renamed here.
--- `scope` is taken: the item already carries a `scope_id` as its tenancy axis,
--- and a declared attribute of the same name would mean two different things in
--- one row.
+-- `component` was called `Scope` in the predecessor and is renamed here:
+-- the item already carries a `scope_id` as its tenancy axis. Its values are
+-- an open vocabulary, lowercase tokens, so it is a list of texts and no
+-- choice: declaring a closed set here would guess the list or freeze it at
+-- the moment of least knowledge.
+--
+-- Idempotent like the rest: every row stands on a unique key, and a repeat
+-- meets it and inserts nothing.
 -- ---------------------------------------------------------------------------
-INSERT INTO worklist.attribute_definition
-    (tenant_id, scope_id, key, name, description, type, rank, sortable)
-VALUES
-    (:'tenant_id', :'scope_id', 'cluster', 'Cluster',
-     'Strategische Einordnung. Der Rang traegt die Gewichtung.',
-     'choice', 10, true),
-    (:'tenant_id', :'scope_id', 'type', 'Typ',
-     'Art der Arbeit. Traegt keine Planungsbedeutung.',
-     'choice', 20, false),
-    (:'tenant_id', :'scope_id', 'priority', 'Prioritaet',
-     'Beratend auf jeder Art. Ein leerer Wert ist vollstaendig, nicht unvollstaendig.',
-     'choice', 30, true),
-    (:'tenant_id', :'scope_id', 'size', 'Groesse',
-     'Grobe Aufwandsschaetzung.',
-     'choice', 40, true),
-    (:'tenant_id', :'scope_id', 'component', 'Komponente',
-     'Welche Bauteile eine Zeile betrifft. Mehrwertig, offenes Vokabular.',
-     'multi_choice', 50, false)
+INSERT INTO worklist.item_type (tenant_id, scope_id, name, created_at)
+SELECT :'tenant_id', :'scope_id', v.name, now()
+  FROM (VALUES ('feature'), ('bugfix'), ('chore'), ('test'), ('doc')) AS v(name)
 ON CONFLICT DO NOTHING;
 
--- Cluster, in the predecessor's strategic order. This ordering was
--- configuration in the predecessor's code (`steering.schema.sort_key`); here
--- it is data in the scope, and revisable without a release.
-INSERT INTO worklist.attribute_option (tenant_id, scope_id, definition_pk, name, description, rank)
-SELECT :'tenant_id', :'scope_id', d.pk, v.name, v.description, v.rank
-  FROM worklist.attribute_definition d
+INSERT INTO worklist.type_schema_version
+    (tenant_id, scope_id, item_type_id, version, state, activated_at, created_at)
+SELECT :'tenant_id', :'scope_id', t.id, 1, 'active', now(), now()
+  FROM worklist.item_type t
+ WHERE t.tenant_id = :'tenant_id' AND t.scope_id = :'scope_id'
+   AND t.name IN ('feature', 'bugfix', 'chore', 'test', 'doc')
+ON CONFLICT DO NOTHING;
+
+-- The three enumerations of every version 1: cluster in the predecessor's
+-- strategic order, which was configuration in its code and is data in the
+-- scope here; priority, where P1 is absolute; size.
+INSERT INTO worklist.enumeration (tenant_id, scope_id, definition_version_id, name)
+SELECT :'tenant_id', :'scope_id', v.id, e.name
+  FROM worklist.type_schema_version v
+  JOIN worklist.item_type t ON t.tenant_id = v.tenant_id AND t.id = v.item_type_id
+  JOIN (VALUES ('cluster'), ('priority'), ('size')) AS e(name) ON true
+ WHERE v.tenant_id = :'tenant_id' AND v.scope_id = :'scope_id' AND v.version = 1
+   AND t.name IN ('feature', 'bugfix', 'chore', 'test', 'doc')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO worklist.enumeration_value (tenant_id, scope_id, enumeration_id, value, ordinal)
+SELECT :'tenant_id', :'scope_id', e.id, o.value, o.ordinal
+  FROM worklist.enumeration e
+  JOIN worklist.type_schema_version v ON v.tenant_id = e.tenant_id
+                                     AND v.id = e.definition_version_id
+  JOIN worklist.item_type t ON t.tenant_id = v.tenant_id AND t.id = v.item_type_id
   JOIN (VALUES
-        ('SEC',    'Sicherheit: Invarianten, Haertungen, Zusicherungen mit Waechter.', 10),
-        ('BETA',   'Was die geschlossene Beta traegt.',                                20),
-        ('CORE',   'Der offene Kern.',                                                 30),
-        ('DEPLOY', 'Auslieferung, Wirt, Topologie.',                                   40),
-        ('CONN',   'Konnektoren und fremde Flaechen.',                                 50),
-        ('EE',     'Enterprise-Funktionalitaet.',                                      60),
-        ('GTM',    'Go-to-Market.',                                                    70),
-        ('HK',     'Haushalt: Wartung, Aufraeumen, Werkzeug.',                         80)
-       ) AS v(name, description, rank) ON true
- WHERE d.tenant_id = :'tenant_id' AND d.scope_id = :'scope_id' AND d.key = 'cluster'
+        ('cluster',  'SEC',    1), ('cluster',  'BETA',   2), ('cluster',  'CORE',   3),
+        ('cluster',  'DEPLOY', 4), ('cluster',  'CONN',   5), ('cluster',  'EE',     6),
+        ('cluster',  'GTM',    7), ('cluster',  'HK',     8),
+        ('priority', 'P1',     1), ('priority', 'P2',     2), ('priority', 'P3',     3),
+        ('size',     'S',      1), ('size',     'M',      2), ('size',     'L',      3)
+       ) AS o(enumeration, value, ordinal) ON o.enumeration = e.name
+ WHERE e.tenant_id = :'tenant_id' AND e.scope_id = :'scope_id' AND v.version = 1
+   AND t.name IN ('feature', 'bugfix', 'chore', 'test', 'doc')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO worklist.attribute_option (tenant_id, scope_id, definition_pk, name, description, rank)
-SELECT :'tenant_id', :'scope_id', d.pk, v.name, v.description, v.rank
-  FROM worklist.attribute_definition d
+INSERT INTO worklist.control_field
+    (tenant_id, scope_id, definition_version_id, name, type, enumeration_id, many, required)
+SELECT :'tenant_id', :'scope_id', v.id, f.name, f.type, e.id, f.many, false
+  FROM worklist.type_schema_version v
+  JOIN worklist.item_type t ON t.tenant_id = v.tenant_id AND t.id = v.item_type_id
   JOIN (VALUES
-        ('feature', 'Neue Produkt- oder Plattformfunktionalitaet.', 10),
-        ('bugfix',  'Defekt in bestehendem Verhalten.',             20),
-        ('chore',   'Wartung, Prozess, Doku, Infrastruktur.',       30),
-        ('test',    'Pruefstand und Abdeckung.',                    40),
-        ('doc',     'Dokumentation.',                               50)
-       ) AS v(name, description, rank) ON true
- WHERE d.tenant_id = :'tenant_id' AND d.scope_id = :'scope_id' AND d.key = 'type'
+        ('cluster',   'choice', 'cluster',  false, 1),
+        ('priority',  'choice', 'priority', false, 2),
+        ('size',      'choice', 'size',     false, 3),
+        ('component', 'text',   NULL,       true,  4)
+       ) AS f(name, type, enumeration, many, place) ON true
+  LEFT JOIN worklist.enumeration e ON e.tenant_id = v.tenant_id
+                                  AND e.definition_version_id = v.id
+                                  AND e.name = f.enumeration
+ WHERE v.tenant_id = :'tenant_id' AND v.scope_id = :'scope_id' AND v.version = 1
+   AND t.name IN ('feature', 'bugfix', 'chore', 'test', 'doc')
+ ORDER BY v.id, f.place
 ON CONFLICT DO NOTHING;
-
--- P1 is absolute in the predecessor's sort order; the rank records that.
-INSERT INTO worklist.attribute_option (tenant_id, scope_id, definition_pk, name, description, rank)
-SELECT :'tenant_id', :'scope_id', d.pk, v.name, v.description, v.rank
-  FROM worklist.attribute_definition d
-  JOIN (VALUES
-        ('P1', 'Absolut: geht jeder anderen Zeile vor.', 10),
-        ('P2', 'Erhoeht.',                               20),
-        ('P3', 'Nachrangig.',                            30)
-       ) AS v(name, description, rank) ON true
- WHERE d.tenant_id = :'tenant_id' AND d.scope_id = :'scope_id' AND d.key = 'priority'
-ON CONFLICT DO NOTHING;
-
-INSERT INTO worklist.attribute_option (tenant_id, scope_id, definition_pk, name, description, rank)
-SELECT :'tenant_id', :'scope_id', d.pk, v.name, v.description, v.rank
-  FROM worklist.attribute_definition d
-  JOIN (VALUES
-        ('S', 'Klein.',  10),
-        ('M', 'Mittel.', 20),
-        ('L', 'Gross.',  30)
-       ) AS v(name, description, rank) ON true
- WHERE d.tenant_id = :'tenant_id' AND d.scope_id = :'scope_id' AND d.key = 'size'
-ON CONFLICT DO NOTHING;
-
--- NO OPTIONS FOR `component`, and that is a decision rather than an omission.
---
--- The predecessor's contract calls it an open vocabulary: lowercase tokens,
--- at least one per row, and the corpus carries roughly two dozen of them
--- (`e2e`, `ee-srv`, `n8n`, `ee-console`, and `none` as the honest queryable
--- name for "no component recorded"). Declaring a closed set here would either
--- guess that list or freeze it at the moment of least knowledge.
---
--- UNVERIFIED: whether the domain admits a `multi_choice` definition with no
--- declared options. The schema does not forbid it; the service might. If a
--- write against this attribute is refused for want of an option, that refusal
--- is the answer, and the values are then declared from the migrated corpus
--- rather than invented here.
 
 -- ---------------------------------------------------------------------------
 -- The relation types.
@@ -410,8 +392,8 @@ ON CONFLICT DO NOTHING;
 -- reintroduce at a new location the ambiguity the planning layer
 -- removes."
 --
--- The CHECK constraint in V4 (`kind IN ('milestone', 'not_assessed',
--- 'off_path', 'no_vision')`) still permits the three tokens for
+-- The CHECK constraint of the milestone (`kind IN ('milestone',
+-- 'not_assessed', 'off_path', 'no_vision')`) still permits the three tokens for
 -- compatibility with any existing row that still carries them; the
 -- constants in `Milestone.java` stay for the same reason. Neither is
 -- called by this bootstrap any more, and neither is issued by any verb
@@ -437,12 +419,14 @@ SELECT token, status FROM worklist.selector
 SELECT name, actionable, in_progress, closed, successful FROM worklist.item_status
  WHERE tenant_id = :'tenant_id' AND scope_id = :'scope_id' ORDER BY rank;
 
-\echo '--- attributes ---'
-SELECT d.key, d.type, count(o.pk) AS options
-  FROM worklist.attribute_definition d
-  LEFT JOIN worklist.attribute_option o ON o.definition_pk = d.pk
- WHERE d.tenant_id = :'tenant_id' AND d.scope_id = :'scope_id'
- GROUP BY d.key, d.type, d.rank ORDER BY d.rank;
+\echo '--- item types ---'
+SELECT t.name, v.version, v.state, count(f.id) AS fields
+  FROM worklist.item_type t
+  JOIN worklist.type_schema_version v ON v.tenant_id = t.tenant_id AND v.item_type_id = t.id
+  LEFT JOIN worklist.control_field f ON f.tenant_id = v.tenant_id
+                                    AND f.definition_version_id = v.id
+ WHERE t.tenant_id = :'tenant_id' AND t.scope_id = :'scope_id'
+ GROUP BY t.name, v.version, v.state ORDER BY t.name, v.version;
 
 \echo '--- relation types ---'
 SELECT name, blocks FROM worklist.relation_type
