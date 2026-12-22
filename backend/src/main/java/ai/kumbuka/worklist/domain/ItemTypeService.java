@@ -12,6 +12,7 @@ import ai.kumbuka.worklist.tenancy.TenantBound;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -117,6 +118,9 @@ public class ItemTypeService {
         type.name = name;
         type.createdAt = now();
         store.insert(type);
+        // The row inserted here is this transaction's alone until it commits,
+        // so the act takes its place under the lock define and activate take.
+        appendAct(type, null, ItemTypeAct.Kind.DECLARE, provenance, type.createdAt);
         return new Written<>(typeView(type), type);
     }
 
@@ -192,6 +196,7 @@ public class ItemTypeService {
 
         DeclaredVersion stored = declared(type, version);
         additionalStorage.storeDefinition(stored, content);
+        appendAct(type, version, ItemTypeAct.Kind.DEFINE, provenance, version.createdAt);
         return new Written<>(versionView(stored), stored);
     }
 
@@ -237,8 +242,20 @@ public class ItemTypeService {
         store.flush();
         target.activate(at);
         store.flush();
+        appendAct(type, target, ItemTypeAct.Kind.ACTIVATE, provenance, at);
         DeclaredVersion stored = declared(type, target);
         return new Written<>(versionView(stored), stored);
+    }
+
+    /**
+     * Appends an act on the schema of a type at the next place of its acts.
+     * Its caller holds the row of the type locked, or inserted it in its own
+     * transaction, so two acts on one type never take the same place.
+     */
+    private void appendAct(ItemType type, @Nullable TypeSchemaVersion version,
+                           ItemTypeAct.Kind kind, Provenance provenance, Instant at) {
+        int sequence = store.lastTypeActSequence(type.scopeId, type.id) + 1;
+        store.insert(ItemTypeAct.of(type, version, sequence, kind, provenance, at));
     }
 
     /**
