@@ -265,7 +265,8 @@ class AcceptanceCriteriaIT {
         assertNothingWritten(item, before);
 
         String title = "refused at the create " + UUID.randomUUID();
-        WorklistException onCreate = refusalFrom(() -> items.create(scope, CALLER, Map.of(
+        WorklistException onCreate = refusalFrom(() -> items.create(scope,
+                Acting.creating(CALLER), Map.of(
             "title", title, "status", "open",
             "criteria", List.of(Map.of("text", "")))));
         assertThat(onCreate.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
@@ -277,7 +278,8 @@ class AcceptanceCriteriaIT {
 
     @Test
     void k4_a_create_naming_an_identifier_is_refused() {
-        WorklistException refusal = refusalFrom(() -> items.create(scope, CALLER, Map.of(
+        WorklistException refusal = refusalFrom(() -> items.create(scope,
+                Acting.creating(CALLER), Map.of(
             "title", "chooses its own identifier", "status", "open",
             "criteria", List.of(Map.of(
                 "address", "worklist://" + scope + "/item/1/criterion/1", "text", "mine")))));
@@ -299,7 +301,8 @@ class AcceptanceCriteriaIT {
         Map<String, Object> read = items.read(scope, item);
         List<String> rowsBefore = storedRows(item);
 
-        Written<Map<String, Object>, Item> echoed = items.update(scope, item, read, CALLER);
+        Written<Map<String, Object>, Item> echoed = items.update(scope, item, read,
+                Acting.updating(CALLER));
 
         assertThat(echoed.answer().get("conflict_token"))
             .as("the token stays")
@@ -320,7 +323,8 @@ class AcceptanceCriteriaIT {
         java.util.Collections.reverse(reversed);
 
         Map<String, Object> answer = items.update(scope, item, Map.of(
-            "conflict_token", read.get("conflict_token"), "criteria", reversed), CALLER).answer();
+            "conflict_token", read.get("conflict_token"), "criteria", reversed),
+                    Acting.updating(CALLER)).answer();
 
         assertThat(answer.get("conflict_token"))
             .as("an item answers its criteria by identifier, so their order is no change")
@@ -463,14 +467,14 @@ class AcceptanceCriteriaIT {
         if (!criteria.isEmpty()) {
             arguments.put("criteria", criteria);
         }
-        return (UUID) items.create(scope, CALLER, arguments).answer().get("id");
+        return (UUID) items.create(scope, Acting.creating(CALLER), arguments).answer().get("id");
     }
 
     /** An update of these fields, with the item's current token. */
     private Map<String, Object> update(UUID item, Map<String, Object> fields) {
         Map<String, Object> arguments = new LinkedHashMap<>(fields);
         arguments.put("conflict_token", tokenOf(item));
-        return items.update(scope, item, arguments, CALLER).answer();
+        return items.update(scope, item, arguments, Acting.updating(CALLER)).answer();
     }
 
     /** The address of criterion {@code k} of an item, in the form D14 fixes. */

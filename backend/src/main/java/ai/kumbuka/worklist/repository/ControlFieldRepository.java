@@ -119,6 +119,23 @@ public class ControlFieldRepository {
     }
 
     /**
+     * The place of the last act on the schema of a type among the acts of the
+     * type; 0 where the type has none, as a type the provisioning of a scope
+     * declared has none before its first call. Read under the lock of the
+     * type's row, which every writer of such an act holds.
+     */
+    @Transactional
+    public int lastTypeActSequence(UUID scopeId, long typeId) {
+        Integer last = em.createQuery(
+                "SELECT MAX(a.sequence) FROM ItemTypeAct a WHERE a.scopeId = :scope "
+                    + "AND a.itemTypeId = :type", Integer.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TYPE, typeId)
+            .getSingleResult();
+        return last == null ? 0 : last;
+    }
+
+    /**
      * Every version of a type, by number, locked for the transaction: {@code
      * activate} of two versions of one type is serialized on the rows it moves.
      */

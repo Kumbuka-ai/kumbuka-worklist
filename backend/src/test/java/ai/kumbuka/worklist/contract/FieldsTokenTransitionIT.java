@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.contract;
 
+import ai.kumbuka.worklist.domain.Acting;
 import ai.kumbuka.worklist.domain.ItemService;
 import ai.kumbuka.worklist.domain.Selector;
 import ai.kumbuka.worklist.domain.SelectorRegistry;
@@ -67,7 +68,8 @@ class FieldsTokenTransitionIT {
             vocabulary.declareStatus(SCOPE_ID, "open", 1, true, false, false, false);
             workstreams.requireDefault(SCOPE_ID);
             for (int i = 0; i < 2; i++) {
-                items.create(SCOPE_ID, "probe-subject", Map.of("title", "listed " + i, "status", "open"));
+                items.create(SCOPE_ID,
+                        Acting.creating("probe-subject"), Map.of("title", "listed " + i, "status", "open"));
             }
             staged = true;
         }

@@ -358,7 +358,8 @@ class CancelledEdgesIT {
         relate(item, other, RELATES);
         Map<String, Object> read = items.read(scope, item);
 
-        Written<Map<String, Object>, Item> echoed = items.update(scope, item, read, CANCELLER);
+        Written<Map<String, Object>, Item> echoed = items.update(scope, item, read,
+                Acting.updating(CANCELLER));
 
         assertThat(echoed.stored()).as("nothing differs, nothing is stored").isNull();
         assertThat(items.read(scope, item)).isEqualTo(read);
@@ -372,7 +373,7 @@ class CancelledEdgesIT {
         UUID item = inProgressWith(other);
         Map<String, Object> read = items.read(scope, item);
 
-        assertThat(items.update(scope, item, read, CANCELLER).stored()).isNull();
+        assertThat(items.update(scope, item, read, Acting.updating(CANCELLER)).stored()).isNull();
         assertThat(items.read(scope, item)).isEqualTo(read);
     }
 
@@ -385,11 +386,12 @@ class CancelledEdgesIT {
         Map<String, Object> all = items.read(scope, item, ItemService.Ledger.LATEST,
             ItemService.Cancelled.ALL);
 
-        assertThat(items.update(scope, item, all, CANCELLER).stored()).isNull();
+        assertThat(items.update(scope, item, all, Acting.updating(CANCELLER)).stored()).isNull();
 
         Map<String, Object> tampered = new LinkedHashMap<>(all);
         tampered.put("cancelled_relations", List.of());
-        assertThat(refusal(() -> items.update(scope, item, tampered, CANCELLER)).reason())
+        assertThat(refusal(() -> items.update(scope, item, tampered,
+                Acting.updating(CANCELLER))).reason())
             .as("the cancelled entries are read-only")
             .isEqualTo(WorklistException.Reason.FIELD_NOT_SETTABLE);
     }
@@ -461,7 +463,8 @@ class CancelledEdgesIT {
             "addendum", "book", "return", "close");
         assertThat(relations(relate(item, other, RELATES)))
             .as("relate named in progress is taken").hasSize(1);
-        assertThat(items.update(scope, item, items.read(scope, item), CANCELLER).stored())
+        assertThat(items.update(scope, item, items.read(scope, item),
+                Acting.updating(CANCELLER)).stored())
             .as("update named in progress takes the read answer").isNull();
 
         ItemLifecycle.close(items, scope, item, "finished", DONE);
@@ -548,7 +551,7 @@ class CancelledEdgesIT {
     private Map<String, Object> update(UUID item, Map<String, ?> change, String actor) {
         Map<String, Object> fields = new LinkedHashMap<>(change);
         fields.put(Field.CONFLICT_TOKEN.canonicalName(), tokenOf(item));
-        return items.update(scope, item, fields, actor).answer();
+        return items.update(scope, item, fields, Acting.updating(actor)).answer();
     }
 
     private String tokenOf(UUID item) {

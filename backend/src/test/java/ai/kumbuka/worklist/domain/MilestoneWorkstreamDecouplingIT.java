@@ -108,7 +108,8 @@ class MilestoneWorkstreamDecouplingIT {
 
         Map<String, Object> updated = items.update(scope, itemId, Map.of(
             Field.MILESTONE_ID.canonicalName(), goalNumber,
-            Field.CONFLICT_TOKEN.canonicalName(), tokenOf(itemId)), "probe-subject").answer();
+            Field.CONFLICT_TOKEN.canonicalName(), tokenOf(itemId)),
+                    Acting.updating("probe-subject")).answer();
 
         assertThat(updated.get(Field.MILESTONE_ID.canonicalName()))
             .as("the milestone attaches — the edge that would have vetoed it is retracted")
@@ -133,11 +134,13 @@ class MilestoneWorkstreamDecouplingIT {
         Object goalNumber = milestones.read(scope, goal).get(Field.NUMBER.canonicalName());
         items.update(scope, itemId, Map.of(
             Field.MILESTONE_ID.canonicalName(), goalNumber,
-            Field.CONFLICT_TOKEN.canonicalName(), tokenOf(itemId)), "probe-subject");
+            Field.CONFLICT_TOKEN.canonicalName(), tokenOf(itemId)),
+                    Acting.updating("probe-subject"));
 
         Map<String, Object> moved = items.update(scope, itemId, Map.of(
             Field.WORKSTREAM_ID.canonicalName(), backend.token,
-            Field.CONFLICT_TOKEN.canonicalName(), tokenOf(itemId)), "probe-subject").answer();
+            Field.CONFLICT_TOKEN.canonicalName(), tokenOf(itemId)),
+                    Acting.updating("probe-subject")).answer();
 
         assertThat(moved.get(Field.WORKSTREAM_ID.canonicalName()))
             .as("the item moved to backend — the milestone-workstream edge is gone")
@@ -152,7 +155,7 @@ class MilestoneWorkstreamDecouplingIT {
     // ==================================================================
 
     private UUID createItem(String title, UUID workstreamId) {
-        return (UUID) items.create(scope, "probe-subject", Map.of(
+        return (UUID) items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), title,
             Field.STATUS.canonicalName(), vocabulary.requireStatus(scope, openStatus).name,
             Field.WORKSTREAM_ID.canonicalName(),

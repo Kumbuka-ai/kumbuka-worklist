@@ -105,7 +105,7 @@ class DraftWorkspaceRoundTripIT {
         Map<String, Object> retitled = items.update(scope, item, Map.of(
             Field.TITLE.canonicalName(), "another title",
             Field.CONFLICT_TOKEN.canonicalName(), read.get(Field.CONFLICT_TOKEN.canonicalName())),
-            "probe-subject").answer();
+            Acting.updating("probe-subject")).answer();
         assertThat(column(item))
             .as("a write of another field leaves the column's bytes as they were")
             .isEqualTo(stored);
@@ -113,7 +113,8 @@ class DraftWorkspaceRoundTripIT {
         Map<String, Object> resent = items.update(scope, item, Map.of(
             Field.VALUES.canonicalName(), values,
             Field.CONFLICT_TOKEN.canonicalName(),
-            retitled.get(Field.CONFLICT_TOKEN.canonicalName())), "probe-subject").answer();
+            retitled.get(Field.CONFLICT_TOKEN.canonicalName())),
+                    Acting.updating("probe-subject")).answer();
         assertThat(resent.get(Field.CONFLICT_TOKEN.canonicalName()))
             .as("the values read, sent back, change nothing")
             .isEqualTo(retitled.get(Field.CONFLICT_TOKEN.canonicalName()));
@@ -130,7 +131,7 @@ class DraftWorkspaceRoundTripIT {
         items.update(scope, item, Map.of(
             Field.VALUES.canonicalName(), written,
             Field.CONFLICT_TOKEN.canonicalName(), read.get(Field.CONFLICT_TOKEN.canonicalName())),
-            "probe-subject");
+            Acting.updating("probe-subject"));
         String stored = column(item);
 
         Map<String, Object> again = items.read(scope, item);
@@ -143,7 +144,7 @@ class DraftWorkspaceRoundTripIT {
 
     /** A draft of the type, without values: its workspace stands empty. */
     private UUID created() {
-        Map<String, Object> answer = items.create(scope, "probe-subject", Map.of(
+        Map<String, Object> answer = items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "workspace round trip",
             Field.STATUS.canonicalName(), openName,
             Field.TYPE.canonicalName(), TYPE)).answer();

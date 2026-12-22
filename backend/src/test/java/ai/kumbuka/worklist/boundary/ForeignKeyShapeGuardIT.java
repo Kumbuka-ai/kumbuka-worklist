@@ -74,12 +74,14 @@ class ForeignKeyShapeGuardIT {
 
     /**
      * The tables of the control fields, which carry the keys of the store
-     * line of the dispatch service (REA-0026 D10, D14, annex A2).
+     * line of the dispatch service (REA-0026 D10, D14, annex A2), and the
+     * acts on the schemas of item types, after its {@code definition_act}
+     * (REA-0019 D12).
      */
     private static final Set<String> CONTROL = Set.of("item_type", "type_schema_version",
         "control_field", "enumeration", "enumeration_value", "item_act", "field_value",
         "item_field_list", "item_field_list_element", "item_field_value", "item_field_member",
-        "item_draft_fields");
+        "item_draft_fields", "item_type_act");
 
     /** Every key, as: table, constraint, its columns, target table, target columns. */
     private static final String KEYS = """

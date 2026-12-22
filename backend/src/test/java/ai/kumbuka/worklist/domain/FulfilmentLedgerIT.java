@@ -281,7 +281,7 @@ class FulfilmentLedgerIT {
     void k4_a_booking_on_a_withdrawn_identifier_is_taken() throws SQLException {
         // The criteria are content, written while the item is a draft and
         // frozen at submit (REA-0011 D13): criterion 2 is withdrawn before.
-        UUID item = (UUID) items.create(scope, CALLER, Map.of(
+        UUID item = (UUID) items.create(scope, Acting.creating(CALLER), Map.of(
                 "title", "a criterion withdrawn", "status", "open",
                 "criteria", List.of(Map.of("text", "criterion 1"), Map.of("text", "criterion 2"))))
             .answer().get("id");
@@ -350,14 +350,15 @@ class FulfilmentLedgerIT {
         for (Map<String, Object> answer : List.of(read, whole)) {
             Map<String, Object> echoed = items.update(scope, item, Map.of(
                 "conflict_token", answer.get("conflict_token"),
-                "fulfilment", answer.get("fulfilment")), CALLER).answer();
+                "fulfilment", answer.get("fulfilment")), Acting.updating(CALLER)).answer();
             assertThat(echoed.get("conflict_token"))
                 .as("the ledger sent back as a read answered it is accepted and writes nothing")
                 .isEqualTo(read.get("conflict_token"));
         }
 
         WorklistException refusal = refusalFrom(() -> items.update(scope, item, Map.of(
-            "conflict_token", read.get("conflict_token"), "fulfilment", List.of()), CALLER));
+            "conflict_token", read.get("conflict_token"), "fulfilment", List.of()),
+                    Acting.updating(CALLER)));
         assertThat(refusal.reason())
             .as("a ledger of another value is a read-only field set: refused")
             .isEqualTo(WorklistException.Reason.FIELD_NOT_SETTABLE);
@@ -455,7 +456,8 @@ class FulfilmentLedgerIT {
             }
             arguments.put("criteria", criteria);
         }
-        UUID item = (UUID) items.create(scope, CALLER, arguments).answer().get("id");
+        UUID item = (UUID) items.create(scope,
+                Acting.creating(CALLER), arguments).answer().get("id");
         ItemLifecycle.submit(items, scope, item);
         return item;
     }
@@ -472,7 +474,7 @@ class FulfilmentLedgerIT {
     private Map<String, Object> update(UUID item, Map<String, Object> fields) {
         Map<String, Object> arguments = new LinkedHashMap<>(fields);
         arguments.put("conflict_token", items.read(scope, item).get("conflict_token"));
-        return items.update(scope, item, arguments, CALLER).answer();
+        return items.update(scope, item, arguments, Acting.updating(CALLER)).answer();
     }
 
     /** The address of criterion {@code k} of an item, in the form the item answers. */

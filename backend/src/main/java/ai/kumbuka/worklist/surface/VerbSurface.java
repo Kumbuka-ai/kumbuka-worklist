@@ -25,6 +25,7 @@ import ai.kumbuka.worklist.domain.MilestoneWrite;
 import ai.kumbuka.worklist.domain.OpenCallService;
 import ai.kumbuka.worklist.domain.Page;
 import ai.kumbuka.worklist.domain.PageRequest;
+import ai.kumbuka.worklist.domain.Provenance;
 import ai.kumbuka.worklist.domain.QuerySpec;
 import ai.kumbuka.worklist.domain.Selector;
 import ai.kumbuka.worklist.domain.TagService;
@@ -257,7 +258,7 @@ public class VerbSurface {
         }
 
         Map<String, Object> created = switch (in.view()) {
-            case Selector.ITEM -> logged(items.create(in.scopeId(), subject, fields, submit),
+            case Selector.ITEM -> logged(items.create(in.scopeId(), in.provenance(), fields, submit),
                 PlatformLog.TechnicalAddress::of, address -> {
                     PlatformLog.itemCreated(address, in.scope());
                     PlatformLog.created(address, in.scope());
@@ -564,7 +565,7 @@ public class VerbSurface {
             .values();
 
         return opened(in, at(target, switch (in.view()) {
-            case Selector.ITEM -> logged(items.update(in.scopeId(), id, fields, subject),
+            case Selector.ITEM -> logged(items.update(in.scopeId(), id, fields, in.provenance()),
                 PlatformLog.TechnicalAddress::of, address -> {
                     PlatformLog.itemUpdated(in.scope());
                     PlatformLog.updated(address, in.scope());
@@ -695,7 +696,7 @@ public class VerbSurface {
         UUID id = resolve(in, target);
 
         return opened(in, at(target, logged(items.submit(in.scopeId(), id,
-                requireToken(conflictToken), subject),
+                requireToken(conflictToken), in.provenance()),
             PlatformLog.TechnicalAddress::of, address -> PlatformLog.submitted(address, in.scope()))));
     }
 
@@ -1234,7 +1235,7 @@ public class VerbSurface {
         Entry in = schemaEntry(subject, rawScope, rawView, view -> entrance::declareType,
             ItemTypeService.NAME_ARGUMENT);
         String declared = requireText(ItemTypeService.NAME_ARGUMENT, name);
-        return schemaAnswer(logged(itemTypes.declare(in.scopeId(), declared),
+        return schemaAnswer(logged(itemTypes.declare(in.scopeId(), declared, in.provenance()),
             PlatformLog.TechnicalAddress::of,
             address -> PlatformLog.typeDeclared(address, in.scope())));
     }
@@ -1252,7 +1253,8 @@ public class VerbSurface {
         Entry in = schemaEntry(subject, rawScope, rawView, view -> entrance::define, TYPE);
         String named = requireText(TYPE, type);
         VerbInput.Fields version = required(fields, FIELDS);
-        return schemaAnswer(logged(itemTypes.define(in.scopeId(), named, version.values()),
+        return schemaAnswer(logged(itemTypes.define(in.scopeId(), named, version.values(),
+                in.provenance()),
             PlatformLog.TechnicalAddress::of,
             address -> PlatformLog.versionDefined(address, in.scope())));
     }
@@ -1273,7 +1275,8 @@ public class VerbSurface {
         Entry in = schemaEntry(subject, rawScope, rawView, view -> entrance::activate, TYPE);
         String named = requireText(TYPE, type);
         int number = required(version, VERSION);
-        return schemaAnswer(logged(itemTypes.activate(in.scopeId(), named, number, person),
+        return schemaAnswer(logged(itemTypes.activate(in.scopeId(), named, number, person,
+                in.provenance()),
             PlatformLog.TechnicalAddress::of,
             address -> PlatformLog.versionActivated(address, in.scope())));
     }
@@ -1395,9 +1398,19 @@ public class VerbSurface {
         String view = AddressParser.view(rawView);
         ScopeEntrance.Entered entered = door.apply(view).open(subject, slug);
         Entry in = new Entry(entered.scopeId(), view, entered.writable(),
-            entered.permissions());
+            entered.permissions(), provenance(subject, entered));
         PlatformLog.scopeResolved(in.scope());
         return in;
+    }
+
+    /**
+     * Where the acts of a call come from: the subject of its token, which the
+     * adapter derived ({@link CallerActor}), and the permission its door was
+     * checked for; over an interface, with no owner and no authentication
+     * level, as every call of the community edition.
+     */
+    private static Provenance provenance(String subject, ScopeEntrance.Entered entered) {
+        return Provenance.ofInterface(subject, entered.checked());
     }
 
     /** One declared door of {@link ScopeEntrance}, opened for a subject at a scope. */
@@ -1867,8 +1880,10 @@ public class VerbSurface {
      *                    unlocked
      * @param permissions the permissions the call holds in this service, from
      *                    the facts the permission check decided on
+     * @param provenance  where the acts of the call come from
      */
-    private record Entry(UUID scopeId, String view, boolean writable, Set<String> permissions) {
+    private record Entry(UUID scopeId, String view, boolean writable, Set<String> permissions,
+                         Provenance provenance) {
 
         /** The scope as a log line takes it. */
         PlatformLog.ScopeId scope() {

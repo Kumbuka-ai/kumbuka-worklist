@@ -34,10 +34,11 @@ public final class Schemas {
      */
     public static int inForce(ItemTypeService types, UUID scope, String type,
                               Map<String, Object> version) {
-        types.declare(scope, type);
-        int number = ((Number) types.define(scope, type, version).answer().get("version"))
+        types.declare(scope, type, Acting.managingSchemas());
+        int number = ((Number) types.define(scope, type, version,
+                Acting.managingSchemas()).answer().get("version"))
             .intValue();
-        types.activate(scope, type, number, true);
+        types.activate(scope, type, number, true, Acting.managingSchemas());
         return number;
     }
 

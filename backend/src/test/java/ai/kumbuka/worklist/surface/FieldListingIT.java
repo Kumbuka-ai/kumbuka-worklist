@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import ai.kumbuka.worklist.domain.Acting;
 import ai.kumbuka.worklist.domain.ItemService;
 import ai.kumbuka.worklist.domain.ItemTypeService;
 import ai.kumbuka.worklist.domain.Schemas;
@@ -159,7 +160,7 @@ class FieldListingIT {
             settings.create(SCOPE, Map.of());
             open(SCOPE);
             Schemas.inForce(types, SCOPE, ALPHA, alpha());
-            items.create(SCOPE, "probe-subject", Map.of("title", "another tenant",
+            items.create(SCOPE, Acting.creating("probe-subject"), Map.of("title", "another tenant",
                 "status", "open", "type", ALPHA,
                 "values", values("size", 5, "tags", List.of("x"))), true);
         }

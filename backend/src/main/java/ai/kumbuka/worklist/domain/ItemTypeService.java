@@ -12,6 +12,7 @@ import ai.kumbuka.worklist.tenancy.TenantBound;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -50,6 +51,14 @@ import java.util.regex.Pattern;
  * the type are read, as acts on one item are serialized on the row of the item
  * (REA-0026 D12): two versions written at once take consecutive numbers, and
  * two activations at once leave one version in force, the one activated last.
+ *
+ * <p>Every committed {@code type_declare}, {@code define} and {@code activate}
+ * appends one act to the item type ({@link ItemTypeAct}, REA-0019 D12), in its
+ * transaction and under the lock of the type's row, at the next place of the
+ * acts of the type, with the provenance the surface derived from the call and
+ * the instant the call writes into the type or the version. A call that is
+ * refused writes none, and so does a {@code type_declare} of a name the scope
+ * declares already, which writes nothing at all.
  */
 @ApplicationScoped
 @TenantBound
@@ -89,11 +98,13 @@ public class ItemTypeService {
      * name the scope declares already is answered with the type as it stands,
      * and nothing is written.
      *
+     * @param provenance where the call comes from, as the surface derived it
      * @throws WorklistException {@code INVALID_VALUE} naming {@code name} where
      *                           the name is no vocabulary value
      */
     @Transactional
-    public Written<Map<String, Object>, ItemType> declare(UUID scopeId, String name) {
+    public Written<Map<String, Object>, ItemType> declare(UUID scopeId, String name,
+                                                          Provenance provenance) {
         if (!NAME_FORM.matcher(name).matches() || name.length() > NAME_MAX) {
             throw new WorklistException(WorklistException.Reason.INVALID_VALUE,
                 List.of(NAME_ARGUMENT));
@@ -107,6 +118,9 @@ public class ItemTypeService {
         type.name = name;
         type.createdAt = now();
         store.insert(type);
+        // The row inserted here is this transaction's alone until it commits,
+        // so the act takes its place under the lock define and activate take.
+        appendAct(type, null, ItemTypeAct.Kind.DECLARE, provenance, type.createdAt);
         return new Written<>(typeView(type), type);
     }
 
@@ -115,8 +129,9 @@ public class ItemTypeService {
      * item type, as a draft at the next number of the type, under the lock of
      * the type's row.
      *
-     * @param fields the version as the call sent it under {@code fields}: its
-     *               schema and its enumerations ({@link SchemaForm})
+     * @param fields     the version as the call sent it under {@code fields}: its
+     *                   schema and its enumerations ({@link SchemaForm})
+     * @param provenance where the call comes from, as the surface derived it
      * @throws WorklistException a refusal of the form of the version; the first
      *                           refusal of the type check, by its contract refusal
      *                           code and the path of its entry; {@code
@@ -125,7 +140,8 @@ public class ItemTypeService {
      */
     @Transactional
     public Written<Map<String, Object>, DeclaredVersion> define(UUID scopeId, String typeName,
-                                                                Map<String, Object> fields) {
+                                                                Map<String, Object> fields,
+                                                                Provenance provenance) {
         SchemaDraft content = SchemaForm.read(fields);
         List<DefinitionRefusal> refusals = typeCheck.definitionRefusals(content);
         if (!refusals.isEmpty()) {
@@ -180,6 +196,7 @@ public class ItemTypeService {
 
         DeclaredVersion stored = declared(type, version);
         additionalStorage.storeDefinition(stored, content);
+        appendAct(type, version, ItemTypeAct.Kind.DEFINE, provenance, version.createdAt);
         return new Written<>(versionView(stored), stored);
     }
 
@@ -190,9 +207,10 @@ public class ItemTypeService {
      * unique index of the store on the active version of a type holds at every
      * statement. Runs under the lock of the type's row.
      *
-     * @param person whether the caller is a person: the token names it a human
-     *               identity, as an act that puts a schema in force demands
-     *               (DEC-0059/C18)
+     * @param person     whether the caller is a person: the token names it a human
+     *                   identity, as an act that puts a schema in force demands
+     *                   (DEC-0059/C18)
+     * @param provenance where the call comes from, as the surface derived it
      * @throws WorklistException {@code ROLE_INSUFFICIENT} where the caller is no
      *                           person; {@code ITEM_TYPE_UNKNOWN} or {@code
      *                           VERSION_UNKNOWN} where the scope holds no such type
@@ -201,7 +219,8 @@ public class ItemTypeService {
      */
     @Transactional
     public Written<Map<String, Object>, DeclaredVersion> activate(UUID scopeId, String typeName,
-                                                                  int number, boolean person) {
+                                                                  int number, boolean person,
+                                                                  Provenance provenance) {
         if (!person) {
             throw new WorklistException(WorklistException.Reason.ROLE_INSUFFICIENT);
         }
@@ -223,8 +242,20 @@ public class ItemTypeService {
         store.flush();
         target.activate(at);
         store.flush();
+        appendAct(type, target, ItemTypeAct.Kind.ACTIVATE, provenance, at);
         DeclaredVersion stored = declared(type, target);
         return new Written<>(versionView(stored), stored);
+    }
+
+    /**
+     * Appends an act on the schema of a type at the next place of its acts.
+     * Its caller holds the row of the type locked, or inserted it in its own
+     * transaction, so two acts on one type never take the same place.
+     */
+    private void appendAct(ItemType type, @Nullable TypeSchemaVersion version,
+                           ItemTypeAct.Kind kind, Provenance provenance, Instant at) {
+        int sequence = store.lastTypeActSequence(type.scopeId, type.id) + 1;
+        store.insert(ItemTypeAct.of(type, version, sequence, kind, provenance, at));
     }
 
     /**

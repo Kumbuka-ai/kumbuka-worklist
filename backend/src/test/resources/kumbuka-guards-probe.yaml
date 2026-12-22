@@ -75,7 +75,9 @@ database:
   # - DEC-0056 C2: a field is declared once and fixed with its version, so
   #   no table of a type, a schema or an enumeration carries UPDATE;
   # - REA-0026 D10, D11: the draft workspace is the only changeable place of
-  #   the store, removed at submit.
+  #   the store, removed at submit;
+  # - REA-0019 D12: an act on the schema of an item type is appended and never
+  #   changed, and the runtime role holds SELECT and INSERT on its table only.
   # The column grants of type_schema_version, item_field_value,
   # item_draft_fields and item_type are no table privilege; their sources
   # stand beside EXPECTED_COLUMN_PRIVILEGES in SchemaRelationInventoryIT.
@@ -102,6 +104,7 @@ database:
     worklist.item_status: SELECT, INSERT, UPDATE               # wave B, release 0.17.0
     worklist.item_tag: SELECT, INSERT, UPDATE, DELETE          # wave B, release 0.17.0
     worklist.item_type: SELECT, INSERT                         # DEC-0056 C2
+    worklist.item_type_act: SELECT, INSERT                     # REA-0019 D12
     worklist.iteration: SELECT, INSERT, UPDATE                 # wave B, release 0.17.0
     worklist.iteration_membership: SELECT, INSERT, UPDATE      # wave B, release 0.17.0
     worklist.milestone: SELECT, INSERT, UPDATE                 # wave B, release 0.17.0

@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import ai.kumbuka.worklist.domain.Acting;
 import ai.kumbuka.worklist.domain.Field;
 import ai.kumbuka.worklist.domain.ItemService;
 import ai.kumbuka.worklist.domain.MilestoneService;
@@ -332,7 +333,7 @@ class MilestoneWorkstreamRetractionIT {
     void an_item_still_carries_its_workstream() {
         Workstream mobile = workstreams.declare(scope, "mobile", "mobile stream");
 
-        Map<String, Object> item = items.create(scope, "probe-subject", Map.of(
+        Map<String, Object> item = items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "an item in a stream",
             Field.STATUS.canonicalName(), vocabulary.requireStatus(scope, openStatus).name,
             Field.WORKSTREAM_ID.canonicalName(), mobile.token)).answer();

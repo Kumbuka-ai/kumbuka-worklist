@@ -110,7 +110,7 @@ class ItemDomainIT {
         // Somebody else gets there first.
         Map<String, Object> moved = items.update(SCOPE, id, Map.of(
             "title", "moved on",
-            "conflict_token", staleToken), "probe-subject").answer();
+            "conflict_token", staleToken), Acting.updating("probe-subject")).answer();
         String currentToken = (String) moved.get("conflict_token");
 
         assertThat(currentToken)
@@ -120,7 +120,7 @@ class ItemDomainIT {
 
         WorklistException refusal = catchWorklistException(() -> items.update(SCOPE, id, Map.of(
             "title", "written over the top",
-            "conflict_token", staleToken), "probe-subject"));
+            "conflict_token", staleToken), Acting.updating("probe-subject")));
 
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.CONFLICT_TOKEN_STALE);
         assertThat(refusal.offenders())
@@ -149,7 +149,8 @@ class ItemDomainIT {
         UUID id = createdId("tokenless probe");
 
         WorklistException refusal = catchWorklistException(() ->
-            items.update(SCOPE, id, Map.of("title", "no token given"), "probe-subject"));
+            items.update(SCOPE, id, Map.of("title", "no token given"),
+                    Acting.updating("probe-subject")));
 
         assertThat(refusal.reason())
             .as("no token and a wrong token are the same fact — this write was not built "
@@ -182,7 +183,7 @@ class ItemDomainIT {
     @Test
     void an_update_that_changes_nothing_writes_nothing() throws SQLException {
         String type = typeWith("text", false);
-        Map<String, Object> created = items.create(SCOPE, "probe-subject", Map.of(
+        Map<String, Object> created = items.create(SCOPE, Acting.creating("probe-subject"), Map.of(
             "title", "no-op probe",
             "status", statusNameOf(openStatus()),
             "description", "what it is and why",
@@ -198,7 +199,8 @@ class ItemDomainIT {
         String storedDateBefore = storedChangedAt(id);
 
         // The obvious caller move: read, change nothing, send it all back.
-        Map<String, Object> echoed = items.update(SCOPE, id, new HashMap<>(before), "probe-subject").answer();
+        Map<String, Object> echoed = items.update(SCOPE, id, new HashMap<>(before),
+                Acting.updating("probe-subject")).answer();
 
         assertThat(echoed.get("changed_at"))
             .as("the modification date must not move for a write that changed no value — "
@@ -240,7 +242,8 @@ class ItemDomainIT {
 
         Map<String, Object> changed = new HashMap<>(before);
         changed.put("title", "an actual change");
-        Map<String, Object> after = items.update(SCOPE, id, changed, "probe-subject").answer();
+        Map<String, Object> after = items.update(SCOPE, id, changed,
+                Acting.updating("probe-subject")).answer();
 
         assertThat(after.get("conflict_token"))
             .as("a real change rotates the token. Without this half, 'nothing writes on a "
@@ -278,7 +281,8 @@ class ItemDomainIT {
         Map<String, Object> reordered = new HashMap<>(before);
         reordered.put("relations", List.of(
             relation(type, third), relation(type, second), relation(type, third)));
-        Map<String, Object> after = items.update(SCOPE, first, reordered, "probe-subject").answer();
+        Map<String, Object> after = items.update(SCOPE, first, reordered,
+                Acting.updating("probe-subject")).answer();
 
         assertThat(after.get("conflict_token"))
             .as("the same set, in another order and with a repeat, is the same value")
@@ -310,7 +314,7 @@ class ItemDomainIT {
         misspelt.put("Titel", "the predecessor's spelling");
 
         WorklistException refusal = catchWorklistException(() ->
-            items.update(SCOPE, id, misspelt, "probe-subject"));
+            items.update(SCOPE, id, misspelt, Acting.updating("probe-subject")));
 
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.ARGUMENT_UNKNOWN);
         assertThat(refusal.accepts())
@@ -359,7 +363,7 @@ class ItemDomainIT {
         arguments.put("cluster", "three");
 
         WorklistException refusal = catchWorklistException(() ->
-            items.update(SCOPE, id, arguments, "probe-subject"));
+            items.update(SCOPE, id, arguments, Acting.updating("probe-subject")));
 
         assertThat(refusal.accepts())
             .as("a caller that misspelt three fields learns in one round trip which fields "
@@ -384,7 +388,8 @@ class ItemDomainIT {
         Map<String, Object> roundTrip = new HashMap<>(before);
         roundTrip.put("description", "changed one thing");
 
-        Map<String, Object> after = items.update(SCOPE, id, roundTrip, "probe-subject").answer();
+        Map<String, Object> after = items.update(SCOPE, id, roundTrip,
+                Acting.updating("probe-subject")).answer();
 
         assertThat(after.get("description")).isEqualTo("changed one thing");
         assertThat(after.get("id"))
@@ -404,7 +409,7 @@ class ItemDomainIT {
         tampered.put("number", 99L);
 
         WorklistException refusal = catchWorklistException(() ->
-            items.update(SCOPE, id, tampered, "probe-subject"));
+            items.update(SCOPE, id, tampered, Acting.updating("probe-subject")));
 
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.FIELD_NOT_SETTABLE);
         assertThat(refusal.offenders())
@@ -534,7 +539,7 @@ class ItemDomainIT {
         UUID untouchedScope = UUID.randomUUID();
 
         WorklistException refusal = catchWorklistException(() ->
-            items.create(untouchedScope, "probe-subject", Map.of(
+            items.create(untouchedScope, Acting.creating("probe-subject"), Map.of(
                 "title", "undeclared probe",
                 "status", statusNameOf(openStatus()))));
 
@@ -603,7 +608,7 @@ class ItemDomainIT {
 
         WorklistException refusal = catchWorklistException(() -> items.update(SCOPE, id, Map.of(
             "values", Map.of("not_declared", "anything"),
-            "conflict_token", conflictToken), "probe-subject"));
+            "conflict_token", conflictToken), Acting.updating("probe-subject")));
 
         assertThat(refusal.reason())
             .isEqualTo(WorklistException.Reason.CONTRACT_FIELD_UNDECLARED);
@@ -694,7 +699,7 @@ class ItemDomainIT {
 
         WorklistException refusal = catchWorklistException(() -> items.update(SCOPE, id, Map.of(
             "status", "no such status name here",
-            "conflict_token", conflictToken), "probe-subject"));
+            "conflict_token", conflictToken), Acting.updating("probe-subject")));
 
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.VALUE_UNDECLARED);
         assertThat(refusal.getMessage())
@@ -710,7 +715,7 @@ class ItemDomainIT {
         WorklistException uuidShape = catchWorklistException(() ->
             items.update(SCOPE, id, Map.of(
                 "status", String.valueOf(UUID.randomUUID()),
-                "conflict_token", conflictToken), "probe-subject"));
+                "conflict_token", conflictToken), Acting.updating("probe-subject")));
         assertThat(uuidShape.reason())
             .as("a uuid where a status name is expected is a form refusal — the wire "
                 + "form fixed in Sprint 180.4 is the declared display name, and the "
@@ -760,7 +765,7 @@ class ItemDomainIT {
             Map<String, Object> clearing = new HashMap<>();
             clearing.put("status", "");
             clearing.put("conflict_token", conflictToken);
-            items.update(SCOPE, id, clearing, "probe-subject");
+            items.update(SCOPE, id, clearing, Acting.updating("probe-subject"));
         });
 
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
@@ -785,7 +790,7 @@ class ItemDomainIT {
     void create_with_an_undeclared_status_is_refused() {
         itemView();
         WorklistException refusal = catchWorklistException(() ->
-            items.create(SCOPE, "probe-subject", Map.of(
+            items.create(SCOPE, Acting.creating("probe-subject"), Map.of(
                 "title", "undeclared status at intake",
                 "status", "no such status name here")));
 
@@ -823,7 +828,8 @@ class ItemDomainIT {
 
         WorklistException byStatus = catchWorklistException(() -> items.update(SCOPE, id,
             Map.of("status", statusNameOf(closedStatus()),
-                "conflict_token", (String) items.read(SCOPE, id).get("conflict_token")), "probe-subject"));
+                "conflict_token", (String) items.read(SCOPE, id).get("conflict_token")),
+                        Acting.updating("probe-subject")));
         assertThat(byStatus.reason())
             .as("a status of the phase closed is refused on an open item: the phase moves "
                 + "through a transition")
@@ -838,7 +844,8 @@ class ItemDomainIT {
 
         WorklistException retitle = catchWorklistException(() -> items.update(SCOPE, id, Map.of(
             "title", "closing probe, retitled",
-            "conflict_token", String.valueOf(closed.get("conflict_token"))), "probe-subject"));
+            "conflict_token", String.valueOf(closed.get("conflict_token"))),
+                    Acting.updating("probe-subject")));
         assertThat(retitle.reason())
             .as("a closed item is final and refuses the write by state")
             .isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
@@ -1219,7 +1226,8 @@ class ItemDomainIT {
         arguments.put("status", statusNameOf(openStatus()));
         arguments.put("number", 7L);
 
-        WorklistException refusal = catchWorklistException(() -> items.create(SCOPE, "probe-subject", arguments));
+        WorklistException refusal = catchWorklistException(() -> items.create(SCOPE,
+                Acting.creating("probe-subject"), arguments));
 
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.FIELD_NOT_SETTABLE);
         assertThat(refusal.offenders())
@@ -1237,18 +1245,20 @@ class ItemDomainIT {
     @Test
     void an_item_without_a_title_is_refused_and_a_draft_falls_back_to_a_status_of_the_open_phase() {
         assertThat(catchWorklistException(() ->
-            items.create(SCOPE, "probe-subject", Map.of("status", statusNameOf(openStatus())))).reason())
+            items.create(SCOPE,
+                    Acting.creating("probe-subject"), Map.of("status", statusNameOf(openStatus())))).reason())
             .isEqualTo(WorklistException.Reason.INVALID_VALUE);
 
         closedStatus();
-        Map<String, Object> statusless = items.create(SCOPE, "probe-subject",
+        Map<String, Object> statusless = items.create(SCOPE, Acting.creating("probe-subject"),
             Map.of("title", "no status given")).answer();
         assertThat(statusless)
             .as("the scope's first status of the phase open, by rank: 'open' at rank 1")
             .containsEntry("status", "open")
             .containsEntry("phase", "draft");
 
-        Map<String, Object> namedClosed = items.create(SCOPE, "probe-subject", Map.of(
+        Map<String, Object> namedClosed = items.create(SCOPE,
+                Acting.creating("probe-subject"), Map.of(
             "title", "a closed status named at create",
             "status", statusNameOf(closedStatus()))).answer();
         assertThat(namedClosed)
@@ -1261,7 +1271,7 @@ class ItemDomainIT {
         assertThat(catchWorklistException(() -> {
             Map<String, Object> clearing = new HashMap<>(items.read(SCOPE, id));
             clearing.put("title", "   ");
-            items.update(SCOPE, id, clearing, "probe-subject");
+            items.update(SCOPE, id, clearing, Acting.updating("probe-subject"));
         }).reason())
             .as("the title cannot be cleared either — it is the one field required "
                 + "regardless of status")
@@ -1312,10 +1322,10 @@ class ItemDomainIT {
     @Test
     void there_is_no_control_field_type_outside_the_catalogue() {
         String type = "t" + shortId().toLowerCase();
-        itemTypes.declare(SCOPE, type);
+        itemTypes.declare(SCOPE, type, Acting.managingSchemas());
 
         WorklistException refusal = catchWorklistException(() -> itemTypes.define(SCOPE, type,
-            Schemas.version(Schemas.optional("urgency", "colour"))));
+            Schemas.version(Schemas.optional("urgency", "colour")), Acting.managingSchemas()));
 
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.CONTRACT_FIELD_MISTYPED);
         assertThat(refusal.offenders()).containsExactly("fields.schema[0]");
@@ -1504,10 +1514,10 @@ class ItemDomainIT {
     @Test
     void a_malformed_control_field_name_is_refused() {
         String type = "t" + shortId().toLowerCase();
-        itemTypes.declare(SCOPE, type);
+        itemTypes.declare(SCOPE, type, Acting.managingSchemas());
         for (String name : List.of("two words", "  ", "1st")) {
             WorklistException refusal = catchWorklistException(() -> itemTypes.define(SCOPE, type,
-                Schemas.version(Schemas.optional(name, "text"))));
+                Schemas.version(Schemas.optional(name, "text")), Acting.managingSchemas()));
             assertThat(refusal.reason()).as("'%s'", name)
                 .isEqualTo(WorklistException.Reason.ARGUMENT_INVALID);
             assertThat(refusal.offenders()).containsExactly("fields.schema[0].name");
@@ -1529,8 +1539,9 @@ class ItemDomainIT {
         updateField(id, "values", Map.of(FIELD, "CORE"));
 
         int second = ((Number) itemTypes.define(SCOPE, type,
-            Schemas.version(Schemas.optional("other", "text"))).answer().get("version")).intValue();
-        itemTypes.activate(SCOPE, type, second, true);
+            Schemas.version(Schemas.optional("other", "text")),
+                    Acting.managingSchemas()).answer().get("version")).intValue();
+        itemTypes.activate(SCOPE, type, second, true, Acting.managingSchemas());
 
         Map<String, Object> read = items.read(SCOPE, id);
         assertThat(valuesOf(read))
@@ -1554,8 +1565,10 @@ class ItemDomainIT {
     @Test
     void declaring_an_item_type_twice_returns_the_one_that_exists() {
         String type = "k" + shortId().toLowerCase();
-        Written<Map<String, Object>, ItemType> first = itemTypes.declare(SCOPE, type);
-        Written<Map<String, Object>, ItemType> second = itemTypes.declare(SCOPE, type);
+        Written<Map<String, Object>, ItemType> first = itemTypes.declare(SCOPE, type,
+                Acting.managingSchemas());
+        Written<Map<String, Object>, ItemType> second = itemTypes.declare(SCOPE, type,
+                Acting.managingSchemas());
 
         assertThat(first.stored()).as("the first declaration writes the type").isNotNull();
         assertThat(second.stored()).as("the second writes nothing").isNull();
@@ -1572,11 +1585,11 @@ class ItemDomainIT {
     @Test
     void a_value_given_twice_in_one_enumeration_is_refused() {
         String type = "t" + shortId().toLowerCase();
-        itemTypes.declare(SCOPE, type);
+        itemTypes.declare(SCOPE, type, Acting.managingSchemas());
 
         WorklistException refusal = catchWorklistException(() -> itemTypes.define(SCOPE, type,
             Schemas.version(List.of(Schemas.field("size", "choice", false, false, "size")),
-                List.of(Schemas.enumeration("size", "M", "M")))));
+                List.of(Schemas.enumeration("size", "M", "M"))), Acting.managingSchemas()));
 
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.ARGUMENT_INVALID);
         assertThat(refusal.offenders()).containsExactly("fields.enumerations[0].values");
@@ -1586,11 +1599,11 @@ class ItemDomainIT {
     @Test
     void an_enumeration_belongs_to_a_choice_field() {
         String type = "t" + shortId().toLowerCase();
-        itemTypes.declare(SCOPE, type);
+        itemTypes.declare(SCOPE, type, Acting.managingSchemas());
 
         WorklistException refusal = catchWorklistException(() -> itemTypes.define(SCOPE, type,
             Schemas.version(List.of(Schemas.field("free", "text", false, false, "size")),
-                List.of(Schemas.enumeration("size", "S")))));
+                List.of(Schemas.enumeration("size", "S"))), Acting.managingSchemas()));
 
         assertThat(refusal.reason())
             .as("a free text draws its values from no declared set, so an enumeration "
@@ -1678,7 +1691,7 @@ class ItemDomainIT {
     /** An open item of the type, created and submitted in one act. */
     private UUID openOf(String type, String title) {
         itemView();
-        return (UUID) items.create(SCOPE, "probe-subject", Map.of(
+        return (UUID) items.create(SCOPE, Acting.creating("probe-subject"), Map.of(
             "title", title,
             "status", statusNameOf(openStatus()),
             "type", type), true).answer().get("id");
@@ -1760,7 +1773,7 @@ class ItemDomainIT {
     /** A created item, with the scope's actionable status. */
     private Map<String, Object> created(String title) {
         itemView();
-        return items.create(SCOPE, "probe-subject", Map.of(
+        return items.create(SCOPE, Acting.creating("probe-subject"), Map.of(
             "title", title,
             "status", statusNameOf(openStatus()))).answer();
     }
@@ -1793,7 +1806,7 @@ class ItemDomainIT {
         Map<String, Object> arguments = new HashMap<>();
         arguments.put(field, value);
         arguments.put("conflict_token", items.read(SCOPE, id).get("conflict_token"));
-        return items.update(SCOPE, id, arguments, "probe-subject").answer();
+        return items.update(SCOPE, id, arguments, Acting.updating("probe-subject")).answer();
     }
 
     private long numberOf(UUID id) {

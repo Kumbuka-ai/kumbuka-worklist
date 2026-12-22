@@ -121,7 +121,7 @@ class ScopeOpeningProbeIT {
         // an absent view is a refusal on the first write that reaches it,
         // and the writes here are the same two the surface offers on a
         // freshly opened scope.
-        Map<String, Object> item = items.create(scope, "probe-subject", Map.of(
+        Map<String, Object> item = items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "the first item",
             Field.STATUS.canonicalName(), vocabulary.requireStatus(scope, openStatus).name)).answer();
         Map<String, Object> iteration = iterations.create(scope, Map.of(
@@ -141,7 +141,7 @@ class ScopeOpeningProbeIT {
     void item_iteration_and_milestone_each_number_from_one_in_a_fresh_scope() {
         settings.create(scope, Map.of());
 
-        Map<String, Object> item = items.create(scope, "probe-subject", Map.of(
+        Map<String, Object> item = items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "an item",
             Field.STATUS.canonicalName(), vocabulary.requireStatus(scope, openStatus).name)).answer();
         Map<String, Object> iteration = iterations.create(scope, Map.of(
@@ -169,7 +169,8 @@ class ScopeOpeningProbeIT {
             .isEqualTo(1L);
 
         // A second item and a second iteration keep to their own counters.
-        Map<String, Object> secondItem = items.create(scope, "probe-subject", Map.of(
+        Map<String, Object> secondItem = items.create(scope,
+                Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "a second item",
             Field.STATUS.canonicalName(), vocabulary.requireStatus(scope, openStatus).name)).answer();
         Map<String, Object> secondIteration = iterations.create(scope, Map.of(

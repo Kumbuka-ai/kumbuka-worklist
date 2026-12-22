@@ -262,6 +262,12 @@ ON CONFLICT DO NOTHING;
 -- A fifth field later is a new version of a schema, put in force by
 -- `activate`, and not a migration.
 --
+-- Each version written here is marked `seed` (V6): a provisioning wrote it,
+-- not a `define`. No act is written for a type or a version here, in
+-- `item_type_act` or anywhere: no caller acts, and an act carries the actor
+-- the service derived from a call. The first act a call writes on such a type
+-- later takes the first place of its sequence.
+--
 -- A field name is what a caller writes under `fields.values`; names are
 -- English because everything outside the session material is.
 --
@@ -280,8 +286,8 @@ SELECT :'tenant_id', :'scope_id', v.name, now()
 ON CONFLICT DO NOTHING;
 
 INSERT INTO worklist.type_schema_version
-    (tenant_id, scope_id, item_type_id, version, state, activated_at, created_at)
-SELECT :'tenant_id', :'scope_id', t.id, 1, 'active', now(), now()
+    (tenant_id, scope_id, item_type_id, version, state, activated_at, created_at, seed)
+SELECT :'tenant_id', :'scope_id', t.id, 1, 'active', now(), now(), true
   FROM worklist.item_type t
  WHERE t.tenant_id = :'tenant_id' AND t.scope_id = :'scope_id'
    AND t.name IN ('feature', 'bugfix', 'chore', 'test', 'doc')
