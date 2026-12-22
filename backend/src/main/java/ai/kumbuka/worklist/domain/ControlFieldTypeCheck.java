@@ -51,8 +51,15 @@ public interface ControlFieldTypeCheck {
                                 Map<String, Object> values);
 
     /**
-     * The value of a field of an admitted act, typed. Asked once per field the
-     * act sends a value for, after {@link #refusals} answered none for the act.
+     * The value of a field of an admitted act, typed, as the tree the core
+     * writes (REA-0027 D7): a value for a field not marked many, a list of
+     * values for one marked many, and, for a field with members declared under
+     * it, the members of its record, or a list of records where it is marked
+     * many, each member a value, a list or a record as its declaration gives
+     * it. Asked once per field the act sends a value for, after {@link
+     * #refusals} answered none for the act. A tree that does not fit the
+     * declaration stops the act as an internal error and writes nothing
+     * (REA-0027 D24).
      *
      * @param version the version of the item, with everything it declares
      * @param field   the field the value is sent for

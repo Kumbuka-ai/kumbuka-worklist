@@ -27,7 +27,9 @@ import java.util.regex.Pattern;
  *
  * <p>No rule of the enterprise part stands here (ADR-0018/C12): a field of
  * another type, record and versioned_ref among them, is refused at {@code
- * define} and at every write, as a value no type of this build takes.
+ * define} and at every write, as a value no type of this build takes; so is a
+ * field with a parent at {@code define}, since this build carries no field
+ * with members.
  */
 @ApplicationScoped
 public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
@@ -88,7 +90,7 @@ public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
         List<DefinitionRefusal> refusals = new ArrayList<>();
         for (int i = 0; i < version.schema().size(); i++) {
             SchemaDraft.Entry field = version.schema().get(i);
-            if (!ControlField.COMMUNITY_TYPES.contains(field.type())) {
+            if (!ControlField.COMMUNITY_TYPES.contains(field.type()) || field.parent() != null) {
                 refusals.add(new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED, i));
             } else if (!version.added().get(i).isEmpty()) {
                 refusals.add(new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_UNDECLARED, i));

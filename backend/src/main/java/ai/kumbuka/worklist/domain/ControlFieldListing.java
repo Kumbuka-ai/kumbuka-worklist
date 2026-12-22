@@ -49,12 +49,15 @@ import java.util.UUID;
  *
  * A name no version of an item type of the scope declares is {@code
  * PREDICATE_UNKNOWN}, naming the argument {@code filter} and the filters the
- * view accepts, the declared fields among them, never the name sent; a value no
- * declaring field can read is {@code ARGUMENT_INVALID} naming {@code
- * filter.fields.<name>}; a sort by a field a version marks many is {@code
+ * view accepts, the declared fields among them, never the name sent -- a name
+ * declared only as a member of a record is such a name, and no member is
+ * among the names accepted; a value no declaring field can read is {@code
+ * ARGUMENT_INVALID} naming {@code filter.fields.<name>}, and a field with
+ * members declared under it reads none, since nothing of a record is
+ * projected (REA-0027 D5); a sort by a field a version marks many is {@code
  * SORT_UNDECLARED} naming {@code sort} and the field, and a sort by a name
- * declared with more than one type, with a type that has no order, or not at
- * all, is {@code SORT_UNDECLARED} naming {@code sort}. None carries a value
+ * declared with more than one type, with a type that has no order, with
+ * members, or not at all, is {@code SORT_UNDECLARED} naming {@code sort}. None carries a value
  * (DEC-0056/C21); nothing here logs.
  *
  * <h2>Who may filter</h2>
@@ -78,8 +81,13 @@ public class ControlFieldListing {
 
     @Inject ItemTypeService types;
 
-    /** One declaration of a name: the field, and the version that declares it. */
-    private record Declared(ControlField field, DeclaredVersion version) {
+    /**
+     * One declaration of a name: the field, and the version that declares it.
+     *
+     * @param projected whether the values of the field are projected, which a
+     *                  field with members declared under it never is
+     */
+    private record Declared(ControlField field, DeclaredVersion version, boolean projected) {
     }
 
     /**
@@ -111,6 +119,9 @@ public class ControlFieldListing {
         fields.forEach((name, value) -> {
             List<ItemRepository.Alternative> alternatives = new ArrayList<>();
             for (Declared one : declared.getOrDefault(name, List.of())) {
+                if (!one.projected()) {
+                    continue;
+                }
                 read(one, value).ifPresent(typed -> alternatives.add(
                     new ItemRepository.Alternative(one.version().version().id,
                         one.version().type().id, one.field().id, name, one.field().type,
@@ -176,7 +187,8 @@ public class ControlFieldListing {
                 List.of(SORT, PageCursor.FIELD_SORT + name));
         }
         List<String> typed = declared.stream().map(one -> one.field().type).distinct().toList();
-        if (typed.size() != 1 || !SORTED_BY.containsKey(typed.get(0))) {
+        if (typed.size() != 1 || !SORTED_BY.containsKey(typed.get(0))
+                || declared.stream().anyMatch(one -> !one.projected())) {
             throw new WorklistException(WorklistException.Reason.SORT_UNDECLARED,
                 List.of(SORT));
         }
@@ -193,7 +205,7 @@ public class ControlFieldListing {
         for (DeclaredVersion version : types.versionsIn(scopeId)) {
             for (ControlField field : version.topFields()) {
                 declared.computeIfAbsent(field.name, name -> new ArrayList<>())
-                    .add(new Declared(field, version));
+                    .add(new Declared(field, version, !version.hasMembers(field)));
             }
         }
         return declared;

@@ -87,7 +87,11 @@ public class ControlFieldService {
     // The draft workspace
     // ------------------------------------------------------------------
 
-    /** The values a draft carries, as written; empty where it carries none. */
+    /**
+     * The values a draft carries, as written and unfiltered; empty where it
+     * carries none. What the service reads for itself, at a submit: what a
+     * caller is answered of a draft is {@link #valuesOf}.
+     */
     @Transactional
     public Map<String, Object> draftValues(Item item) {
         return store.draftOf(item.id).map(draft -> read(draft.document))
@@ -181,7 +185,7 @@ public class ControlFieldService {
                           String address) {
         Optional<DeclaredVersion> version = item.typeSchemaVersionId == null ? Optional.empty()
             : Optional.of(types.version(item.typeSchemaVersionId));
-        Map<Long, Object> inForce = version.map(declared -> inForce(item, declared))
+        Map<Long, CheckedNode> inForce = version.map(declared -> inForce(item, declared))
             .orElseGet(Map::of);
         List<CheckedField> checked = check(version, values, inForce.keySet(), address);
         if (version.isEmpty() || checked.stream().allMatch(field -> unchanged(field, inForce))) {
@@ -224,23 +228,42 @@ public class ControlFieldService {
     // ------------------------------------------------------------------
 
     /**
-     * The values an item answers under {@code fields.values}: those of its
-     * workspace as written, in phase draft; otherwise the value in force of
-     * every field of its version that an act wrote, each passed through the
-     * read filter, an empty list in force answered as an empty list and a field
-     * never written left out.
+     * The values an item answers under {@code fields.values}, every one the
+     * version of a field it names passed through the read filter (REA-0026
+     * D26, REA-0019 S3).
+     *
+     * <p>In phase draft, those of its workspace as written: a value whose name
+     * the version in force of the item's type declares as a field passes
+     * through the filter as that field's, and one whose name it does not
+     * declare -- or every value, where the item has no type or its type no
+     * version in force -- is answered as written, as no field's. Otherwise the
+     * value in force of every field of its version that an act wrote, each
+     * passed through the filter whole: a list as its list, a field with members
+     * as its records; an empty list in force answered as an empty list and a
+     * field never written left out.
+     *
+     * <p>What the service reads of the workspace for itself, at a submit and
+     * at a write of the workspace, is read unfiltered ({@link #draftValues}),
+     * so that a value the filter hides is never written back in its place.
      */
     @Transactional
     public Map<String, Object> valuesOf(Item item) {
+        String caller = identity.isAnonymous() ? "" : identity.getPrincipal().getName();
         if (item.phase() == Phase.DRAFT) {
-            return draftValues(item);
+            Optional<DeclaredVersion> version = item.itemTypeId == null ? Optional.empty()
+                : types.inForce(types.type(item.itemTypeId));
+            Map<String, Object> answer = new LinkedHashMap<>();
+            draftValues(item).forEach((name, value) -> answer.put(name, version
+                .flatMap(declared -> declared.field(name))
+                .map(field -> readFilter.answered(field, caller, value))
+                .orElse(value)));
+            return answer;
         }
         if (item.typeSchemaVersionId == null) {
             return new LinkedHashMap<>();
         }
         DeclaredVersion version = types.version(item.typeSchemaVersionId);
-        String caller = identity.isAnonymous() ? "" : identity.getPrincipal().getName();
-        Map<Long, Object> inForce = inForce(item, version);
+        Map<Long, CheckedNode> inForce = inForce(item, version);
         Map<String, Object> answer = new LinkedHashMap<>();
         for (ControlField field : version.topFields()) {
             if (inForce.containsKey(field.id)) {
@@ -293,8 +316,9 @@ public class ControlFieldService {
      * The history of a field of an item: per act that wrote it, oldest first,
      * the entry with the value the act wrote, read from the acts and never
      * from a projection, each value passed through the read filter, a list
-     * whole. The field is one the version of the item declares; an item in
-     * phase draft, of no type or of a type without a version, declares none.
+     * whole and a field with members as its records. The field is one the
+     * version of the item declares; an item in phase draft, of no type or of a
+     * type without a version, declares none.
      *
      * @param rows  how many entries to read at most
      * @param after the act the entries continue after; absent for the first
@@ -312,20 +336,19 @@ public class ControlFieldService {
         List<Long> acts = store.actsOf(item.id);
         String caller = identity.isAnonymous() ? "" : identity.getPrincipal().getName();
         List<HistoryEntry> entries = new ArrayList<>();
-        if (declared.many) {
+        if (in.heldAsList(declared)) {
+            FieldTree tree = new FieldTree(in);
             for (ControlFieldRepository.WrittenBy<ItemFieldList> list
                     : store.listsWritten(item.id, declared.id, after, rows)) {
-                List<TypedValue> elements = store.elementsOf(list.written().id).stream()
-                    .map(ItemFieldListElement::typed)
-                    .toList();
+                CheckedNode written = tree.read(declared, store.elementsOf(list.written().id));
                 entries.add(entry(list.act(), acts, readFilter.answered(declared, caller,
-                    answered(in, elements))));
+                    answered(in, written))));
             }
         } else {
             for (ControlFieldRepository.WrittenBy<FieldValue> value
                     : store.valuesWritten(item.id, declared.id, after, rows)) {
                 entries.add(entry(value.act(), acts, readFilter.answered(declared, caller,
-                    answered(in, value.written().typed()))));
+                    answered(in, new CheckedNode.Value(value.written().typed())))));
             }
         }
         return List.copyOf(entries);
@@ -415,9 +438,10 @@ public class ControlFieldService {
         store.insert(act);
 
         Map<Long, ItemFieldValue> projected = store.projectedValuesOf(item.id);
+        FieldTree tree = new FieldTree(version);
         for (CheckedField field : checked) {
-            if (field.field().many) {
-                writeList(item, act, field);
+            if (version.heldAsList(field.field())) {
+                writeList(item, act, version, tree, field);
             } else {
                 writeValue(item, act, version, field, projected.get(field.field().id));
             }
@@ -460,7 +484,14 @@ public class ControlFieldService {
         store.insert(row);
     }
 
-    private void writeList(Item item, ItemAct act, CheckedField checked) {
+    /**
+     * Writes the list of a field held as a list: its tree as the elements of
+     * the list ({@link FieldTree}), and, for a field without members, the
+     * projection of its values. No element of a record is projected
+     * (REA-0027 D5).
+     */
+    private void writeList(Item item, ItemAct act, DeclaredVersion version, FieldTree tree,
+                           CheckedField checked) {
         ControlField field = checked.field();
         ItemFieldList list = new ItemFieldList();
         list.scopeId = item.scopeId;
@@ -469,23 +500,13 @@ public class ControlFieldService {
         list.valueType = field.type;
         store.insert(list);
 
+        tree.write(list, field, checked.tree(), store::insert);
+        if (version.hasMembers(field)) {
+            return;
+        }
         store.deleteMembers(item.id, field.id);
         for (int i = 0; i < checked.values().size(); i++) {
             TypedValue typed = checked.values().get(i);
-            ItemFieldListElement element = new ItemFieldListElement();
-            element.scopeId = item.scopeId;
-            element.fieldListId = list.id;
-            element.controlFieldId = field.id;
-            element.ordinal = i;
-            element.valueType = field.type;
-            element.enumerationId = field.enumerationId;
-            element.booleanValue = typed.booleanValue();
-            element.numberValue = typed.numberValue();
-            element.dateValue = typed.dateValue();
-            element.textValue = typed.textValue();
-            element.choiceValueId = typed.choiceId();
-            store.insert(element);
-
             ItemFieldMember member = new ItemFieldMember();
             member.scopeId = item.scopeId;
             member.itemId = item.id;
@@ -508,48 +529,67 @@ public class ControlFieldService {
 
     /**
      * The values in force on an item of the fields of its version, by field:
-     * the typed value of a field not marked many, the typed values of the list
-     * in force of one marked many. A field no act wrote under the version has
-     * no entry.
+     * the typed value of a field not marked many, read from its projection;
+     * the tree of the list in force of a field held as a list -- marked many,
+     * or with members -- the list the last act that wrote the field wrote
+     * (REA-0027 D5), its elements read in one query per list. A field no act
+     * wrote under the version has no entry.
      */
-    private Map<Long, Object> inForce(Item item, DeclaredVersion version) {
+    private Map<Long, CheckedNode> inForce(Item item, DeclaredVersion version) {
         Map<Long, ItemFieldValue> projected = store.projectedValuesOf(item.id);
-        List<Long> many = version.topFields().stream()
-            .filter(field -> field.many)
+        List<Long> held = version.topFields().stream()
+            .filter(version::heldAsList)
             .map(field -> field.id)
             .toList();
-        Map<Long, ItemFieldList> lists = store.listsInForce(item.id, many);
-        Map<Long, Object> inForce = new LinkedHashMap<>();
+        Map<Long, ItemFieldList> lists = store.listsInForce(item.id, held);
+        FieldTree tree = new FieldTree(version);
+        Map<Long, CheckedNode> inForce = new LinkedHashMap<>();
         for (ControlField field : version.topFields()) {
-            if (field.many && lists.containsKey(field.id)) {
-                inForce.put(field.id, store.elementsOf(lists.get(field.id).id).stream()
-                    .map(ItemFieldListElement::typed)
-                    .toList());
-            } else if (!field.many && projected.containsKey(field.id)) {
-                inForce.put(field.id, projected.get(field.id).typed());
+            if (version.heldAsList(field)) {
+                if (lists.containsKey(field.id)) {
+                    inForce.put(field.id, tree.read(field,
+                        store.elementsOf(lists.get(field.id).id)));
+                }
+            } else if (projected.containsKey(field.id)) {
+                inForce.put(field.id, new CheckedNode.Value(projected.get(field.id).typed()));
             }
         }
         return inForce;
     }
 
-    /** Whether a checked value equals the one in force, compared as typed values. */
-    private static boolean unchanged(CheckedField checked, Map<Long, Object> inForce) {
-        Object held = inForce.get(checked.field().id);
-        if (held == null) {
-            return false;
-        }
-        List<TypedValue> current = held instanceof List<?> list
-            ? list.stream().map(TypedValue.class::cast).toList()
-            : List.of((TypedValue) held);
-        if (current.size() != checked.values().size()) {
-            return false;
-        }
-        for (int i = 0; i < current.size(); i++) {
-            if (!same(current.get(i), checked.values().get(i))) {
-                return false;
+    /** Whether a checked value equals the one in force, compared as trees of typed values. */
+    private static boolean unchanged(CheckedField checked, Map<Long, CheckedNode> inForce) {
+        CheckedNode held = inForce.get(checked.field().id);
+        return held != null && same(held, checked.tree());
+    }
+
+    /**
+     * Two trees alike: of one shape, a list with its nodes alike at each place,
+     * a record with the same members, each alike, and two values alike.
+     */
+    private static boolean same(CheckedNode held, CheckedNode given) {
+        return switch (held) {
+            case CheckedNode.Value one -> given instanceof CheckedNode.Value other
+                && same(one.value(), other.value());
+            case CheckedNode.Items list -> {
+                if (!(given instanceof CheckedNode.Items other)
+                        || other.items().size() != list.items().size()) {
+                    yield false;
+                }
+                for (int i = 0; i < list.items().size(); i++) {
+                    if (!same(list.items().get(i), other.items().get(i))) {
+                        yield false;
+                    }
+                }
+                yield true;
             }
-        }
-        return true;
+            case CheckedNode.Members record -> given instanceof CheckedNode.Members other
+                && record.members().keySet().equals(other.members().keySet())
+                && record.members().entrySet().stream().allMatch(member -> {
+                    CheckedNode sent = other.members().get(member.getKey());
+                    return sent != null && same(member.getValue(), sent);
+                });
+        };
     }
 
     /** Two typed values alike, a number compared by its value and not its scale. */
@@ -561,16 +601,25 @@ public class ControlFieldService {
     }
 
     /**
-     * A value in force as the answer carries it: a boolean and a number as
-     * themselves, a date as {@code yyyy-MM-dd}, a text and a reference as text,
-     * a choice as the value of its enumeration; a list as the list of its
-     * elements so answered.
+     * A value as the answer carries it: a boolean and a number as themselves,
+     * a date as {@code yyyy-MM-dd}, a text and a reference as text, a choice as
+     * the value of its enumeration; a list as the JSON array of its nodes so
+     * answered, and a record as the JSON object of the members it holds by
+     * their names, in the order of their declaration (REA-0027 D22).
      */
-    private static Object answered(DeclaredVersion version, Object held) {
-        if (held instanceof List<?> list) {
-            return list.stream().map(element -> one(version, (TypedValue) element)).toList();
-        }
-        return one(version, (TypedValue) held);
+    private static Object answered(DeclaredVersion version, CheckedNode held) {
+        return switch (held) {
+            case CheckedNode.Value one -> one(version, one.value());
+            case CheckedNode.Items list -> list.items().stream()
+                .map(node -> answered(version, node))
+                .toList();
+            case CheckedNode.Members record -> {
+                Map<String, Object> members = new LinkedHashMap<>();
+                record.members().forEach((name, node) ->
+                    members.put(name, answered(version, node)));
+                yield members;
+            }
+        };
     }
 
     private static Object one(DeclaredVersion version, TypedValue value) {

@@ -9,7 +9,10 @@ package ai.kumbuka.worklist.domain;
 
 import org.jspecify.annotations.Nullable;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,13 +26,16 @@ import java.util.Set;
  * (REA-0019 D5).
  *
  * <p>A field carries {@code name}, {@code type}, {@code enumeration} for a
- * choice and only there, and the marks {@code many} and {@code required},
- * both {@code false} where left out; every name once and in the grammar of
- * the store, every enumeration a choice names one the version declares. The
- * type is read as text: which types the build carries is the type check's
- * (REA-0026 D26), and so is a member of a field beyond these five, which the
- * community build refuses. A version declares no activities, contracts or
- * outcome labels, and {@code fields} carries no other member.
+ * choice and only there, the marks {@code many} and {@code required}, both
+ * {@code false} where left out, and {@code parent}, the position of the field
+ * it is a member of in the same list, lower than its own, where it is a
+ * member of a record (REA-0027 D7, D22); every name once among the fields of
+ * one parent, the top included, and in the grammar of the store, every
+ * enumeration a choice names one the version declares. The type is read as
+ * text: which types the build carries is the type check's (REA-0026 D26), and
+ * so is whether a field may have a parent, and a member of a field beyond these
+ * six, which the community build refuses. A version declares no activities,
+ * contracts or outcome labels, and {@code fields} carries no other member.
  *
  * <p>Every refusal names a path built from a member's declared name or a
  * position alone -- {@code fields.schema[2].name} -- never a name or a value
@@ -44,11 +50,15 @@ final class SchemaForm {
     static final String ENUMERATION = "enumeration";
     static final String MANY = "many";
     static final String REQUIRED = "required";
+    static final String PARENT = "parent";
     static final String VALUES = "values";
 
     private static final String FIELDS = Field.FIELDS_ARGUMENT + ".";
     private static final Set<String> FIELD_MEMBERS = Set.of(NAME, TYPE, ENUMERATION, MANY,
-        REQUIRED);
+        REQUIRED, PARENT);
+
+    /** The parent of a field at the top, for the names taken under it; no position takes it. */
+    private static final int TOP = -1;
 
     private SchemaForm() {
     }
@@ -78,13 +88,15 @@ final class SchemaForm {
         enumerations.forEach(named -> declared.add(named.name()));
 
         List<Map<?, ?>> entries = objects(FIELDS + SCHEMA, schema);
-        Set<String> names = new HashSet<>();
+        Map<Integer, Set<String>> names = new HashMap<>();
         List<SchemaDraft.Entry> read = new ArrayList<>();
         List<Map<String, Object>> added = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
             String at = FIELDS + SCHEMA + "[" + i + "]";
             Map<?, ?> entry = entries.get(i);
-            String name = name(at + "." + NAME, entry.get(NAME), names);
+            Integer parent = parent(at + "." + PARENT, entry.get(PARENT), i);
+            String name = name(at + "." + NAME, entry.get(NAME),
+                names.computeIfAbsent(parent == null ? TOP : parent, key -> new HashSet<>()));
             String type = text(at + "." + TYPE, entry.get(TYPE));
             String enumeration = optionalText(at + "." + ENUMERATION, entry.get(ENUMERATION));
             if (ControlField.CHOICE.equals(type) != (enumeration != null)
@@ -93,7 +105,7 @@ final class SchemaForm {
             }
             boolean many = flag(at + "." + MANY, entry.get(MANY));
             boolean required = flag(at + "." + REQUIRED, entry.get(REQUIRED));
-            read.add(new SchemaDraft.Entry(name, type, enumeration, many, required));
+            read.add(new SchemaDraft.Entry(name, type, enumeration, many, required, parent));
             Map<String, Object> beyond = new LinkedHashMap<>();
             entry.forEach((member, value) -> {
                 if (value != null && !FIELD_MEMBERS.contains(String.valueOf(member))) {
@@ -162,13 +174,35 @@ final class SchemaForm {
         return entries;
     }
 
-    /** A name in the grammar of the store, once among the names given. */
+    /** A name in the grammar of the store, once among the names taken under its parent. */
     private static String name(String at, @Nullable Object given, Set<String> taken) {
         String name = text(at, given);
         if (!ControlField.NAME_FORM.matcher(name).matches() || !taken.add(name)) {
             throw invalid(at);
         }
         return name;
+    }
+
+    /**
+     * The parent of the field at that position: absent, or the position of an
+     * earlier field of the list, a whole number from 0.
+     */
+    private static @Nullable Integer parent(String at, @Nullable Object given, int position) {
+        if (given == null) {
+            return null;
+        }
+        BigInteger whole = switch (given) {
+            case Integer number -> BigInteger.valueOf(number);
+            case Long number -> BigInteger.valueOf(number);
+            case BigInteger number -> number;
+            case BigDecimal number when number.scale() <= 0 -> number.toBigInteger();
+            default -> null;
+        };
+        if (whole == null || whole.signum() < 0
+                || whole.compareTo(BigInteger.valueOf(position)) >= 0) {
+            throw invalid(at);
+        }
+        return whole.intValueExact();
     }
 
     private static String text(String at, @Nullable Object given) {

@@ -85,6 +85,7 @@ public class ItemTypeService {
     private static final String ENUMERATION = "enumeration";
     private static final String MANY = "many";
     private static final String REQUIRED = "required";
+    private static final String PARENT = "parent";
     private static final String VALUES = "values";
     private static final String VERSIONS = "versions";
 
@@ -179,6 +180,7 @@ public class ItemTypeService {
                 store.insert(value);
             }
         }
+        List<ControlField> written = new ArrayList<>();
         for (SchemaDraft.Entry entry : content.schema()) {
             ControlField field = new ControlField();
             field.scopeId = scopeId;
@@ -191,7 +193,10 @@ public class ItemTypeService {
                     "a choice names an enumeration of its version").id;
             field.many = entry.many();
             field.required = entry.required();
+            Integer parent = entry.parent();
+            field.parentFieldId = parent == null ? null : written.get(parent).id;
             store.insert(field);
+            written.add(field);
         }
 
         DeclaredVersion stored = declared(type, version);
@@ -356,8 +361,10 @@ public class ItemTypeService {
 
     /**
      * A version as its answer carries it: its type, number and state, its
-     * fields with their types, enumerations and marks, and its enumerations
-     * with their values, built from the rows it declares and from nothing else.
+     * fields with their types, enumerations and marks, the members of a record
+     * among them, in the order of their declaration, each with {@code parent},
+     * the position of its record in that list; and its enumerations with their
+     * values. Built from the rows it declares and from nothing else.
      */
     static Map<String, Object> versionView(DeclaredVersion declared) {
         Map<Long, String> enumerationNames = new HashMap<>();
@@ -372,14 +379,20 @@ public class ItemTypeService {
                 .toList());
             enumerations.add(entry);
         }
+        Map<Long, Integer> positions = new HashMap<>();
         List<Map<String, Object>> schema = new ArrayList<>();
-        for (ControlField field : declared.topFields()) {
+        for (ControlField field : declared.fields()) {
+            positions.put(field.id, schema.size());
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put(NAME, field.name);
             entry.put(TYPE, field.type);
             field.enumeration().ifPresent(id -> entry.put(ENUMERATION, enumerationNames.get(id)));
             entry.put(MANY, field.many);
             entry.put(REQUIRED, field.required);
+            if (field.parentFieldId != null) {
+                entry.put(PARENT, Objects.requireNonNull(positions.get(field.parentFieldId),
+                    "a member's record is declared before it"));
+            }
             schema.add(entry);
         }
         Map<String, Object> fields = new LinkedHashMap<>();

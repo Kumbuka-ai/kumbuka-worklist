@@ -42,9 +42,17 @@ public record SchemaDraft(List<Entry> schema, List<NamedValues> enumerations,
      *
      * @param enumeration the enumeration of a choice field, by its name; absent for
      *                    every other type
+     * @param parent      the position in the schema of the field it is a member of,
+     *                    lower than its own; absent for a field at the top
      */
     public record Entry(String name, String type, @Nullable String enumeration, boolean many,
-                        boolean required) {
+                        boolean required, @Nullable Integer parent) {
+
+        /** A field at the top of the schema. */
+        public Entry(String name, String type, @Nullable String enumeration, boolean many,
+                     boolean required) {
+            this(name, type, enumeration, many, required, null);
+        }
     }
 
     /** An enumeration and its values, in their order. */

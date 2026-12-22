@@ -67,6 +67,40 @@ repository root for the full licence text.
   second call creates its own object, where it was refused
   `IDEMPOTENCY_KEY_REUSED`.
 
+- **`define` reads `parent`, and a name is unique under its parent.** An
+  entry of `fields.schema` may carry `parent`, the position from 0 of an
+  earlier entry of the same list that it is a member of; any other value is
+  refused as `ARGUMENT_INVALID` at `fields.schema[<i>].parent`. A name is
+  unique among the entries of one parent, the top included, where it was
+  unique in the whole list. The community edition refuses an entry with
+  `parent` as `CONTRACT_FIELD_MISTYPED` at `fields.schema[<i>]`, as it refuses
+  a type outside its catalogue; it answered such an entry as
+  `CONTRACT_FIELD_UNDECLARED`. Nothing else changes on its wire: it still
+  writes no member and refuses `record` and `versioned_ref`.
+- **A draft answers its values through the read filter.** The values of an
+  item in phase draft whose names the version in force of its type declares
+  are answered through the read filter, as the values of a submitted item
+  are; a name the version does not declare is answered as written. The
+  community filter answers every value as it is, so nothing changes in the
+  community edition. A submit still writes the workspace as written.
+
+### Library
+
+- **The type check hands over a tree.** `CheckedField` holds the value of a
+  field as a `CheckedNode` -- a value, the members of a record by their
+  declared names, or a list of nodes -- in place of a list of typed values;
+  `CheckedField(field, values)`, `value()` and `values()` stay for a field
+  without members. A build whose type check admits fields with members
+  (`parent` on an entry, which `SchemaDraft.Entry` now carries) hands over
+  their trees from `checked`; the core writes them as the elements of a list
+  of the act, one element of the kind record per record, list per member
+  marked many and value per other member, decided from the declaration and
+  never from a type name, reads them back as JSON objects and arrays, projects
+  none of them, and passes the whole value of the field to the read filter. A
+  tree that does not fit the declaration stops the act as an internal error
+  and writes nothing. `DeclaredVersion` answers `membersOf`, `hasMembers` and
+  `heldAsList`. No migration: the columns stand since V3 and V5.
+
 ### Conformance kit
 
 - **Kit 0.1.7.** The pin of `kumbuka-guards` moves from 0.1.5 to 0.1.7; the
