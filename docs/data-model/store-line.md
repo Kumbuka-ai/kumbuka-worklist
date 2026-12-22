@@ -7,7 +7,7 @@ repository root for the full licence text.
 -->
 # The data model of the store line
 
-The tables of the schema `worklist` as the migrations V1 to V5 under
+The tables of the schema `worklist` as the migrations V1 to V6 under
 `backend/src/main/resources/db/migration/` create them, and a proposal of how
 the attribute tables of the line before them map onto this schema.
 
@@ -388,6 +388,7 @@ One version of the schema of an item type, numbered from 1 per type; at most one
 | `activated_at` | `timestamp with time zone` | no | When the version was put in force; empty while it is a draft. |
 | `left_force_at` | `timestamp with time zone` | no | When the version left force, as a later version of its type came into force. |
 | `created_at` | `timestamp with time zone` | yes | When the version was defined. |
+| `seed` | `boolean` | yes | Added by V6, default false: whether a provisioning of the scope wrote the version rather than a `define`. No call of the service writes it. |
 
 Keys:
 
@@ -740,6 +741,9 @@ An act on the control fields of an item: submit, intake, a later update or a cha
 | `actor_subject` | `text` | yes | The subject of the identity that performed the act. |
 | `path` | `text` | yes | The path the act came by: `interface` or `console`. |
 | `at` | `timestamp with time zone` | yes | When the act was performed. |
+| `actor_owner_subject` | `text` | no | Added by V6: the subject of the person the acting identity belongs to; empty where the person acted directly, and on the acts written before V6. |
+| `permission` | `text` | no | Added by V6: the permission the call was checked for; empty on the acts written before V6. |
+| `authentication_level` | `text` | no | Added by V6: the authentication level of the session the call came from; empty where the call carried none, and on the acts written before V6. A check admits it on the path `console` alone. |
 
 Keys:
 
@@ -962,6 +966,42 @@ Keys:
 | table | `DELETE, INSERT, SELECT` |
 | column `document` | `UPDATE` |
 
+### V6: Acts on a schema and the provenance of an act
+
+Every committed `type_declare`, `define` and `activate` appends one row of `item_type_act`, in the transaction of the call; a refused call, and a `type_declare` of a name the scope declares already, write none. An act on an item carries, beside its actor and its path, on whose behalf it was made, the permission the call was checked for and the authentication level of its session (the three columns of `item_act` above); a version a provisioning of a scope wrote is marked `seed` (the column of `type_schema_version` above). V6 drops, renames and narrows nothing.
+
+#### `item_type_act`
+
+An act on the schema of an item type: its declaration, a version defined, or a version put in force; appended and never changed.
+
+| Column | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | `bigint` | yes | The identity of the act. Generated always as identity. |
+| `tenant_id` | `uuid` | yes | The tenant the row belongs to; row-level security compares it with the tenant the session bound. |
+| `scope_id` | `uuid` | yes | The scope the row belongs to. |
+| `item_type_id` | `bigint` | yes | The item type the act is on. |
+| `definition_version_id` | `bigint` | no | The version the act defined or put in force; empty for a declaration, and only for one. |
+| `sequence` | `integer` | yes | The place of the act among the acts of its item type, from 1. |
+| `kind` | `text` | yes | `declare`, `define` or `activate`. |
+| `actor_subject` | `text` | yes | The subject of the identity that made the call; never blank. |
+| `actor_owner_subject` | `text` | no | The subject of the person the acting identity belongs to; empty where the person acted directly. |
+| `permission` | `text` | no | The permission the call was checked for. |
+| `path` | `text` | no | The path the call came by: `interface` or `console`. |
+| `authentication_level` | `text` | no | The authentication level of the session the call came from; a check admits it on the path `console` alone. |
+| `at` | `timestamp with time zone` | yes | The instant the call wrote into the type or the version it acted on. |
+
+Keys:
+
+- primary key (`id`);
+- unique (`tenant_id`, `scope_id`, `id`);
+- unique (`tenant_id`, `scope_id`, `item_type_id`, `sequence`);
+- foreign key (`tenant_id`, `scope_id`, `item_type_id`) to `item_type` (`tenant_id`, `scope_id`, `id`);
+- foreign key (`tenant_id`, `scope_id`, `item_type_id`, `definition_version_id`) to `type_schema_version` (`tenant_id`, `scope_id`, `item_type_id`, `id`), so the version belongs to the item type of the act.
+
+| Grant to `kumbuka_worklist` | Privileges |
+|---|---|
+| table | `INSERT, SELECT` |
+
 ## Part 2: the attribute tables of the previous line (a proposal)
 
 **This part is a proposal and binds nothing.** It describes how the move of
@@ -981,7 +1021,11 @@ act writes their values.
 
 - Every item type of a scope gets a schema version 1, in force, holding every
   attribute the scope declares as a control field, each with
-  `control_field.required` false.
+  `control_field.required` false. The move writes it, not a `define`; since
+  V6, `type_schema_version.seed` marks a version a provisioning of a scope
+  wrote rather than a `define`, and no call of the service writes the column.
+  Whether the move counts as such a provisioning and sets `seed` on version 1
+  is open for the move; this proposal does not decide it.
 - The attribute document of every item becomes the first `item_act` of the
   item, attributed to the identity that runs the move, with its values in
   `field_value` or, for a field marked many, in `item_field_list` and
@@ -1009,7 +1053,7 @@ it needs outside the schema), or `open` (no rule yet, with the reason).
 | `attribute_definition.rank` | `control_field.id` | No column: the fields of version 1 are written in the order of rank, so their ids follow it. |
 | `attribute_definition.sortable` | dropped | Whether a field can be sorted by follows from its type. |
 | `attribute_definition.status` | `control_field.required` | A withdrawn definition is carried as an optional field when an item holds a value for it, and otherwise not carried; both cases are reported. |
-| `attribute_definition.created_at` | dropped | Version 1 carries the time of the act that puts it in force (`type_schema_version.activated_at`). |
+| `attribute_definition.created_at` | dropped | Version 1 carries the time the move puts it in force (`type_schema_version.activated_at`). |
 | `attribute_definition.updated_at` | dropped | As `created_at`. |
 | `attribute_option.id` | not carried | The copy maps it to the `enumeration_value.id` it writes. |
 | `attribute_option.tenant_id` | `enumeration.tenant_id`, `enumeration_value.tenant_id` | The tenant of the enumeration of its definition. |

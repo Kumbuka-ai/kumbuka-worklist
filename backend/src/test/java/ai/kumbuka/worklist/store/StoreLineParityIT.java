@@ -70,6 +70,14 @@ class StoreLineParityIT {
         + "the copies item_type_id and item_number";
     private static final String DRAFT_OWNER = "REA-0026 A2, draft workspace of fields | draft: "
         + "the owner of a draft";
+    private static final String STRICTER = "REA-0019 D13";
+    private static final String SCHEMA_ACTS = "REA-0019 D12";
+
+    private static final String ROW_CREATION = "The worklist keeps the time of creation on the row.";
+    private static final String ACT_ORDER =
+        "The order of the acts of an item is their id under the lock of the item row.";
+    private static final String ACT_CALL = "Every act of the worklist comes from a call with a "
+        + "subject and a path, which is stricter than the template.";
 
     /**
      * The admitted differences, subject in the names of the dispatch side.
@@ -88,6 +96,12 @@ class StoreLineParityIT {
                 + "; the row lock recorded in V3 of the line",
             "The grant lets define and activate lock the row of their type, as the dispatch "
                 + "service locks its selector under the grant on next_number."),
+        new Allowed("item_type", "column created_at", STRICTER,
+            "The worklist keeps the time of creation on the row, and the column carries the "
+                + "grant for the row lock."),
+        new Allowed("item_type", "constraint ck_selector_name", STRICTER,
+            "The worklist declares an item type by a call of its own and so holds the name "
+                + "itself."),
 
         // type_schema_version | definition_version
         new Allowed("type_schema_version", "column item_type_id", OWNER_VERSION,
@@ -107,6 +121,30 @@ class StoreLineParityIT {
         new Allowed("type_schema_version", "column verdict_required", NO_TASKS,
             "Whether a delivery of a task is judged; an item type has no tasks and no result "
                 + "contract."),
+        new Allowed("type_schema_version", "column created_at", STRICTER, ROW_CREATION),
+
+        // item_type_act | definition_act
+        new Allowed("item_type_act", "column item_type_id", SCHEMA_ACTS,
+            "An act on a schema stands on the item type, which owns the schema and is declared "
+                + "by an act of its own."),
+        new Allowed("item_type_act", "column definition_version_id", SCHEMA_ACTS,
+            "A declaration names no version, so the column may be empty."),
+        new Allowed("item_type_act", "constraint ck_definition_act_kind", SCHEMA_ACTS,
+            "The kinds carry declare beside define and activate, since the dispatch service "
+                + "declares a selector through the platform and not by an act of its own."),
+        new Allowed("item_type_act", "constraint ck_definition_act_version", SCHEMA_ACTS,
+            "The empty version belongs to a declaration and to no other kind."),
+        new Allowed("item_type_act", "constraint uq_definition_act_selector_sequence", SCHEMA_ACTS,
+            "The sequence counts the acts of an item type."),
+        new Allowed("item_type_act", "constraint uq_definition_act_version_sequence", SCHEMA_ACTS,
+            "The sequence counts the acts of an item type, not those of a version."),
+        new Allowed("item_type_act", "constraint fk_definition_act_selector", SCHEMA_ACTS,
+            "The key names the item type an act stands on."),
+        new Allowed("item_type_act", "constraint fk_definition_act_definition_version",
+            SCHEMA_ACTS, "The key carries the item type, so the version belongs to the type of "
+                + "the act."),
+        new Allowed("item_type_act", "constraint ck_definition_act_actor_subject", SCHEMA_ACTS,
+            ACT_CALL),
 
         // item_act | act
         new Allowed("item_act", "column item_id", ITEM_ACTS,
@@ -162,6 +200,11 @@ class StoreLineParityIT {
             "The act another act answers or supplements; no act of an item refers to another."),
         new Allowed("item_act", "constraint fk_act_act_refers", ITEM_ACTS,
             "The act another act answers or supplements; no act of an item refers to another."),
+        new Allowed("item_act", "column sequence", STRICTER, ACT_ORDER),
+        new Allowed("item_act", "constraint ck_act_sequence", STRICTER, ACT_ORDER),
+        new Allowed("item_act", "constraint uq_act_instance_sequence", STRICTER, ACT_ORDER),
+        new Allowed("item_act", "column path", STRICTER, ACT_CALL),
+        new Allowed("item_act", "constraint ck_act_actor_subject", STRICTER, ACT_CALL),
 
         // control_field
         new Allowed("control_field", "column required", REQUIRED,

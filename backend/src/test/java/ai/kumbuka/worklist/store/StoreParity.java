@@ -44,11 +44,13 @@ public final class StoreParity {
      * draft workspace of the fields (V5) stands against the one table of the
      * dispatch draft that holds the values of a draft's fields; `draft` itself
      * and its other children hold the title, criteria and texts of a draft and
-     * have no counterpart.
+     * have no counterpart. The acts on the schema of an item type (V6) stand
+     * against the acts on a definition version.
      */
     public static final Map<String, String> PAIRS = pairs(
         "item_type", "selector",
         "type_schema_version", "definition_version",
+        "item_type_act", "definition_act",
         "item_act", "act",
         "control_field", "control_field",
         "enumeration", "enumeration",
@@ -74,6 +76,7 @@ public final class StoreParity {
         "worklist", "dispatch",
         "item_type", "selector",
         "type_schema_version", "definition_version",
+        "item_type_act", "definition_act",
         "item_act", "act",
         "item_field_list_element", "field_list_element",
         "item_field_list", "field_list",
