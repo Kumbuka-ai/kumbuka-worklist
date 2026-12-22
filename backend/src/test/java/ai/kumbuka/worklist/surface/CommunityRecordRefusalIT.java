@@ -16,6 +16,9 @@ import ai.kumbuka.worklist.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
+import io.restassured.config.HttpClientConfig;
+import io.restassured.config.RestAssuredConfig;
+import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.jspecify.annotations.Nullable;
@@ -27,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -36,7 +40,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * REST and over MCP as {@code CONTRACT_FIELD_MISTYPED} at the entry, by its
  * position, naming no name the caller sent, and writes nothing. A {@code
  * parent} that names no earlier entry is a refusal of the form, at its path,
- * in every build.
+ * in every build, and so is a decimal beyond every position, read from the
+ * wire without being expanded. A draft answers every value whose name no
+ * field in force declares as written, the community filter's answer to the
+ * question it is asked about such a value.
  *
  * <p>Against the real database under the runtime role, with the community
  * defaults of the three replaceable parts; every expectation is a literal
@@ -147,6 +154,76 @@ class CommunityRecordRefusalIT {
             assertThat(overMcp.asString()).doesNotContain(SENT);
         }
         assertThat(StoreRows.counts()).as("nothing was written").isEqualTo(before);
+    }
+
+    /**
+     * A parent sent as the JSON number {@code 1e999999999}, a few bytes on the
+     * wire and a billion digits as a whole number, is refused at its path at
+     * once, and nothing is written.
+     */
+    @Test
+    void k2_a_parent_beyond_every_position_on_the_wire_is_argument_invalid() {
+        String body = "{\"type\":\"" + TYPE + "\",\"fields\":{\"schema\":["
+            + "{\"name\":\"holder\",\"type\":\"text\"},"
+            + "{\"name\":\"" + SENT + "\",\"type\":\"text\",\"parent\":1e999999999}],"
+            + "\"enumerations\":[]}}";
+        Map<String, Long> before = StoreRows.counts();
+        Response refused = given()
+            .config(RestAssuredConfig.config().httpClient(HttpClientConfig.httpClientConfig()
+                .setParam("http.socket.timeout", 20_000)))
+            .contentType(ContentType.JSON).body(body)
+            .post("/api/" + slug + "/item:define");
+        assertThat(refused.statusCode()).as(refused.asString()).isEqualTo(400);
+        assertThat(refused.jsonPath().getString("reason")).isEqualTo("ARGUMENT_INVALID");
+        assertThat(refused.jsonPath().getList("data.offenders", String.class))
+            .containsExactly("fields.schema[1].parent");
+        assertThat(refused.asString()).doesNotContain(SENT).doesNotContain("999999999");
+        assertThat(StoreRows.counts()).as("nothing was written").isEqualTo(before);
+    }
+
+    /**
+     * Under the community filter a draft answers every value as written whose
+     * name the version in force of its type does not declare: without a type,
+     * under a type without a version in force, and after a change of the type
+     * to one that does not declare the name.
+     */
+    @Test
+    void r2_a_draft_answers_every_value_no_field_in_force_declares_as_written() {
+        ControlFields.inForce(slug, "memo", Map.of("schema",
+            List.of(ControlFields.field("summary", "text", false, false, null)),
+            "enumerations", List.of()));
+        Map<String, Object> values = Map.of("summary", "plain",
+            "contacts", List.of(Map.of("name", "Ada")), "loose_note", "as written");
+
+        for (String type : new String[] {null, TYPE}) {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("title", "a draft");
+            if (type != null) {
+                body.put("type", type);
+            }
+            body.put("values", values);
+            Response created = given().contentType(ContentType.JSON).body(body)
+                .post("/api/" + slug + "/" + Selector.ITEM);
+            assertThat(created.statusCode()).as(created.asString()).isEqualTo(201);
+            assertThat(created.jsonPath().getMap("fields.values")).as("type %s", type)
+                .isEqualTo(values);
+            String path = "/api/" + slug + "/" + Selector.ITEM + "/" + number(created);
+            Response read = given().get(path);
+            assertThat(read.jsonPath().getMap("fields.values")).as("type %s: the read", type)
+                .isEqualTo(values);
+
+            Response retyped = given().contentType(ContentType.JSON)
+                .header("If-Match", "\"" + read.jsonPath().getString("conflict_token") + "\"")
+                .body(Map.of("type", "memo")).patch(path);
+            assertThat(retyped.statusCode()).as(retyped.asString()).isEqualTo(200);
+            assertThat(retyped.jsonPath().getMap("fields.values"))
+                .as("type %s changed to one declaring summary alone", type).isEqualTo(values);
+        }
+    }
+
+    private static String number(Response item) {
+        String address = item.jsonPath().getString("address");
+        return address.substring(address.lastIndexOf('/') + 1);
     }
 
     private static Map<String, Object> entry(String name, String type,

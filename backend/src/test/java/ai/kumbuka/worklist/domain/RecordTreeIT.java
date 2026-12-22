@@ -64,7 +64,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code history}, with no element projected and one query of the elements per
  * list; R3 a tree that does not fit stops the act and leaves no act and no row;
  * R4 the read of a draft through the filter, and its submit writing the value
- * the filter hides; R6 no row of the tree for another tenant. The listing
+ * the filter hides; K1 a value of a draft that no field in force declares,
+ * asked of the filter by its name and withheld where it says so; R6 no row of
+ * the tree for another tenant. The listing
  * refusals of K5 are measured here too, one test each. R5, the community
  * build, is {@code CommunityRecordRefusalIT}.
  */
@@ -86,6 +88,15 @@ class RecordTreeIT {
     private static final UUID SCOPE = UUID.fromString("0c0a11e5-0000-4000-8000-00000000cf27");
     private static final UUID TENANT = UUID.fromString(SubstrateDatabaseResource.TENANT_ID);
     private static final String DOSSIER = "dossier";
+
+    /** A type whose version in force declares {@code summary} alone. */
+    private static final String MEMO = "memo";
+
+    /** A type declared without a version in force. */
+    private static final String UNVERSIONED = "dossier-unversioned";
+
+    /** A name no version declares. */
+    private static final String LOOSE = "loose_note";
 
     /** The type of a field with members, as the enterprise part names it; test code only. */
     private static final String RECORD = "record";
@@ -134,6 +145,10 @@ class RecordTreeIT {
         workstreams.requireDefault(SCOPE);
         if (!inForce) {
             ControlFields.inForce(SLUG, DOSSIER, dossier());
+            ControlFields.inForce(SLUG, MEMO, Map.of("schema",
+                List.of(entry(SUMMARY, TEXT, false, null)), "enumerations", List.of()));
+            Response declared = ControlFields.declare(SLUG, UNVERSIONED);
+            assertThat(declared.statusCode()).as(declared.asString()).isEqualTo(200);
             inForce = true;
         }
         typeCheck.reset();
@@ -442,6 +457,88 @@ class RecordTreeIT {
     }
 
     // =======================================================================
+    // K1: a draft value no field in force declares
+    // =======================================================================
+
+    /**
+     * A value of a draft whose name the version in force of its type does not
+     * declare -- after a change of the type, without a type, and under a type
+     * without a version in force -- is asked of the filter by its name and
+     * whole value (REA-0019 D16), and a name the filter withholds is left out
+     * of the answer of an update, of the read over REST and MCP, and of a
+     * listing; a name it answers appears as written. A name the version
+     * declares is never asked so. The submit writes the real value.
+     */
+    @Test
+    void k1_a_draft_value_no_field_in_force_declares_is_asked_of_the_filter()
+            throws SQLException {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put(SUMMARY, "plain");
+        values.put(CONTACTS, sent().get(CONTACTS));
+        values.put(SITE, sent().get(SITE));
+        Response created = draft(DOSSIER, values);
+        assertThat(created.jsonPath().getMap("fields.values"))
+            .as("under the type that declares every name, each passes the filter as its field's")
+            .isEqualTo(values);
+        assertThat(readFilter.undeclaredCalls()).as("and none is asked as undeclared").isEmpty();
+
+        readFilter.reset();
+        Response retyped = patch(created, Map.of("type", MEMO));
+        assertThat(retyped.statusCode()).as(retyped.asString()).isEqualTo(200);
+        Map<String, Object> shown = Map.of(SUMMARY, "plain", SITE, sent().get(SITE));
+        assertThat(retyped.jsonPath().getMap("fields.values"))
+            .as("RED STATE expected before the core step: a value the version in force does not "
+                + "declare is answered as written. The answer of the change of the type")
+            .isEqualTo(shown);
+        assertThat(retyped.asString()).doesNotContain("Berlin");
+        assertThat(readFilter.undeclaredCalls())
+            .as("the filter is asked about the names the version does not declare, whole")
+            .containsOnly(new RecordReadFilter.Call(CONTACTS, sent().get(CONTACTS)),
+                new RecordReadFilter.Call(SITE, sent().get(SITE)));
+        assertThat(readFilter.calls()).extracting(RecordReadFilter.Call::field)
+            .as("and the name it declares passes as its field's").containsOnly(SUMMARY);
+        withheld("after a change of the type", created, shown);
+
+        Response back = patch(created, Map.of("type", DOSSIER));
+        assertThat(back.statusCode()).as(back.asString()).isEqualTo(200);
+        assertThat(back.jsonPath().getMap("fields.values"))
+            .as("the workspace kept the withheld value").isEqualTo(values);
+        Response submitted = given().contentType(ContentType.JSON)
+            .header("If-Match", "\"" + back.jsonPath().getString("conflict_token") + "\"")
+            .post(path(created) + ":submit");
+        assertThat(submitted.statusCode()).as(submitted.asString()).isEqualTo(200);
+        String act = acts(created.jsonPath().getString("fields.id")).get(0);
+        assertThat(elements(act).stream().filter(line -> line.startsWith(CONTACTS + " value")))
+            .as("the submit wrote the real value of the name withheld")
+            .containsExactly("contacts value name 0 0 text Ada",
+                "contacts value city 3 0 text Berlin", "contacts value name 5 0 text Bob");
+
+        Map<String, Object> loose = new LinkedHashMap<>();
+        loose.put(SUMMARY, "plain");
+        loose.put(CONTACTS, sent().get(CONTACTS));
+        loose.put(LOOSE, "as written");
+        Map<String, Object> looseShown = Map.of(SUMMARY, "plainer", LOOSE, "as written");
+        for (String type : new String[] {null, UNVERSIONED}) {
+            String what = type == null ? "without a type" : "under a type without a version";
+            Response held = draft(type, loose);
+            assertThat(held.jsonPath().getMap("fields.values")).as("%s: the create", what)
+                .isEqualTo(Map.of(SUMMARY, "plain", LOOSE, "as written"));
+            readFilter.reset();
+            Response updated = patch(held, Map.of("values", Map.of(SUMMARY, "plainer")));
+            assertThat(updated.statusCode()).as(updated.asString()).isEqualTo(200);
+            assertThat(updated.jsonPath().getMap("fields.values"))
+                .as("RED STATE expected before the core step: %s every value is answered as "
+                    + "written. The answer of an update", what)
+                .isEqualTo(looseShown);
+            assertThat(readFilter.undeclaredCalls()).extracting(RecordReadFilter.Call::field)
+                .as("%s every name is asked as undeclared", what)
+                .containsOnly(SUMMARY, CONTACTS, LOOSE);
+            assertThat(readFilter.calls()).as("%s none passes as a field's", what).isEmpty();
+            withheld(what, held, looseShown);
+        }
+    }
+
+    // =======================================================================
     // K5: the listing refusals, measured
     // =======================================================================
 
@@ -626,6 +723,56 @@ class RecordTreeIT {
     private static String path(Response item) {
         String address = item.jsonPath().getString("address");
         return collection() + "/" + address.substring(address.lastIndexOf('/') + 1);
+    }
+
+    /** A draft of the type given, or of none, with the values given. */
+    private static Response draft(@Nullable String type, Map<String, Object> values) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("title", "a draft");
+        if (type != null) {
+            body.put("type", type);
+        }
+        body.put("values", values);
+        Response created = given().contentType(ContentType.JSON).body(body).post(collection());
+        assertThat(created.statusCode()).as(created.asString()).isEqualTo(201);
+        return created;
+    }
+
+    /** An update of the fields given, under the current conflict token. */
+    private static Response patch(Response item, Map<String, Object> fields) {
+        String token = given().get(path(item)).jsonPath().getString("conflict_token");
+        return given().contentType(ContentType.JSON)
+            .header("If-Match", "\"" + token + "\"")
+            .body(fields)
+            .patch(path(item));
+    }
+
+    /**
+     * The read over REST and MCP and a listing answer the values given, and
+     * none of the value withheld.
+     */
+    private static void withheld(String what, Response item, Map<String, Object> shown) {
+        Response read = given().get(path(item));
+        assertThat(read.statusCode()).as(read.asString()).isEqualTo(200);
+        assertThat(read.jsonPath().getMap("fields.values")).as("%s: the read", what)
+            .isEqualTo(shown);
+        assertThat(read.asString()).as("%s: the read", what).doesNotContain("Berlin");
+
+        Map<String, Object> overMcp = Mcp.answer(Mcp.call("worklist_read",
+            Map.of("address", item.jsonPath().getString("address"))));
+        assertThat(fieldsOf(overMcp).get("values")).as("%s: the read over MCP", what)
+            .isEqualTo(shown);
+
+        Response listed = given().queryParam("page_size", 200).get(collection());
+        assertThat(listed.statusCode()).as(listed.asString()).isEqualTo(200);
+        List<Map<String, Object>> objects = listed.jsonPath().getList("objects");
+        Object values = objects.stream()
+            .map(RecordTreeIT::fieldsOf)
+            .filter(fields -> item.jsonPath().getString("fields.id").equals(fields.get("id")))
+            .map(fields -> fields.get("values"))
+            .findFirst()
+            .orElseThrow();
+        assertThat(values).as("%s: the listing", what).isEqualTo(shown);
     }
 
     private static Response intake(Map<String, Object> values) {

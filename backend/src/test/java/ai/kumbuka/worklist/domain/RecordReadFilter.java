@@ -11,6 +11,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -18,7 +19,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * tree in the core and of the draft read (REA-0026 D26, REA-0019 S3): it
  * answers {@link #HIDDEN} in place of every value of the field {@link #FIELD},
  * passes every other value as it is, and records every value it was asked
- * about, with its field.
+ * about, with its field. Of a draft value no field in force declares, it
+ * withholds the one named {@link #WITHHELD}, answers every other as it is, and
+ * records each it was asked about, with its name (REA-0019 D16).
  *
  * <p>Test code only, and enabled by a test profile alone: an {@link
  * Alternative} without a priority.
@@ -33,11 +36,15 @@ public class RecordReadFilter implements ControlFieldReadFilter {
     /** What the double answers in place of a value of {@link #FIELD}. */
     static final String HIDDEN = "zz-hidden-by-the-filter";
 
+    /** The name whose draft value the double withholds where no field in force declares it. */
+    static final String WITHHELD = "contacts";
+
     /** One value the double was asked to filter. */
     record Call(String field, Object value) {
     }
 
     private final List<Call> calls = new CopyOnWriteArrayList<>();
+    private final List<Call> undeclared = new CopyOnWriteArrayList<>();
 
     @Override
     public Object answered(ControlField field, String caller, Object value) {
@@ -45,12 +52,23 @@ public class RecordReadFilter implements ControlFieldReadFilter {
         return FIELD.equals(field.name) ? HIDDEN : value;
     }
 
+    public Optional<Object> answeredUndeclared(String caller, String name, Object value) {
+        undeclared.add(new Call(name, value));
+        return WITHHELD.equals(name) ? Optional.empty() : Optional.of(value);
+    }
+
     /** Every value asked about since the last reset, in the order asked. */
     List<Call> calls() {
         return List.copyOf(calls);
     }
 
+    /** Every draft value no field in force declares asked about since the last reset. */
+    List<Call> undeclaredCalls() {
+        return List.copyOf(undeclared);
+    }
+
     void reset() {
         calls.clear();
+        undeclared.clear();
     }
 }

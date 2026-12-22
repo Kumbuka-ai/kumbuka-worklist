@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +20,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * The form of {@code parent} on an entry of {@code fields.schema} (REA-0027
@@ -61,6 +63,35 @@ class SchemaFormParentTest {
                 .isEqualTo(WorklistException.Reason.ARGUMENT_INVALID);
             assertThat(thrown.offenders()).containsExactly("fields.schema[1].parent");
         }
+    }
+
+    /**
+     * A decimal whose magnitude cannot be a position of the list is refused at
+     * the path of its parent without being expanded into its digits: {@code
+     * 1E+999999999} is a few bytes on the wire and a billion digits as a whole
+     * number, beyond the range of a {@code BigInteger}, and {@code 1E+100000000}
+     * a hundred million digits within it. A decimal with scale 0 that is a
+     * position is still taken.
+     */
+    @Test
+    void a_decimal_parent_beyond_every_position_is_refused_without_expanding_it() {
+        for (String parent : List.of("1E+100000000", "1E+999999999",
+                "-1E+999999999", "1E+10")) {
+            WorklistException thrown = assertTimeoutPreemptively(Duration.ofSeconds(1), () ->
+                catchThrowableOfType(WorklistException.class, () ->
+                    SchemaForm.read(version(entry("holder", "text", null), entry(SENT, "text",
+                        new BigDecimal(parent))))), "parent " + parent + " is read at once");
+            assertThat(thrown).as("parent %s", parent).isNotNull();
+            assertThat(thrown.reason()).as("parent %s", parent)
+                .isEqualTo(WorklistException.Reason.ARGUMENT_INVALID);
+            assertThat(thrown.offenders()).as("parent %s", parent)
+                .containsExactly("fields.schema[1].parent");
+        }
+
+        SchemaDraft read = SchemaForm.read(version(entry("site", "record", null),
+            entry("visits", "record", 0), entry("day", "date", new BigDecimal("1E+0"))));
+        assertThat(read.schema()).extracting(SchemaDraft.Entry::parent)
+            .as("1E+0 at position 2 is the position 1").containsExactly(null, 0, 1);
     }
 
     @Test
