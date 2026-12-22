@@ -22,6 +22,8 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -42,7 +44,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * </ul>
  *
  * <p>A changed copy, a missing one or an extra file of any name in either
- * directory fails.
+ * directory or in any of its subdirectories fails: Flyway searches a location
+ * with its subdirectories, so a file there would be applied. A file is named
+ * by its path relative to the pinned directory, with {@code /} as separator.
  */
 class TemplateLinePinTest {
 
@@ -98,6 +102,23 @@ class TemplateLinePinTest {
             .hasMessageContaining("extra.txt");
     }
 
+    /**
+     * The red probe for subdirectories: a file in a subdirectory with the name
+     * and the content of a pinned one fails the pin, named by its relative path.
+     */
+    @Test
+    void a_file_in_a_subdirectory_fails_the_pin(@TempDir Path directory) throws Exception {
+        byte[] content = "SELECT 1;\n".getBytes(StandardCharsets.UTF_8);
+        Files.write(directory.resolve("V1__one.sql"), content);
+        Files.createDirectory(directory.resolve("more"));
+        Files.write(directory.resolve("more").resolve("V1__one.sql"), content);
+        Map<String, String> pins = Map.of("V1__one.sql", blobHash(content));
+
+        assertThatThrownBy(() -> assertPinned(directory, pins))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("more/V1__one.sql");
+    }
+
     @Test
     void the_blob_hash_is_the_one_git_computes() throws Exception {
         // git hash-object of a file holding "hello\n".
@@ -112,12 +133,15 @@ class TemplateLinePinTest {
         assertPinned(Path.of(URI.create(url.toString())), pins);
     }
 
-    /** Every regular file of the directory, whatever its ending, against the pins. */
+    /**
+     * Every regular file of the directory and its subdirectories, whatever its
+     * ending, keyed by its path relative to the directory, against the pins.
+     */
     private static void assertPinned(Path directory, Map<String, String> pins)
             throws IOException, NoSuchAlgorithmException {
         Map<String, String> found = new LinkedHashMap<>();
         for (Path file : files(directory)) {
-            found.put(file.getFileName().toString(), blobHash(Files.readAllBytes(file)));
+            found.put(relativeName(directory, file), blobHash(Files.readAllBytes(file)));
         }
         assertThat(found)
             .as("the files under %s and their git blob hashes", directory)
@@ -125,9 +149,15 @@ class TemplateLinePinTest {
     }
 
     private static List<Path> files(Path directory) throws IOException {
-        try (var files = Files.list(directory)) {
+        try (var files = Files.walk(directory)) {
             return files.filter(Files::isRegularFile).sorted().toList();
         }
+    }
+
+    private static String relativeName(Path directory, Path file) {
+        return StreamSupport.stream(directory.relativize(file).spliterator(), false)
+            .map(Path::toString)
+            .collect(Collectors.joining("/"));
     }
 
     /** The git blob hash: SHA-1 over {@code "blob <length>\0"} and the bytes. */
