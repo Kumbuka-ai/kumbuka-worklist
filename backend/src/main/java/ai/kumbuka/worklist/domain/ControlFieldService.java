@@ -583,9 +583,9 @@ public class ControlFieldService {
                 }
                 yield true;
             }
-            case CheckedNode.Members record -> given instanceof CheckedNode.Members other
-                && record.members().keySet().equals(other.members().keySet())
-                && record.members().entrySet().stream().allMatch(member -> {
+            case CheckedNode.Members heldMembers -> given instanceof CheckedNode.Members other
+                && heldMembers.members().keySet().equals(other.members().keySet())
+                && heldMembers.members().entrySet().stream().allMatch(member -> {
                     CheckedNode sent = other.members().get(member.getKey());
                     return sent != null && same(member.getValue(), sent);
                 });
@@ -613,9 +613,9 @@ public class ControlFieldService {
             case CheckedNode.Items list -> list.items().stream()
                 .map(node -> answered(version, node))
                 .toList();
-            case CheckedNode.Members record -> {
+            case CheckedNode.Members sent -> {
                 Map<String, Object> members = new LinkedHashMap<>();
-                record.members().forEach((name, node) ->
+                sent.members().forEach((name, node) ->
                     members.put(name, answered(version, node)));
                 yield members;
             }

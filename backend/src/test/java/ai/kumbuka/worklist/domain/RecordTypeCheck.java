@@ -73,13 +73,13 @@ public class RecordTypeCheck implements ControlFieldTypeCheck {
         }
         if (declaration.many) {
             return new CheckedNode.Items(((List<?>) value).stream()
-                .map(item -> record(version, declaration, item))
+                .map(item -> recordOf(version, declaration, item))
                 .toList());
         }
-        return record(version, declaration, value);
+        return recordOf(version, declaration, value);
     }
 
-    private CheckedNode record(DeclaredVersion version, ControlField declaration, Object value) {
+    private CheckedNode recordOf(DeclaredVersion version, ControlField declaration, Object value) {
         Map<?, ?> sent = (Map<?, ?>) value;
         Map<String, CheckedNode> members = new LinkedHashMap<>();
         for (ControlField member : membersOf(version, declaration)) {

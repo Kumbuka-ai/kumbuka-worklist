@@ -92,20 +92,8 @@ final class SchemaForm {
         List<SchemaDraft.Entry> read = new ArrayList<>();
         List<Map<String, Object>> added = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
-            String at = FIELDS + SCHEMA + "[" + i + "]";
             Map<?, ?> entry = entries.get(i);
-            Integer parent = parent(at + "." + PARENT, entry.get(PARENT), i);
-            String name = name(at + "." + NAME, entry.get(NAME),
-                names.computeIfAbsent(parent == null ? TOP : parent, key -> new HashSet<>()));
-            String type = text(at + "." + TYPE, entry.get(TYPE));
-            String enumeration = optionalText(at + "." + ENUMERATION, entry.get(ENUMERATION));
-            if (ControlField.CHOICE.equals(type) != (enumeration != null)
-                    || enumeration != null && !declared.contains(enumeration)) {
-                throw invalid(at + "." + ENUMERATION);
-            }
-            boolean many = flag(at + "." + MANY, entry.get(MANY));
-            boolean required = flag(at + "." + REQUIRED, entry.get(REQUIRED));
-            read.add(new SchemaDraft.Entry(name, type, enumeration, many, required, parent));
+            read.add(entry(i, entry, declared, names));
             Map<String, Object> beyond = new LinkedHashMap<>();
             entry.forEach((member, value) -> {
                 if (value != null && !FIELD_MEMBERS.contains(String.valueOf(member))) {
@@ -115,6 +103,31 @@ final class SchemaForm {
             added.add(beyond);
         }
         return new SchemaDraft(read, enumerations, added);
+    }
+
+    /**
+     * The entry at a position of the schema, read: its parent an earlier
+     * position, its name once under that parent, its enumeration one the
+     * version declares where it is a choice and only there.
+     *
+     * @param declared the names of the enumerations of the version
+     * @param names    the names taken so far, by the position of their parent
+     */
+    private static SchemaDraft.Entry entry(int position, Map<?, ?> entry, Set<String> declared,
+                                           Map<Integer, Set<String>> names) {
+        String at = FIELDS + SCHEMA + "[" + position + "]";
+        Integer parent = parent(at + "." + PARENT, entry.get(PARENT), position);
+        String name = name(at + "." + NAME, entry.get(NAME),
+            names.computeIfAbsent(parent == null ? TOP : parent, key -> new HashSet<>()));
+        String type = text(at + "." + TYPE, entry.get(TYPE));
+        String enumeration = optionalText(at + "." + ENUMERATION, entry.get(ENUMERATION));
+        if (ControlField.CHOICE.equals(type) != (enumeration != null)
+                || enumeration != null && !declared.contains(enumeration)) {
+            throw invalid(at + "." + ENUMERATION);
+        }
+        boolean many = flag(at + "." + MANY, entry.get(MANY));
+        boolean required = flag(at + "." + REQUIRED, entry.get(REQUIRED));
+        return new SchemaDraft.Entry(name, type, enumeration, many, required, parent);
     }
 
     /** The enumerations: each name once and in the grammar, each value once and bounded. */
