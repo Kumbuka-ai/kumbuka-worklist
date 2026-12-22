@@ -208,7 +208,8 @@ final class SchemaForm {
             case Integer number -> BigInteger.valueOf(number);
             case Long number -> BigInteger.valueOf(number);
             case BigInteger number -> number;
-            case BigDecimal number when number.scale() <= 0 -> number.toBigInteger();
+            case BigDecimal number when number.scale() <= 0 && withinPositions(number, position)
+                -> number.toBigInteger();
             default -> null;
         };
         if (whole == null || whole.signum() < 0
@@ -218,7 +219,16 @@ final class SchemaForm {
         return whole.intValueExact();
     }
 
-    private static String text(String at, @Nullable Object given) {
+    /**
+     * Whether a decimal lies from 0 below the position, compared without
+     * expanding it: {@code 1E+999999999} is a few bytes on the wire and a
+     * billion digits as a whole number.
+     */
+    private static boolean withinPositions(BigDecimal number, int position) {
+        return number.signum() >= 0 && number.compareTo(BigDecimal.valueOf(position)) < 0;
+    }
+
+        private static String text(String at, @Nullable Object given) {
         if (given == null) {
             throw new WorklistException(WorklistException.Reason.ARGUMENT_MISSING, List.of(at));
         }
