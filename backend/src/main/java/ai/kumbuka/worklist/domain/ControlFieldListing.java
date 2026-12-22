@@ -52,7 +52,8 @@ import java.util.UUID;
  * view accepts, the declared fields among them, never the name sent -- a name
  * declared only as a member of a record is such a name, and no member is
  * among the names accepted; a value no declaring field can read is {@code
- * ARGUMENT_INVALID} naming {@code filter.fields.<name>}, and a field with
+ * ARGUMENT_INVALID} naming {@code filter.fields.<name>} -- a number the store's
+ * NUMERIC cannot hold is read by no field of the type number -- and a field with
  * members declared under it reads none, since nothing of a record is
  * projected (REA-0027 D5); a sort by a field a version marks many is {@code
  * SORT_UNDECLARED} naming {@code sort} and the field, and a sort by a name
@@ -242,9 +243,14 @@ public class ControlFieldListing {
             ? Optional.of(Boolean.valueOf((String) value)) : Optional.empty();
     }
 
+    /**
+     * A number as a field of the type number reads it: an exact decimal the
+     * store's NUMERIC can hold, decided before it is ever written out in its
+     * digits ({@link TypedValue#numeric}); empty for any other value.
+     */
     private static Optional<BigDecimal> number(Object value) {
         try {
-            return switch (value) {
+            Optional<BigDecimal> read = switch (value) {
                 case BigDecimal exact -> Optional.of(exact);
                 case BigInteger whole -> Optional.of(new BigDecimal(whole));
                 case Integer whole -> Optional.of(BigDecimal.valueOf(whole));
@@ -253,6 +259,7 @@ public class ControlFieldListing {
                 case String digits -> Optional.of(new BigDecimal(digits.strip()));
                 default -> Optional.empty();
             };
+            return read.flatMap(TypedValue::numeric);
         } catch (NumberFormatException notANumber) {
             return Optional.empty();
         }

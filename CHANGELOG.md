@@ -141,6 +141,14 @@ repository root for the full licence text.
   `fields.schema[<i>].parent` without being expanded into its digits; it was
   expanded first, and such a value ended in an internal error or held the call
   while a number of up to a billion digits was built.
+- **A filter by a number beyond what the store holds is refused at once.** A
+  value of `filter.fields.<name>` that is a number with more than 131,072
+  digits before the point or 16,383 after it, such as `1e100000000` or
+  `1e-100000000`, as a JSON number or as text, is read by no field of the
+  type number and, where no other field reads it, refused as
+  `ARGUMENT_INVALID` at `filter.fields.<name>` before it is written out in its
+  digits; it was written out first. A number within the bound keeps its
+  filter and its cursor.
 - **A draft answers its values through the read filter.** The values of an
   item in phase draft whose names the version in force of its type declares
   are answered through the read filter, as the values of a submitted item

@@ -47,10 +47,6 @@ public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
     /** A value of the type secret_ref: the name of a secret, never resolved (DEC-0060/C8). */
     private static final Pattern SECRET_REF = Pattern.compile("[A-Za-z0-9._/:-]{1,255}");
 
-    /** The most digits before and after the decimal point the store's NUMERIC holds. */
-    private static final int NUMERIC_INTEGER_DIGITS = 131_072;
-    private static final int NUMERIC_FRACTION_DIGITS = 16_383;
-
     @Override
     public List<FieldRefusal> refusals(DeclaredVersion version, List<FieldContract> contract,
                                        Map<String, Object> values) {
@@ -202,12 +198,7 @@ public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
         } else {
             return Optional.empty();
         }
-        if (decimal.signum() == 0 && decimal.scale() < 0) {
-            decimal = decimal.setScale(0);
-        }
-        return decimal.precision() - (long) decimal.scale() <= NUMERIC_INTEGER_DIGITS
-                && decimal.scale() <= NUMERIC_FRACTION_DIGITS
-            ? Optional.of(decimal) : Optional.empty();
+        return TypedValue.numeric(decimal);
     }
 
     /** A calendar day, written {@code yyyy-MM-dd}. */
