@@ -883,7 +883,7 @@ public final class SurfaceDeclaration {
             "fields\\.values\\.[a-z][a-z0-9_]{0,62}",
             "fields\\.[a-z][a-z0-9_]{0,62}",
             "filter\\.fields\\.[a-z][a-z0-9_]{0,62}",
-            "fields\\.schema(\\[\\d+](\\.(name|type|enumeration|many|required))?)?",
+            "fields\\.schema(\\[\\d+](\\.(name|type|enumeration|many|required|parent))?)?",
             "fields\\.enumerations(\\[\\d+](\\.(name|values))?)?")
         .stream()
         .map(java.util.regex.Pattern::compile)

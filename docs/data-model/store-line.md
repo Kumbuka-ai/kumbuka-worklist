@@ -510,7 +510,7 @@ What a scope intends to do, one entry of it, addressed by its number in its scop
 | `milestone_number` | `bigint` | no | The milestone the item serves. |
 | `workstream_number` | `bigint` | yes | The body of work the item belongs to. |
 | `item_type_id` | `bigint` | no | The item type of the item; an item without a type carries no control fields. |
-| `type_schema_version_id` | `bigint` | no | The schema version of the type of the item, taken at submit or intake and kept; a draft carries none. |
+| `type_schema_version_id` | `bigint` | no | The schema version of the type of the item, taken at submit or intake and kept when a later version of the type is put in force; a change of the type of an open item sets the version in force of the new type, or none; a draft carries none. |
 | `creator` | `text` | no | The subject that created the item. |
 | `contributor` | `jsonb` | no | The subjects that contributed to the item, as a JSON array. |
 | `parent_number` | `bigint` | no | The item this item is a part of. |

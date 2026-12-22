@@ -28,8 +28,10 @@ import java.util.regex.Pattern;
  * <p>Written by {@code define} and never changed: the store grants SELECT
  * and INSERT on the table and nothing else, and the mapping is immutable.
  * The store carries the structure of a record ({@code parent_field_id}) in
- * every build; the community build writes no member and refuses the
- * enterprise types record and versioned_ref at {@code define}.
+ * every build, and {@code define} writes it from {@code parent} where the type
+ * check of the build admits it (REA-0027 D7, D22); the community build admits
+ * no field with a parent and refuses the enterprise types record and
+ * versioned_ref at {@code define}.
  */
 @Entity
 @Immutable
@@ -79,7 +81,7 @@ public class ControlField extends TenantScoped {
     @Column(name = "many", nullable = false, updatable = false)
     public boolean many;
 
-    /** The record the field is a member of; absent at the top, and in every field of this build. */
+    /** The record the field is a member of, declared before it; absent at the top. */
     @Column(name = "parent_field_id", updatable = false)
     public @Nullable Long parentFieldId;
 

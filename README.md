@@ -240,7 +240,7 @@ alone holds:
 | Verb | Arguments | What it does |
 |---|---|---|
 | `type_declare` | `name` | Declares an item type by its name: lowercase words joined by a hyphen, at most 200 characters. An item type comes into being by this call alone, never by `define` or by use; a name the scope declares already is answered with the type as it stands, and nothing is written. Withdrawing an item type is not built. |
-| `define` | `type`, `fields` | Writes a complete version of the schema as a draft, at the next number of the type. `fields.schema` lists the control fields, each with `name` (a lowercase letter, then up to 62 lowercase letters, digits and underscores; once per version), `type` (one of the table below), `enumeration` (for a `choice`, and only there, the name of an enumeration of the version), and the marks `many` and `required`, both `false` where left out. `fields.enumerations` lists the enumerations, each with `name` and `values`, texts of 1 to 200 characters, each once. A version is never changed; a newer version takes its place. |
+| `define` | `type`, `fields` | Writes a complete version of the schema as a draft, at the next number of the type. `fields.schema` lists the control fields, each with `name` (a lowercase letter, then up to 62 lowercase letters, digits and underscores; once among the fields of one parent in a version, the top included), `type` (one of the table below), `enumeration` (for a `choice`, and only there, the name of an enumeration of the version), the marks `many` and `required`, both `false` where left out, and `parent`, the position from 0 of an earlier entry of the same list whose member the field is, which the community edition refuses (see *What the community edition does not carry*). `fields.enumerations` lists the enumerations, each with `name` and `values`, texts of 1 to 200 characters, each once. A version is never changed; a newer version takes its place. |
 | `activate` | `type`, `version` | Puts a draft in force and takes the version in force before it out of force, at one instant. It is the act of a person: a caller whose token does not name a human identity (claim `identity_kind`) is refused with `ROLE_INSUFFICIENT`. A version that is or was in force is refused with `TRANSITION_REFUSED`, its state (`active` or `retired`) under `data.state`. |
 
 A type or a version the scope does not hold is `NOT_FOUND`, and a call at
@@ -248,11 +248,14 @@ another view is `VERB_UNCARRIED`. `define` and `activate` answer the version
 with its `type`, `version`, `state`, `schema` and `enumerations`; the
 administration surface reads every version of every type under `types`.
 
-**An item keeps the version it was submitted under.** It takes the version
-in force of its type at its submit, or at its intake (a REST `create` with
-`?submit=true`), and answers its number as `fields.schema_version`; a version
-put in force later binds only the items submitted after it. An item of no
-type, or of a type without a version in force, carries no control field.
+**An item keeps the version it was submitted under while it keeps its
+type.** It takes the version in force of its type at its submit, or at its
+intake (a REST `create` with `?submit=true`), and answers its number as
+`fields.schema_version`; a later version of the same type put in force binds
+only the items submitted after it. A change of the type, which an open item
+alone takes, gives the item the version in force of its new type, or none
+where the new type has none in force. An item of no type, or of a type
+without a version in force, carries no control field.
 
 <details>
 <summary><b>The types of a control field</b></summary>
@@ -305,7 +308,13 @@ last held.
 **Reading.** `read` and `query` answer `fields.type`, `fields.schema_version`
 and `fields.values`: in a draft the values as written, otherwise the value in
 force of every field of the item's version that an act wrote. A field never
-written is left out; an empty list in force is answered as `[]`. Reading the
+written is left out; an empty list in force is answered as `[]`. Every value
+passes through the read filter (see the replaceable parts below): in a draft,
+a value whose name the version in force of the item's type declares as that
+field's, and any other value -- every value, where the item has no type or
+its type no version in force -- by its name, left out of `fields.values`
+where the filter withholds it. The community filter answers every value as
+it stands. Reading the
 control fields needs the read permission of the item, `worklist.view.read`.
 
 **Filtering.** A listing of items takes `fields.<name>` in its `filter`
@@ -316,7 +325,9 @@ of one value, and is held by the list in force of a field marked `many`. An
 item whose version declares no such field, or holds no value of it, does not
 match. A name no version of an item type of the scope declares is
 `PREDICATE_UNKNOWN`; a value no declaring field can read is `ARGUMENT_INVALID`
-naming `filter.fields.<name>`.
+naming `filter.fields.<name>`. A number with more digits before or after the
+point than a `number` holds is read by no field of that type, and is refused
+before it is written out in its digits.
 
 **Sorting.** `sort=fields.<name>` orders a listing of items by a control
 field, admitted only where every field of that name, in every version of
@@ -352,15 +363,16 @@ The four codes answer with HTTP 400:
 
 | Code | When |
 |---|---|
-| `CONTRACT_FIELD_UNDECLARED` | The write names a field the item's version does not declare, or the item carries no version; `data.offenders` lists the fields the version declares. At `define`: an entry of `fields.schema` with a member beyond `name`, `type`, `enumeration`, `many` and `required` whose value is not `null`, named by its position, `fields.schema[<i>]`; a member given as `null` counts as not sent. |
+| `CONTRACT_FIELD_UNDECLARED` | The write names a field the item's version does not declare, or the item carries no version; `data.offenders` lists the fields the version declares. At `define`: an entry of `fields.schema` with a member beyond `name`, `type`, `enumeration`, `many`, `required` and `parent` whose value is not `null`, named by its position, `fields.schema[<i>]`; a member given as `null` counts as not sent. |
 | `CONTRACT_FIELD_MISSING` | A required field has no value at the first act, or a write gives a required field an empty list. |
-| `CONTRACT_FIELD_MISTYPED` | A value is not of its field's type; one value for a field marked `many`, or a list for one that is not; a list of more than 1,000 elements, with a `null` element, or with a `choice` or a `ref` given twice. At `define`: an entry of a type this edition does not carry, named `fields.schema[<i>]`. |
+| `CONTRACT_FIELD_MISTYPED` | A value is not of its field's type; one value for a field marked `many`, or a list for one that is not; a list of more than 1,000 elements, with a `null` element, or with a `choice` or a `ref` given twice. At `define`: an entry of a type this edition does not carry, or one that carries `parent`, named `fields.schema[<i>]`. |
 | `CONTRACT_VALUE_UNENUMERATED` | The text given for a `choice` is no value of its enumeration. |
 
 A field `define` refuses in its form -- a name outside the grammar or given
 twice, an `enumeration` on a type other than `choice` or one the version does
-not declare, a mark that is no boolean -- is `ARGUMENT_INVALID` naming its
-path, such as `fields.schema[2].name`.
+not declare, a mark that is no boolean, a `parent` that is no position of an
+earlier entry -- is `ARGUMENT_INVALID` naming its path, such as
+`fields.schema[2].name` or `fields.schema[2].parent`.
 
 </details>
 
@@ -385,16 +397,21 @@ of the list elements, `item_field_list_element.parent_element_id`,
 `member_field_id` and `node_kind`, and `typed_field_id`, the column the
 database generates from `member_field_id` and `control_field_id`, through
 which the keys of an element point to the field that declares it (see
-[docs/data-model/store-line.md](docs/data-model/store-line.md)). The
-community edition never writes a parent field, a parent element or a member,
-and every element it writes carries the default `value` in `node_kind`; it
-reads `parent_field_id` only to find the fields at the top of a version, and
-does not use the structure of a record. `define` refuses the types
-`record` and `versioned_ref` with `CONTRACT_FIELD_MISTYPED`, and it does not
-know a member naming a parent field: an entry that carries one with a value
-other than `null` is refused with `CONTRACT_FIELD_UNDECLARED`, as every
-member beyond the five above is, and one given as `null` counts as not sent.
-No path of the community edition writes a parent field or a tree node.
+[docs/data-model/store-line.md](docs/data-model/store-line.md)). The core
+of the service uses it: `define` reads `parent` on an entry and writes the
+parent field of a member, and an act writes the value of a field with
+members as the tree of its list, one element of the kind `record` per
+record, `list` per member marked `many` and `value` per other member, and
+reads it back as the JSON value it was sent as -- where the type check of
+the build admits such a version. The community type check admits none:
+`define` refuses the types `record` and `versioned_ref` and an entry that
+carries `parent` with `CONTRACT_FIELD_MISTYPED`, a `parent` that is no
+position of an earlier entry with `ARGUMENT_INVALID` at its path in every
+build, and every member beyond the six above whose value is not `null` with
+`CONTRACT_FIELD_UNDECLARED`; a member given as `null` counts as not sent. So
+the community edition writes no parent field, no parent element and no
+member, and every element it writes carries the default `value` in
+`node_kind`.
 
 Three parts of the service are public interfaces in `ai.kumbuka.worklist.domain`,
 each with one community default, an application-scoped bean that a build
@@ -402,9 +419,9 @@ replaces with a CDI alternative with a priority:
 
 | Interface | Community default |
 |---|---|
-| `ControlFieldTypeCheck` | `CommunityControlFieldTypeCheck`: checks the values of every act that writes values -- the first act, an `update` of an open item or one in progress, a change of type -- and every `define` against the seven types above, lists of at most 1,000 elements, and no member beyond the five of a field whose value is not `null`. A write into a draft does not pass through it. |
+| `ControlFieldTypeCheck` | `CommunityControlFieldTypeCheck`: checks the values of every act that writes values -- the first act, an `update` of an open item or one in progress, a change of type -- and every `define` against the seven types above, lists of at most 1,000 elements, no `parent` on an entry, and no member beyond the six of a field whose value is not `null`. A write into a draft does not pass through it. |
 | `ControlFieldAdditionalStorage` | `CommunityControlFieldAdditionalStorage`: keeps nothing beyond the rows the service writes. |
-| `ControlFieldReadFilter` | `CommunityControlFieldReadFilter`: answers every value as it stands. |
+| `ControlFieldReadFilter` | `CommunityControlFieldReadFilter`: answers both questions the service asks with every value as it stands. `answered` is asked for every value under the declaration of its field; `answeredUndeclared`, with the caller, the name and the whole value, for a value of a draft whose name the version in force of the item's type does not declare at its top, and for every value of a draft without a type or whose type has no version in force; it answers the value or an empty `Optional`, which leaves the name out of `fields.values`. The service's own read of a draft at a submit and at a write is unfiltered. |
 
 ## The administration surface
 

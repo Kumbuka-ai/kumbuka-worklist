@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Optional;
 
 /**
  * One value of a control field in the type of its field, as the store holds
@@ -30,6 +31,27 @@ public record TypedValue(@Nullable Boolean booleanValue, @Nullable BigDecimal nu
 
     /** The longest text a text field takes, counted in code points as the store counts it. */
     public static final int TEXT_BOUND = 4096;
+
+    /** The most digits before the decimal point the store's NUMERIC holds. */
+    public static final int NUMERIC_INTEGER_DIGITS = 131_072;
+
+    /** The most digits after the decimal point the store's NUMERIC holds. */
+    public static final int NUMERIC_FRACTION_DIGITS = 16_383;
+
+    /**
+     * A decimal as the store's NUMERIC holds it, if it can: a zero written
+     * with a negative scale at scale 0, every other decimal as given; empty for
+     * one with more digits before or after the point than NUMERIC holds. Decided
+     * from its precision and scale alone, never by writing it out in its
+     * digits: {@code 1E+100000000} is a few bytes and a hundred million digits.
+     */
+    static Optional<BigDecimal> numeric(BigDecimal decimal) {
+        BigDecimal held = decimal.signum() == 0 && decimal.scale() < 0
+            ? decimal.setScale(0) : decimal;
+        return held.precision() - (long) held.scale() <= NUMERIC_INTEGER_DIGITS
+                && held.scale() <= NUMERIC_FRACTION_DIGITS
+            ? Optional.of(held) : Optional.empty();
+    }
 
     static TypedValue ofBoolean(boolean value) {
         return new TypedValue(value, null, null, null, null);

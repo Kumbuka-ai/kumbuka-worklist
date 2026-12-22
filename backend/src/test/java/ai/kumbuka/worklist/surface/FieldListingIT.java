@@ -22,13 +22,17 @@ import ai.kumbuka.worklist.tenancy.TenantContext;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
+import io.restassured.config.HttpClientConfig;
+import io.restassured.config.RestAssuredConfig;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
+import io.restassured.specification.RequestSpecification;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -80,6 +84,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * filter} and every sort by one as {@code SORT_UNDECLARED}: the cases that
  * filter or sort fail, those of an unknown name and of a sort by a list pass by
  * accident and are named as such in the return of the change.
+ *
+ * <p>A number no field of the type number can hold -- beyond the digits the
+ * store's NUMERIC holds before or after the point -- is read by none, and is
+ * refused before it is written out in its digits; a number it holds keeps its
+ * filter and its cursor, whatever its spelling.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -441,6 +450,95 @@ class FieldListingIT {
         assertThat(foreign.jsonPath().getString("reason"))
             .as("7.0 is the number 7 of alpha but another text of bravo: another request")
             .isEqualTo("CURSOR_FOREIGN");
+    }
+
+    // ====================================================================
+    // A number beyond what the store holds is read by no field
+    // ====================================================================
+
+    /**
+     * {@code 1e100000000}, {@code -1e100000000} and {@code 1e-100000000} are a
+     * few bytes on the wire and a hundred million digits written out; a field
+     * of the type number reads none of them, so each is refused as {@code
+     * ARGUMENT_INVALID} at {@code filter.fields.size}, as text over REST and
+     * as a JSON number over MCP, at once.
+     */
+    @Test
+    void a_number_beyond_what_the_store_holds_is_refused_at_once_naming_the_field() {
+        for (String literal : List.of("1e100000000", "-1e100000000", "1e-100000000")) {
+            long started = System.nanoTime();
+            Response rest = bounded().queryParam("filter.fields.size", literal)
+                .get(collection());
+            assertThat(rest.statusCode())
+                .as("RED STATE expected before the bound: %s over REST is written out in its "
+                    + "digits. %s", literal, rest.asString())
+                .isEqualTo(400);
+            assertThat(rest.jsonPath().getString("reason")).isEqualTo("ARGUMENT_INVALID");
+            assertThat(rest.jsonPath().getList("data.offenders", String.class))
+                .containsExactly("filter.fields.size");
+
+            Response mcp = bounded().contentType(ContentType.JSON)
+                .body("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":"
+                    + "{\"name\":\"worklist_query\",\"arguments\":{\"scope\":\"" + SLUG
+                    + "\",\"selector\":\"" + Selector.ITEM + "\",\"filter\":{\"fields.size\":"
+                    + literal + "}}}}")
+                .post("/mcp");
+            assertThat(mcp.statusCode()).as(mcp.asString()).isEqualTo(200);
+            assertThat(Mcp.reason(mcp)).as("%s as a JSON number over MCP: %s", literal,
+                mcp.asString()).isEqualTo("ARGUMENT_INVALID");
+            assertThat(mcpOffenders(mcp)).containsExactly("filter.fields.size");
+            assertThat((System.nanoTime() - started) / 1_000_000)
+                .as("%s is refused in bounded time, in milliseconds", literal)
+                .isLessThan(5_000L);
+        }
+    }
+
+    /**
+     * {@code 1e3}, {@code 1000} and {@code 1000.0} are one filter: the same
+     * items, the same cursor, and the cursor of one continues the others.
+     */
+    @Test
+    void a_number_the_store_holds_keeps_its_filter_and_its_cursor_in_every_spelling() {
+        UUID scope = UUID.randomUUID();
+        String slug = "bound-" + scope.toString().substring(0, 8);
+        SurfaceFixture.publishScope(slug, scope, "project", false);
+        open(scope);
+        ControlFields.inForce(slug, ALPHA, Schemas.version(Schemas.optional("size", "number")));
+        intake(slug, "T1", ALPHA, values("size", 1000));
+        intake(slug, "T2", ALPHA, values("size", 1000));
+        String path = "/api/" + slug + "/" + Selector.ITEM;
+
+        List<String> cursors = new ArrayList<>();
+        for (String spelling : List.of("1e3", "1000", "1000.0")) {
+            Response first = given().queryParam("filter.fields.size", spelling)
+                .queryParam("page_size", 1).get(path);
+            assertThat(first.statusCode()).as("%s: %s", spelling, first.asString())
+                .isEqualTo(200);
+            assertThat(first.jsonPath().getList("objects.fields.title", String.class))
+                .as(spelling).containsExactly("T1");
+            cursors.add(first.jsonPath().getString("next_cursor"));
+        }
+        assertThat(cursors).as("one cursor for the three spellings").doesNotContainNull()
+            .containsOnly(cursors.get(0));
+        for (String spelling : List.of("1e3", "1000", "1000.0")) {
+            Response next = given().queryParam("filter.fields.size", spelling)
+                .queryParam("page_size", 1).queryParam("after", cursors.get(0)).get(path);
+            assertThat(next.statusCode()).as("%s: %s", spelling, next.asString())
+                .isEqualTo(200);
+            assertThat(next.jsonPath().getList("objects.fields.title", String.class))
+                .as(spelling).containsExactly("T2");
+        }
+        Map<String, Object> overMcp = Mcp.answer(Mcp.call("worklist_query", Map.of(
+            "scope", slug, "selector", Selector.ITEM, "page_size", 1,
+            "filter", Map.of("fields.size", new BigDecimal("1E+3")), "after", cursors.get(0))));
+        assertThat(String.valueOf(overMcp.get("objects")))
+            .as("the cursor continues under the JSON number 1E+3 over MCP").contains("T2");
+    }
+
+    /** A request that gives up after 20 seconds without an answer. */
+    private static RequestSpecification bounded() {
+        return given().config(RestAssuredConfig.config().httpClient(
+            HttpClientConfig.httpClientConfig().setParam("http.socket.timeout", 20_000)));
     }
 
     // ====================================================================

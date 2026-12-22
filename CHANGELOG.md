@@ -86,7 +86,9 @@ repository root for the full licence text.
   23 verbs.
 - **Control fields on an item.** An item answers `fields.type`,
   `fields.schema_version`, the number of the version of its type's schema it
-  took at its submit or its intake and keeps, and `fields.values`, an object
+  took at its submit or its intake and keeps when a later version of that
+  type is put in force (a change of the type of an open item gives it the
+  version in force of the new type, or none), and `fields.values`, an object
   from field name to value. `create` and `update` write them in the same
   members: in a draft unchecked and without an act; at `submit` and at an
   intake as the first act, checked against the version in force; in an open
@@ -125,6 +127,39 @@ repository root for the full licence text.
   an exact decimal from its literal, never through binary floating point,
   and a decimal is answered as a JSON number in plain notation with its
   scale.
+- **`define` reads `parent`, and a name is unique under its parent.** An
+  entry of `fields.schema` may carry `parent`, the position from 0 of an
+  earlier entry of the same list that it is a member of; any other value is
+  refused as `ARGUMENT_INVALID` at `fields.schema[<i>].parent`. A name is
+  unique among the entries of one parent, the top included, where it was
+  unique in the whole list. The community edition refuses an entry with
+  `parent` as `CONTRACT_FIELD_MISTYPED` at `fields.schema[<i>]`, as it refuses
+  a type outside its catalogue; it answered such an entry as
+  `CONTRACT_FIELD_UNDECLARED`. Nothing else changes on its wire: it still
+  writes no member and refuses `record` and `versioned_ref`.
+- **A decimal `parent` beyond every position is refused at once.** A `parent`
+  sent as a decimal whose magnitude cannot be a position of the list, such as
+  `1e999999999`, is refused as `ARGUMENT_INVALID` at
+  `fields.schema[<i>].parent` without being expanded into its digits; it was
+  expanded first, and such a value ended in an internal error or held the call
+  while a number of up to a billion digits was built.
+- **A filter by a number beyond what the store holds is refused at once.** A
+  value of `filter.fields.<name>` that is a number with more than 131,072
+  digits before the point or 16,383 after it, such as `1e100000000` or
+  `1e-100000000`, as a JSON number or as text, is read by no field of the
+  type number and, where no other field reads it, refused as
+  `ARGUMENT_INVALID` at `filter.fields.<name>` before it is written out in its
+  digits; it was written out first. A number within the bound keeps its
+  filter and its cursor.
+- **A draft answers its values through the read filter.** The values of an
+  item in phase draft whose names the version in force of its type declares
+  are answered through the read filter, as the values of a submitted item
+  are. A value whose name the version does not declare, and every value of a
+  draft without a type or whose type has no version in force, is asked of the
+  read filter by its name, and left out of `fields.values` where the filter
+  withholds it. The community filter answers every value as it is, so nothing
+  changes in the community edition. A submit still writes the workspace as
+  written.
 
 ### Library
 
@@ -139,6 +174,28 @@ repository root for the full licence text.
   `FieldContract`, `FieldRefusal`, `ItemAct`, `SchemaDraft` and
   `TypedValue`. `WorklistPermission.SCHEMA_MANAGE` names the new permission.
 - **`AttributeDefinition` and `AttributeOption` are removed.**
+- **The type check hands over a tree.** `CheckedField` holds the value of a
+  field as a `CheckedNode` -- a value, the members of a record by their
+  declared names, or a list of nodes -- in place of a list of typed values;
+  `CheckedField(field, values)`, `value()` and `values()` stay for a field
+  without members. A build whose type check admits fields with members
+  (`parent` on an entry, which `SchemaDraft.Entry` now carries) hands over
+  their trees from `checked`; the core writes them as the elements of a list
+  of the act, one element of the kind record per record, list per member
+  marked many and value per other member, decided from the declaration and
+  never from a type name, reads them back as JSON objects and arrays, projects
+  none of them, and passes the whole value of the field to the read filter. A
+  tree that does not fit the declaration stops the act as an internal error
+  and writes nothing. `DeclaredVersion` answers `membersOf`, `hasMembers` and
+  `heldAsList`. No migration: the columns stand since V3 and V5.
+- **The read filter is asked about undeclared draft values.**
+  `ControlFieldReadFilter` has a second method, `answeredUndeclared(caller,
+  name, value)`, asked for every value of a draft whose name the version in
+  force of the item's type does not declare, and for every value of a draft
+  without a type or whose type has no version in force; it answers the value
+  to show or an empty `Optional` to withhold the name. A build that replaces
+  the filter implements it; `CommunityControlFieldReadFilter` answers every
+  value as it is.
 
 ### Documentation
 

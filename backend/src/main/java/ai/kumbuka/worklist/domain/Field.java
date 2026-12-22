@@ -248,7 +248,8 @@ public enum Field {
 
     /**
      * The number of the version of the schema of its type the item took at
-     * its submit or its intake; absent in a draft. Read-only.
+     * its submit or its intake, or at the last change of its type; absent in
+     * a draft. Read-only.
      */
     SCHEMA_VERSION("schema_version", Set.of(ITEM), Set.of()),
 

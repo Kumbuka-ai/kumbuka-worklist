@@ -27,7 +27,9 @@ import java.util.regex.Pattern;
  *
  * <p>No rule of the enterprise part stands here (ADR-0018/C12): a field of
  * another type, record and versioned_ref among them, is refused at {@code
- * define} and at every write, as a value no type of this build takes.
+ * define} and at every write, as a value no type of this build takes; so is a
+ * field with a parent at {@code define}, since this build carries no field
+ * with members.
  */
 @ApplicationScoped
 public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
@@ -44,10 +46,6 @@ public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
 
     /** A value of the type secret_ref: the name of a secret, never resolved (DEC-0060/C8). */
     private static final Pattern SECRET_REF = Pattern.compile("[A-Za-z0-9._/:-]{1,255}");
-
-    /** The most digits before and after the decimal point the store's NUMERIC holds. */
-    private static final int NUMERIC_INTEGER_DIGITS = 131_072;
-    private static final int NUMERIC_FRACTION_DIGITS = 16_383;
 
     @Override
     public List<FieldRefusal> refusals(DeclaredVersion version, List<FieldContract> contract,
@@ -88,7 +86,7 @@ public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
         List<DefinitionRefusal> refusals = new ArrayList<>();
         for (int i = 0; i < version.schema().size(); i++) {
             SchemaDraft.Entry field = version.schema().get(i);
-            if (!ControlField.COMMUNITY_TYPES.contains(field.type())) {
+            if (!ControlField.COMMUNITY_TYPES.contains(field.type()) || field.parent() != null) {
                 refusals.add(new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED, i));
             } else if (!version.added().get(i).isEmpty()) {
                 refusals.add(new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_UNDECLARED, i));
@@ -200,12 +198,7 @@ public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
         } else {
             return Optional.empty();
         }
-        if (decimal.signum() == 0 && decimal.scale() < 0) {
-            decimal = decimal.setScale(0);
-        }
-        return decimal.precision() - (long) decimal.scale() <= NUMERIC_INTEGER_DIGITS
-                && decimal.scale() <= NUMERIC_FRACTION_DIGITS
-            ? Optional.of(decimal) : Optional.empty();
+        return TypedValue.numeric(decimal);
     }
 
     /** A calendar day, written {@code yyyy-MM-dd}. */
