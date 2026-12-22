@@ -11,7 +11,9 @@ import io.quarkus.security.PermissionsAllowed;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -21,8 +23,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * was checked for, which an act of the call records: the one its declaration
  * names, read from it.
  *
- * <p>The literals are those of the permission catalogue for the doors whose
- * calls write an act, written here and not read from the class they check.
+ * <p>The literals are those of the permission catalogue, for the doors whose
+ * calls write an act and for the catalogue as a whole, and the number of the
+ * doors declared today, written here and not read from the class they check.
+ * The read by name is unambiguous only where every door declares one
+ * permission under a name no other door carries.
  */
 class ScopeEntrancePermissionTest {
 
@@ -40,20 +45,35 @@ class ScopeEntrancePermissionTest {
     }
 
     @Test
-    void every_door_hands_on_the_one_permission_it_declares() {
+    void every_door_declares_one_permission_of_the_catalogue_under_a_name_of_its_own() {
+        Set<String> catalogue = Set.of(
+            "worklist.view.read",
+            "worklist.item.create",
+            "worklist.item.update",
+            "worklist.item.withdraw",
+            "worklist.item.claim",
+            "worklist.item.accept",
+            "worklist.item.tag",
+            "worklist.plan.create",
+            "worklist.plan.update",
+            "worklist.plan.close",
+            "worklist.vocabulary.manage",
+            "worklist.schema.manage");
+        Set<String> names = new HashSet<>();
         int doors = 0;
         for (Method method : ScopeEntrance.class.getDeclaredMethods()) {
             PermissionsAllowed declaration = method.getAnnotation(PermissionsAllowed.class);
             if (declaration != null) {
                 doors++;
+                assertThat(names.add(method.getName()))
+                    .as("the name %s is the door of one method only", method.getName()).isTrue();
                 assertThat(declaration.value()).as("the door %s declares one permission",
                     method.getName()).hasSize(1);
-                assertThat(ScopeEntrance.declared(method.getName()))
-                    .as("the door %s", method.getName()).isEqualTo(declaration.value()[0]);
+                assertThat(catalogue).as("the permission the door %s declares", method.getName())
+                    .contains(declaration.value()[0]);
             }
         }
-        assertThat(doors).as("the entrance declares its doors; none found is a wrong read")
-            .isPositive();
+        assertThat(doors).as("the doors the entrance declares").isEqualTo(35);
     }
 
     @Test
