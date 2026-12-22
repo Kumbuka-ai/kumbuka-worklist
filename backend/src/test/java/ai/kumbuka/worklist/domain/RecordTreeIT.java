@@ -490,10 +490,11 @@ class RecordTreeIT {
                 + "declare is answered as written. The answer of the change of the type")
             .isEqualTo(shown);
         assertThat(retyped.asString()).doesNotContain("Berlin");
-        readFilter.reset();
         withheld("after a change of the type", created, shown);
+        readFilter.reset();
+        assertThat(given().get(path(created)).statusCode()).isEqualTo(200);
         assertThat(readFilter.undeclaredCalls())
-            .as("the reads under the new type ask the filter about the names its version does "
+            .as("a read under the new type asks the filter about the names its version does "
                 + "not declare, whole")
             .containsOnly(new RecordReadFilter.Call(CONTACTS, sent().get(CONTACTS)),
                 new RecordReadFilter.Call(SITE, sent().get(SITE)));
@@ -530,8 +531,9 @@ class RecordTreeIT {
                 .as("RED STATE expected before the core step: %s every value is answered as "
                     + "written. The answer of an update", what)
                 .isEqualTo(looseShown);
-            readFilter.reset();
             withheld(what, held, looseShown);
+            readFilter.reset();
+            assertThat(given().get(path(held)).statusCode()).isEqualTo(200);
             assertThat(readFilter.undeclaredCalls()).extracting(RecordReadFilter.Call::field)
                 .as("%s every name is asked as undeclared", what)
                 .containsOnly(SUMMARY, CONTACTS, LOOSE);
