@@ -106,15 +106,18 @@ public class ControlFieldListing {
     /**
      * Asks the read filter whether the caller may list by each control field
      * the call names (REA-0019 D15), before anything else of the listing is
-     * read: once per name, the names under {@code filter} in the order of the
-     * call, then the name in {@code sort}, a name at both places once, each
+     * read: once per name, the names under {@code filter} in the order the
+     * surface hands them over -- the order of the call over MCP; over REST the
+     * order of the framework's map of query parameters -- then the name in
+     * {@code sort}, a name at both places once, each
      * with every declaration of the name at the top of a schema and the facts
      * of the call. A name under {@code filter} no version declares there is
      * refused first, as {@link #matches} refuses it, and nothing is asked; a
      * name in {@code sort} no version declares there is asked nothing and
      * left to {@link #sortedBy}.
      *
-     * @param fields    the names under {@code filter}, in the order of the call
+     * @param fields    the names under {@code filter}, in the order the surface hands
+     *                  them over
      * @param sortField the name in {@code sort}; absent where the sort names no field
      * @throws WorklistException {@code PREDICATE_UNKNOWN} for a name under
      *         {@code filter} no version declares; {@code LISTING_REFUSED} for the

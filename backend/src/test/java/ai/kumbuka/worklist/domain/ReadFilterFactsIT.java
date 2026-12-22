@@ -339,7 +339,7 @@ class ReadFilterFactsIT {
     // ====================================================================
 
     @Test
-    void r3_of_two_fields_the_one_refused_is_named_and_both_are_asked_in_the_order_sent() {
+    void r3_of_two_fields_the_one_refused_is_named_and_over_mcp_both_are_asked_in_the_order_sent() {
         filter.refuse("guarded");
         Map<String, Object> sent = new LinkedHashMap<>();
         sent.put("fields.note", "n");
@@ -360,7 +360,9 @@ class ReadFilterFactsIT {
         assertThat(rest.jsonPath().getList("data.offenders", String.class))
             .containsExactly("filter.fields.guarded");
         assertThat(filter.listingCalls()).extracting(ListingReadFilter.Listing::name)
-            .as("both asked over REST").containsExactlyInAnyOrder("note", "guarded");
+            .as("both asked over REST, in the order of the framework's map of query "
+                + "parameters, which keeps no order of the query string")
+            .containsExactlyInAnyOrder("note", "guarded");
 
         filter.reset();
         filter.refuse("guarded");

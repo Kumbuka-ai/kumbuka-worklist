@@ -198,6 +198,10 @@ class CommunityDefaultsIT {
         continued.put("filter.status", "no_such_status");
         continued.put("after", cursor);
         assertRefused(continued, "CURSOR_FOREIGN", List.of("after"));
+
+        continued.remove("filter.status");
+        continued.put("sort", "fields.tags");
+        assertRefused(continued, "CURSOR_FOREIGN", List.of("after"));
     }
 
     private static void assertRefused(Map<String, Object> query, String reason,

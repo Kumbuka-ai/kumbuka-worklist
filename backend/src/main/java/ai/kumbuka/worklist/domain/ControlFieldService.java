@@ -287,9 +287,11 @@ public class ControlFieldService {
 
     /**
      * The facts of the call the read filter is told for a scope
-     * (REA-0019 D15, D16): those the service established for the call, the
-     * permission check of the door decided on them, read here and nowhere
-     * else; the subject alone, with no right, for a call that carries none.
+     * (REA-0019 D15, D16), from the facts of the call the service established
+     * ({@link CurrentCallFacts}), the source the permission check of the
+     * doors reads as well; the subject alone, with no right, for a call that
+     * carries none. The read filter's questions in the core take their facts
+     * from this method.
      */
     public CallerFacts callerFacts(UUID scopeId) {
         return CallerFacts.of(call.find(),

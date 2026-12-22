@@ -34,7 +34,7 @@ import java.util.function.Function;
  *
  * @param scopeId   the scope the page is of; a cursor is bound to it
  * @param fields    the control fields a listing of items is filtered by, in the
- *                  order the call names them, each by its name and with the
+ *                  order the surface hands them over, each by its name and with the
  *                  value as the caller sent it, or, once the item view's service
  *                  has read it against the declarations, in its canonical form;
  *                  empty on every other view
@@ -54,7 +54,7 @@ public record PageRequest(UUID scopeId, String view, Map<QueryFilter, Object> fi
 
     public PageRequest {
         filters = Map.copyOf(filters);
-        // In the order the call names them, which the listing question asks them in.
+        // In the order the surface hands them over, which the listing question asks them in.
         fields = Collections.unmodifiableMap(new LinkedHashMap<>(fields));
     }
 
