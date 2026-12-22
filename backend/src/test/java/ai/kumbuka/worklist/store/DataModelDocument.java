@@ -51,7 +51,7 @@ public record DataModelDocument(Map<String, Map<String, Column>> columns,
     private static final Pattern GRANT_ROW =
         Pattern.compile("^\\| (table|column `([a-z_]+)`) \\| (?:`([A-Z, ]+)`|none) \\|\\s*$");
     private static final Pattern MAPPING_ROW =
-        Pattern.compile("^\\| `([^`]+)` \\| (.*?) \\| (.*?) \\|\\s*$");
+        Pattern.compile("^\\| `([^`]+)` \\| ([^|]*) \\| ([^|]*) \\|\\s*$");
 
     /** Reads the document from the repository, from either the root or {@code backend}. */
     public static DataModelDocument read() throws IOException {

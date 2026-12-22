@@ -48,7 +48,7 @@ public record OldAttributeLine(Map<String, Set<String>> columns, Set<String> typ
     private static final Pattern COLUMN_LINE =
         Pattern.compile("^\\s*([a-z_]+)\\s+[A-Z]");
     private static final Pattern ALTER = Pattern.compile(
-        "ALTER TABLE worklist\\.([a-z_]+)\\s+(.*?);", Pattern.DOTALL);
+        "ALTER TABLE worklist\\.([a-z_]+)\\s([^;]*);");
     private static final Pattern ADD_COLUMN = Pattern.compile("ADD COLUMN ([a-z_]+)");
     private static final Pattern DROP_COLUMN = Pattern.compile("DROP COLUMN ([a-z_]+)");
     private static final Pattern TYPE_CHECK = Pattern.compile(
