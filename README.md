@@ -248,11 +248,14 @@ another view is `VERB_UNCARRIED`. `define` and `activate` answer the version
 with its `type`, `version`, `state`, `schema` and `enumerations`; the
 administration surface reads every version of every type under `types`.
 
-**An item keeps the version it was submitted under.** It takes the version
-in force of its type at its submit, or at its intake (a REST `create` with
-`?submit=true`), and answers its number as `fields.schema_version`; a version
-put in force later binds only the items submitted after it. An item of no
-type, or of a type without a version in force, carries no control field.
+**An item keeps the version it was submitted under while it keeps its
+type.** It takes the version in force of its type at its submit, or at its
+intake (a REST `create` with `?submit=true`), and answers its number as
+`fields.schema_version`; a later version of the same type put in force binds
+only the items submitted after it. A change of the type, which an open item
+alone takes, gives the item the version in force of its new type, or none
+where the new type has none in force. An item of no type, or of a type
+without a version in force, carries no control field.
 
 <details>
 <summary><b>The types of a control field</b></summary>

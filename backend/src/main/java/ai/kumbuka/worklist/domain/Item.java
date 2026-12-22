@@ -44,8 +44,9 @@ import java.util.UUID;
  * a CONTROL FIELD of its item type: the scope declares the type ({@link
  * ItemType}), a version of its schema declares the fields
  * ({@link TypeSchemaVersion}, {@link ControlField}), and the item names its
- * type in {@link #itemTypeId} and the version it took at its submit or intake
- * in {@link #typeSchemaVersionId} (REA-0026 D13, D15). A value of a field is
+ * type in {@link #itemTypeId} and the version it took at its submit or intake,
+ * or at the last change of its type, in {@link #typeSchemaVersionId}
+ * (REA-0026 D13, D15). A value of a field is
  * written by an act on the item and never changed (DEC-0056 C8, C9); a
  * draft keeps its values unchecked in its workspace until the submit.
  *
@@ -206,10 +207,11 @@ public class Item extends AggregateRoot {
 
     /**
      * The version of the schema of its type the item took at its submit or its
-     * intake and keeps (REA-0026 D13): every later act on its control fields is
-     * checked against it. Absent in a draft, and where the type had no version
-     * in force; a change of the type of an open item takes the version in force
-     * of the new type.
+     * intake and keeps when a later version of that type is put in force
+     * (REA-0026 D13): every later act on its control fields is checked against
+     * it. Absent in a draft, and where the type had no version in force; a
+     * change of the type of an open item takes the version in force of the new
+     * type, or none where that type has none.
      */
     @Column(name = "type_schema_version_id")
     public @Nullable Long typeSchemaVersionId;

@@ -37,8 +37,10 @@ import java.util.regex.Pattern;
  * written whole by {@code define}, as a draft at the next number of its type,
  * and enters force once through {@code activate}, which takes the version in
  * force before it out of force at the same instant. An item takes the
- * version in force of its type at its submit or its intake and keeps it, so a
- * version put in force later binds only the items submitted after it.
+ * version in force of its type at its submit or its intake and keeps it when
+ * a later version of that type is put in force, which binds only the items
+ * submitted after it; a change of the type of an open item gives it the
+ * version in force of the new type, or none where that type has none.
  *
  * <p>The type check and the additional store, two of the replaceable parts,
  * are called at {@code define} as an act calls them (REA-0026 D26): the check

@@ -40,11 +40,14 @@ import java.util.Set;
  * In phase draft freely, in the workspace, unchecked and without an act. At
  * submit, and at intake (create and submit in one act), the first act writes
  * every field the item carries, checked against the version in force of its
- * type, which the item takes and keeps. In phases open and in progress every
- * later write is one act that writes exactly the fields it names, each whole
- * -- a list is replaced, not merged -- checked against the version of the
- * item; a field it does not name stays in force. In phase closed nothing is
- * written, which {@link ItemService} refuses before this is reached.
+ * type, which the item takes and keeps when a later version of that type is
+ * put in force; a change of the type of an open item gives it the version in
+ * force of the new type, or none ({@link #retype}). In phases open and in
+ * progress every later write is one act that writes exactly the fields it
+ * names, each whole -- a list is replaced, not merged -- checked against the
+ * version of the item; a field it does not name stays in force. In phase
+ * closed nothing is written, which {@link ItemService} refuses before this is
+ * reached.
  *
  * <h2>Acts on one item are serialized</h2>
  *

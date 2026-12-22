@@ -86,7 +86,9 @@ repository root for the full licence text.
   23 verbs.
 - **Control fields on an item.** An item answers `fields.type`,
   `fields.schema_version`, the number of the version of its type's schema it
-  took at its submit or its intake and keeps, and `fields.values`, an object
+  took at its submit or its intake and keeps when a later version of that
+  type is put in force (a change of the type of an open item gives it the
+  version in force of the new type, or none), and `fields.values`, an object
   from field name to value. `create` and `update` write them in the same
   members: in a draft unchecked and without an act; at `submit` and at an
   intake as the first act, checked against the version in force; in an open
