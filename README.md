@@ -68,7 +68,7 @@ when it is submitted, and is corrected from then on by an addendum beside it.
 
 | | |
 |---|---|
-| **One verb surface, two doors** | 22 verbs, exposed over REST under `/api/{scope}` and as MCP tools `worklist_<verb>` at `/mcp`; both call the same implementation. |
+| **One verb surface, two doors** | 23 verbs, exposed over REST under `/api/{scope}` and as MCP tools `worklist_<verb>` at `/mcp`; both call the same implementation. |
 | **A lifecycle in four phases** | `draft`, `open`, `in_progress`, `closed`, moved by explicit transitions only; every declared status belongs to one phase. |
 | **Content freezes, history stays** | An item's content is fixed at submit; corrections are append-only addenda. Relations and references are cancelled with a reason, never deleted. |
 | **Planning built in** | Iterations, milestones and workstreams, with `plan` / `unplan` memberships and `advance`. |
@@ -150,7 +150,7 @@ role. Then:
 
 > [!IMPORTANT]
 > `WORKLIST_TENANT_ID` has no default, and the service refuses to start
-> without it. The role password set by `V2__service_role.sql` is a
+> without it. The role password set by `V1__schema_and_roles.sql` is a
 > placeholder: rotate it (`ALTER ROLE kumbuka_worklist PASSWORD ...`) on any
 > deployment reachable from outside a development machine. See
 > [Configuration](#configuration).
@@ -166,6 +166,7 @@ The verbs of the worklist scheme, on four views: `item`, `iteration`,
 | Write | `create`, `update`, `relate`, `unrelate`, `tag_attach`, `tag_detach`, `book`, `addendum` |
 | Item transitions | `submit`, `discard`, `start`, `return`, `close` |
 | Planning | `plan`, `unplan`, `advance` |
+| Item types | `type_declare`, `define`, `activate` |
 
 On MCP each verb is the tool `worklist_<verb>`. On REST the verb is expressed
 by method and path:
@@ -178,7 +179,7 @@ by method and path:
 | `GET /api/{scope}/item/{id}:history` | `history` of one control field (`field`, `page_size`, `after`) |
 | `PATCH /api/{scope}/{view}/{id}` | `update`, with `If-Match` |
 | `POST /api/{scope}/{view}/{id}:{verb}` | the transitions and the other item verbs |
-| `POST /api/{scope}/{view}:{verb}` | `validate`, `advance` |
+| `POST /api/{scope}/{view}:{verb}` | `validate`, `advance`; on `item` also `type_declare`, `define`, `activate` |
 | `POST` / `DELETE /api/{scope}/{view}/{id}/{member}` | `plan` / `unplan` |
 
 Verbs that belong to other services (`send`, `append`, `digest`, `abandon`,
@@ -225,6 +226,185 @@ refused by state, and whoever needs to cancel returns the item first.
 nowhere: `validate` walks the active edges only.
 
 </details>
+
+### Item types and control fields
+
+A scope declares the kinds of item it keeps as **item types**. Each item type
+carries the schema of its **control fields** in numbered versions: typed
+fields an item of that type carries beside its title, its description and its
+planning. Three verbs keep them, each at the collection of the item view
+(`POST /api/{scope}/item:<verb>`, or the MCP tool `worklist_<verb>`) and each
+under `worklist.schema.manage`, which among the system roles the `owner`
+alone holds:
+
+| Verb | Arguments | What it does |
+|---|---|---|
+| `type_declare` | `name` | Declares an item type by its name: lowercase words joined by a hyphen, at most 200 characters. An item type comes into being by this call alone, never by `define` or by use; a name the scope declares already is answered with the type as it stands, and nothing is written. Withdrawing an item type is not built. |
+| `define` | `type`, `fields` | Writes a complete version of the schema as a draft, at the next number of the type. `fields.schema` lists the control fields, each with `name` (a lowercase letter, then up to 62 lowercase letters, digits and underscores; once per version), `type` (one of the table below), `enumeration` (for a `choice`, and only there, the name of an enumeration of the version), and the marks `many` and `required`, both `false` where left out. `fields.enumerations` lists the enumerations, each with `name` and `values`, texts of 1 to 200 characters, each once. A version is never changed; a newer version takes its place. |
+| `activate` | `type`, `version` | Puts a draft in force and takes the version in force before it out of force, at one instant. It is the act of a person: a caller whose token does not name a human identity (claim `identity_kind`) is refused with `ROLE_INSUFFICIENT`. A version that is or was in force is refused with `TRANSITION_REFUSED`, its state (`active` or `retired`) under `data.state`. |
+
+A type or a version the scope does not hold is `NOT_FOUND`, and a call at
+another view is `VERB_UNCARRIED`. `define` and `activate` answer the version
+with its `type`, `version`, `state`, `schema` and `enumerations`; the
+administration surface reads every version of every type under `types`.
+
+**An item keeps the version it was submitted under.** It takes the version
+in force of its type at its submit, or at its intake (a REST `create` with
+`?submit=true`), and answers its number as `fields.schema_version`; a version
+put in force later binds only the items submitted after it. An item of no
+type, or of a type without a version in force, carries no control field.
+
+<details>
+<summary><b>The types of a control field</b></summary>
+
+<br>
+
+| Type | Value |
+|---|---|
+| `boolean` | `true` or `false` |
+| `number` | a JSON number, never a string; read exactly from its literal as a decimal, never through binary floating point, with at most 131,072 digits before the point and 16,383 after it; answered in plain notation |
+| `date` | a calendar day as text in ISO 8601, read as `java.time.LocalDate.parse` reads it: as a rule `YYYY-MM-DD`, and also a year with a sign and more than four digits, such as `+10000-01-01` or `-0001-01-01` |
+| `text` | text of at most 4,096 characters, counted as code points |
+| `choice` | one of the values of the field's enumeration, as its text |
+| `ref` | the complete address of an object of the platform under the scheme `dispatch://`, `worklist://` or `document://`, such as `worklist://<scope>/item/<n>`, at most 4,096 characters; checked for its form and never resolved |
+| `secret_ref` | the **name** of a secret, never the secret itself: 1 to 255 ASCII letters, digits, `.`, `_`, `/`, `:` and `-`; checked for its form and never resolved |
+
+**A list is written whole.** A field marked `many` holds an ordered list of
+values of its type, sent as a JSON array: a write replaces the list in force
+and never merges into it, and no call adds, removes or moves one element. A
+list holds at most 1,000 elements; a required field takes no empty list.
+
+</details>
+
+<details>
+<summary><b>Writing, reading, filtering, sorting and the history</b></summary>
+
+<br>
+
+**Writing.** `create` and `update` carry the type as `fields.type`, by its
+name, and the values as `fields.values`, an object from field name to value.
+In a draft both go into the draft as written, unchecked and without an act.
+`submit`, and an intake, write the first act: every field the draft carries,
+checked against the version the item takes. In an open item or one in
+progress, an `update` that names `fields.values` is one act that writes
+exactly the fields it names, each whole; a field it does not name stays in
+force, a field given as `null` counts as not named, and a write whose every
+value equals the one in force writes no act. No call removes a field once
+written; a later act replaces its value. A closed item takes no write of its
+control fields.
+Changing the type of an open item to a type with a version in force is an
+act of its own: the item takes that version, and the values the same `update`
+names are checked against it. Changing it to a type without a version in
+force writes no act, and the item carries no version afterwards; a value the
+same `update` names, other than `null`, is then a field no version declares,
+and the write is refused with `CONTRACT_FIELD_UNDECLARED` and changes nothing,
+the type included. Nothing written before is removed, and an item that
+returns to a version it carried before answers again the values that version
+last held.
+
+**Reading.** `read` and `query` answer `fields.type`, `fields.schema_version`
+and `fields.values`: in a draft the values as written, otherwise the value in
+force of every field of the item's version that an act wrote. A field never
+written is left out; an empty list in force is answered as `[]`. Reading the
+control fields needs the read permission of the item, `worklist.view.read`.
+
+**Filtering.** A listing of items takes `fields.<name>` in its `filter`
+(`?filter.fields.<name>=<value>` on REST) with one value. The name is read on
+each item against the field of that name the item's version declares, and
+the value in the type of that field: it equals the value in force of a field
+of one value, and is held by the list in force of a field marked `many`. An
+item whose version declares no such field, or holds no value of it, does not
+match. A name no version of an item type of the scope declares is
+`PREDICATE_UNKNOWN`; a value no declaring field can read is `ARGUMENT_INVALID`
+naming `filter.fields.<name>`.
+
+**Sorting.** `sort=fields.<name>` orders a listing of items by a control
+field, admitted only where every field of that name, in every version of
+every item type of the scope, holds one value and all are of one of the types
+`number`, `date`, `choice` (in the order of its enumeration) and `boolean`.
+The items holding a value come first in either direction, the rest follow,
+and every sort ends with the item number. A sort by a field a version marks
+`many` is `SORT_UNDECLARED` naming `sort` and the field; any other sort the
+rule does not admit is `SORT_UNDECLARED` naming `sort`.
+
+**The history.** `history` reads, under `worklist.view.read`, the acts that
+wrote one control field of an item: `GET /api/{scope}/item/{n}:history?field=<name>`,
+or the MCP tool `worklist_history` with the item's `address` and `field`.
+It answers one entry per act, oldest first, under `objects`: `act` (its place
+among the acts of the item, from 1), `kind` (`submit`, `intake`, `update` or
+`retype`), `actor`, `at` and `value`, a list whole; paged by `page_size` and
+`after` as a query is, with `next_cursor`. A field the item's version does not
+declare -- and an item in a draft or without a version declares none -- is
+`ARGUMENT_UNKNOWN` naming `field`, with the fields the version declares under
+`data.accepts`.
+
+</details>
+
+<details>
+<summary><b>Refusals of a value</b></summary>
+
+<br>
+
+A write whose values the check refuses writes nothing. The refusal names the
+field by its path `fields.values.<field>` under `data.offenders` and the item
+by its address under `data.address`, where the item stands, and never a value.
+The four codes answer with HTTP 400:
+
+| Code | When |
+|---|---|
+| `CONTRACT_FIELD_UNDECLARED` | The write names a field the item's version does not declare, or the item carries no version; `data.offenders` lists the fields the version declares. At `define`: an entry of `fields.schema` with a member beyond `name`, `type`, `enumeration`, `many` and `required` whose value is not `null`, named by its position, `fields.schema[<i>]`; a member given as `null` counts as not sent. |
+| `CONTRACT_FIELD_MISSING` | A required field has no value at the first act, or a write gives a required field an empty list. |
+| `CONTRACT_FIELD_MISTYPED` | A value is not of its field's type; one value for a field marked `many`, or a list for one that is not; a list of more than 1,000 elements, with a `null` element, or with a `choice` or a `ref` given twice. At `define`: an entry of a type this edition does not carry, named `fields.schema[<i>]`. |
+| `CONTRACT_VALUE_UNENUMERATED` | The text given for a `choice` is no value of its enumeration. |
+
+A field `define` refuses in its form -- a name outside the grammar or given
+twice, an `enumeration` on a type other than `choice` or one the version does
+not declare, a mark that is no boolean -- is `ARGUMENT_INVALID` naming its
+path, such as `fields.schema[2].name`.
+
+</details>
+
+### What the community edition does not carry
+
+The community edition carries the control field types above and nothing
+beyond them. It has:
+
+- **No records and no lists of records.** The type `record`, a field whose
+  members are fields of their own, is not carried.
+- **No references with a version.** The type `versioned_ref` is not carried.
+- **No protection classes.** No control field is marked confidential, and no
+  read is filtered by such a class: whoever may read an item reads all its
+  control fields and their history.
+- **No schema register.** The versions of a schema live in the item type that
+  declares them; there is no register of schemas shared between item types or
+  scopes.
+
+The store line carries the structure of a record all the same:
+`control_field.parent_field_id`, the field a member belongs to, and the tree
+of the list elements, `item_field_list_element.parent_element_id`,
+`member_field_id` and `node_kind`, and `typed_field_id`, the column the
+database generates from `member_field_id` and `control_field_id`, through
+which the keys of an element point to the field that declares it (see
+[docs/data-model/store-line.md](docs/data-model/store-line.md)). The
+community edition never writes a parent field, a parent element or a member,
+and every element it writes carries the default `value` in `node_kind`; it
+reads `parent_field_id` only to find the fields at the top of a version, and
+does not use the structure of a record. `define` refuses the types
+`record` and `versioned_ref` with `CONTRACT_FIELD_MISTYPED`, and it does not
+know a member naming a parent field: an entry that carries one with a value
+other than `null` is refused with `CONTRACT_FIELD_UNDECLARED`, as every
+member beyond the five above is, and one given as `null` counts as not sent.
+No path of the community edition writes a parent field or a tree node.
+
+Three parts of the service are public interfaces in `ai.kumbuka.worklist.domain`,
+each with one community default, an application-scoped bean that a build
+replaces with a CDI alternative with a priority:
+
+| Interface | Community default |
+|---|---|
+| `ControlFieldTypeCheck` | `CommunityControlFieldTypeCheck`: checks the values of every act that writes values -- the first act, an `update` of an open item or one in progress, a change of type -- and every `define` against the seven types above, lists of at most 1,000 elements, and no member beyond the five of a field whose value is not `null`. A write into a draft does not pass through it. |
+| `ControlFieldAdditionalStorage` | `CommunityControlFieldAdditionalStorage`: keeps nothing beyond the rows the service writes. |
+| `ControlFieldReadFilter` | `CommunityControlFieldReadFilter`: answers every value as it stands. |
 
 ## The administration surface
 
@@ -303,7 +483,7 @@ has a probe that watches it fail.
 
 | Role | Holds | Why |
 | --- | --- | --- |
-| `kumbuka_worklist` | `USAGE` on the schema; table privileges named one table at a time; `SELECT` on one platform view | The service connects as this and nothing else. Neither superuser nor `BYPASSRLS` -- either would make every policy in the schema inert. It **owns nothing anywhere.** |
+| `kumbuka_worklist` | `USAGE` on the schema; table privileges named one table at a time; `SELECT` on two platform views, `platform.scope_access` and `platform.tag_access` | The service connects as this and nothing else. Neither superuser nor `BYPASSRLS` -- either would make every policy in the schema inert. It **owns nothing anywhere.** |
 | the migrating role | `CREATEROLE`, `CREATE` on the database, and ownership of the schema and everything in it | Creating the service role is the one privileged act the migration set performs. Superuser would additionally confer `BYPASSRLS` and make a migration's own DML untestable. |
 | the provider role | nothing here | The operator boundary. |
 
@@ -325,13 +505,25 @@ which reads the catalog against the image and holds it, in both directions,
 against the privileges the probe fixture names per table
 (`backend/src/test/resources/kumbuka-guards-probe.yaml`, `database.grants`):
 
-- exactly `SELECT`, `INSERT`, `UPDATE` on every domain table, with `DELETE`
-  only where a verb genuinely deletes -- an item's tags for `tag_detach`, and
-  a draft with its references, criteria and relations for `discard` -- and
-  never `TRUNCATE`, `TRIGGER` or `REFERENCES`;
-- exactly `SELECT` and `INSERT` on the two append-only tables, the fulfilment
-  ledger and the addenda of an item, so that nothing in them can be changed
-  or removed;
+- exactly `SELECT`, `INSERT`, `UPDATE` on the tables of the vocabulary, the
+  planning and the item, with `DELETE` only where a verb genuinely deletes --
+  an item's tags for `tag_detach`, and a draft with its references, criteria
+  and relations for `discard` -- and never `TRUNCATE`, `TRIGGER` or
+  `REFERENCES`;
+- exactly `SELECT` and `INSERT` on the append-only tables -- the fulfilment
+  ledger and the addenda of an item, the acts on an item and on an item type,
+  and the values and lists an act wrote -- so that nothing in them can be
+  changed or removed;
+- exactly `SELECT` and `INSERT` as table privileges on the item types, their
+  schema versions, enumerations and control fields, and on the projection of
+  the values in force; `SELECT`, `INSERT` and `DELETE` on the members of the
+  lists in force (`item_field_member`) and on the draft workspace of control
+  field values (`item_draft_fields`); and beside them `UPDATE` of named
+  columns alone, which `SchemaRelationInventoryIT` holds: the state of a
+  schema version and its two instants, which `activate` moves, the projected
+  value in force of a field, the document of a draft workspace, and
+  `item_type.created_at`, which serves the row lock of a type and is never
+  written;
 - nothing whatever on `flyway_schema_history`, which belongs to the migrator;
 - and that the runtime role owns nothing, so the privileges above are grants
   rather than an owner's implicit set.

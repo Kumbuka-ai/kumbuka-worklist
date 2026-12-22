@@ -9,6 +9,192 @@ repository root for the full licence text.
 
 ## Unreleased
 
+### Deployment
+
+- **A new store line, V1 to V6, in place of V1 to V37.** The migrations of
+  the schema `worklist` start again on an empty schema:
+  `V1__schema_and_roles.sql` to `V6__schema_acts_and_act_provenance.sql`
+  replace the line `V1` to `V37` of 0.17.0, and nothing bridges the two. The
+  new line carries every table, column, check, key, index, policy and grant
+  of the old line in its end state, except the attribute declarations
+  (`attribute_definition`, `attribute_option`) and the column
+  `item.attributes`, and adds the item types, the versions of their schemas
+  and the control fields of an item. **A database migrated by 0.17.0 or
+  earlier is not upgraded by this line**, and this version brings no tool
+  that moves an existing stock onto it. From the first deployment of the
+  line on, its migrations are additive.
+- **The runtime role is created by `V1__schema_and_roles.sql`**, with the
+  placeholder password `V2__service_role.sql` set before; rotate it as
+  before. The refusal of a migrator carrying `SUPERUSER` or `BYPASSRLS`
+  stands in `V1__schema_and_roles.sql` too. The runtime role holds `SELECT`
+  and `INSERT` alone on the acts and the values they wrote, `SELECT`,
+  `INSERT` and `DELETE` on the members of the lists in force and on the draft
+  workspace of control fields, and `UPDATE` of named columns alone on a
+  schema version, the projection of the values in force, the draft workspace
+  and the item type.
+- **V6 of the store line records who changed a schema.** Every committed
+  `type_declare`, `define` and `activate` appends one row to the new table
+  `worklist.item_type_act`: the item type, the version it defined or put in
+  force (none for a declaration), its place among the acts of the type, the
+  kind, the subject of the caller's token, the permission the call was
+  checked for, the path, and the instant the call wrote. A refused call and a
+  repeated declaration append none. Row level security is forced with the
+  isolation policy of the line, and the runtime role holds `SELECT` and
+  `INSERT` on the table only. `worklist.item_act` gains
+  `actor_owner_subject`, `permission` and `authentication_level`, all
+  nullable, with a check that an authentication level stands on the path
+  `console` alone; every act on an item now records the permission its call
+  was checked for. `worklist.type_schema_version` gains `seed`, `false` by
+  default and `true` on the versions the bootstrap script writes, which
+  writes no act. Additive: no column, table or check is dropped, renamed or
+  narrowed, and every earlier row satisfies the new checks. No answer of the
+  service changes.
+- **The bootstrap script declares item types, not attributes.**
+  `bootstrap-scope.sql` declares the item types `feature`, `bugfix`,
+  `chore`, `test` and `doc`, each with version 1 of its schema in force and
+  marked `seed`, with four optional control fields: `cluster`, `priority`
+  and `size`, each a `choice`, and `component`, a list of texts.
+- **Two loggers stay at INFO.** `org.hibernate` and `org.postgresql` are
+  held at `INFO` whatever level the root logger is raised to, because at
+  `DEBUG` they would write the values of control fields and the texts of an
+  item.
+
+### Changes on the wire
+
+- **No attributes.** An item no longer carries `fields.attributes`, and the
+  administration surface no longer has the resources `attributes`,
+  `attributes/{key}` and `attributes/{key}/options`. The type of an item is
+  `fields.type`, the name of an item type the scope declares, where it was an
+  option of the attribute `type`; a type the scope does not declare is
+  `NOT_FOUND`. `start` still needs an item that carries a type. The
+  administration surface reads the item types with every version of their
+  schemas under `GET /api/{scope}/admin/types`.
+- **Item types and their schemas: `type_declare`, `define`, `activate`.**
+  Three new verbs at the collection of the item view, `POST
+  /api/{scope}/item:<verb>` and the MCP tools `worklist_type_declare`,
+  `worklist_define` and `worklist_activate`, under the new permission
+  `worklist.schema.manage`, which among the system roles the `owner` alone
+  holds. `type_declare` (`name`) declares an item type; `define` (`type`,
+  `fields`) writes a complete version of its schema as a draft at the next
+  number; `activate` (`type`, `version`) puts a draft in force and takes the
+  version before it out of force. `activate` is refused with
+  `ROLE_INSUFFICIENT` for a caller whose token does not name a human
+  identity (claim `identity_kind`), and with `TRANSITION_REFUSED`, the state
+  under `data.state`, for a version that is or was in force. A type or a
+  version the scope does not hold is `NOT_FOUND`; one of these calls at
+  another view is `VERB_UNCARRIED`. The declaration and the tool list carry
+  23 verbs.
+- **Control fields on an item.** An item answers `fields.type`,
+  `fields.schema_version`, the number of the version of its type's schema it
+  took at its submit or its intake and keeps, and `fields.values`, an object
+  from field name to value. `create` and `update` write them in the same
+  members: in a draft unchecked and without an act; at `submit` and at an
+  intake as the first act, checked against the version in force; in an open
+  item or one in progress as one act that writes exactly the fields named,
+  each whole, a list replaced and never merged. A field given as `null` is
+  not named, and no call removes a field once written. A control field takes
+  `boolean`, `number`, `date`, `text`, `choice`, `ref` or `secret_ref`, one
+  value or, marked `many`, a list of at most 1,000.
+- **`history`.** A new verb reads the acts that wrote one control field of
+  an item, oldest first, under `worklist.view.read`: `GET
+  /api/{scope}/item/{n}:history` with `field`, `page_size` and `after`, and
+  the MCP tool `worklist_history`. Each entry carries `act`, `kind`, `actor`,
+  `at` and `value`. A field the item's version does not declare is
+  `ARGUMENT_UNKNOWN` naming `field`; a POST of `:history` is
+  `VERB_NOT_CARRIED`; a parameter sent twice is refused as the MCP argument
+  of that form is. `next` names `history` on an item whose version declares a
+  field.
+- **Filter and sort by a control field.** A listing of items takes
+  `fields.<name>` in `filter` (`filter.fields.<name>` on REST), compared on
+  each item in the type of its own field, and `sort=fields.<name>` for a
+  field of one value and one type of `number`, `date`, `choice` or `boolean`
+  across the scope. A name no version declares is `PREDICATE_UNKNOWN`, a
+  value no declaring field can read `ARGUMENT_INVALID` naming
+  `filter.fields.<name>`, and a sort the rule does not admit
+  `SORT_UNDECLARED`. The `sort` of `query` is declared with a pattern beside
+  its values, and the MCP tool carries the pattern alone. The cursor of such
+  a listing is bound to the value read in its field's type, so two spellings
+  of one value are one filter.
+- **Four new refusal codes.** `CONTRACT_FIELD_UNDECLARED`,
+  `CONTRACT_FIELD_MISSING`, `CONTRACT_FIELD_MISTYPED` and
+  `CONTRACT_VALUE_UNENUMERATED`, each HTTP 400, refuse a write of control
+  fields and a `define`. A refusal of a write names the field as
+  `fields.values.<field>` under `data.offenders` and the item under
+  `data.address`, and never a value.
+- **Exact numbers.** A JSON number with a fraction or an exponent is read as
+  an exact decimal from its literal, never through binary floating point,
+  and a decimal is answered as a JSON number in plain notation with its
+  scale.
+- **`define` reads `parent`, and a name is unique under its parent.** An
+  entry of `fields.schema` may carry `parent`, the position from 0 of an
+  earlier entry of the same list that it is a member of; any other value is
+  refused as `ARGUMENT_INVALID` at `fields.schema[<i>].parent`. A name is
+  unique among the entries of one parent, the top included, where it was
+  unique in the whole list. The community edition refuses an entry with
+  `parent` as `CONTRACT_FIELD_MISTYPED` at `fields.schema[<i>]`, as it refuses
+  a type outside its catalogue; it answered such an entry as
+  `CONTRACT_FIELD_UNDECLARED`. Nothing else changes on its wire: it still
+  writes no member and refuses `record` and `versioned_ref`.
+- **A decimal `parent` beyond every position is refused at once.** A `parent`
+  sent as a decimal whose magnitude cannot be a position of the list, such as
+  `1e999999999`, is refused as `ARGUMENT_INVALID` at
+  `fields.schema[<i>].parent` without being expanded into its digits; it was
+  expanded first, and such a value ended in an internal error or held the call
+  while a number of up to a billion digits was built.
+- **A draft answers its values through the read filter.** The values of an
+  item in phase draft whose names the version in force of its type declares
+  are answered through the read filter, as the values of a submitted item
+  are. A value whose name the version does not declare, and every value of a
+  draft without a type or whose type has no version in force, is asked of the
+  read filter by its name, and left out of `fields.values` where the filter
+  withholds it. The community filter answers every value as it is, so nothing
+  changes in the community edition. A submit still writes the workspace as
+  written.
+
+### Library
+
+- **Three replaceable parts.** `ControlFieldTypeCheck`,
+  `ControlFieldAdditionalStorage` and `ControlFieldReadFilter` in
+  `ai.kumbuka.worklist.domain` are public interfaces, each with a community
+  default (`CommunityControlFieldTypeCheck`,
+  `CommunityControlFieldAdditionalStorage`,
+  `CommunityControlFieldReadFilter`) that a build replaces with a CDI
+  alternative with a priority. The public types of their signatures are
+  `ControlField`, `CheckedField`, `DeclaredVersion`, `DefinitionRefusal`,
+  `FieldContract`, `FieldRefusal`, `ItemAct`, `SchemaDraft` and
+  `TypedValue`. `WorklistPermission.SCHEMA_MANAGE` names the new permission.
+- **`AttributeDefinition` and `AttributeOption` are removed.**
+- **The type check hands over a tree.** `CheckedField` holds the value of a
+  field as a `CheckedNode` -- a value, the members of a record by their
+  declared names, or a list of nodes -- in place of a list of typed values;
+  `CheckedField(field, values)`, `value()` and `values()` stay for a field
+  without members. A build whose type check admits fields with members
+  (`parent` on an entry, which `SchemaDraft.Entry` now carries) hands over
+  their trees from `checked`; the core writes them as the elements of a list
+  of the act, one element of the kind record per record, list per member
+  marked many and value per other member, decided from the declaration and
+  never from a type name, reads them back as JSON objects and arrays, projects
+  none of them, and passes the whole value of the field to the read filter. A
+  tree that does not fit the declaration stops the act as an internal error
+  and writes nothing. `DeclaredVersion` answers `membersOf`, `hasMembers` and
+  `heldAsList`. No migration: the columns stand since V3 and V5.
+- **The read filter is asked about undeclared draft values.**
+  `ControlFieldReadFilter` has a second method, `answeredUndeclared(caller,
+  name, value)`, asked for every value of a draft whose name the version in
+  force of the item's type does not declare, and for every value of a draft
+  without a type or whose type has no version in force; it answers the value
+  to show or an empty `Optional` to withhold the name. A build that replaces
+  the filter implements it; `CommunityControlFieldReadFilter` answers every
+  value as it is.
+
+### Documentation
+
+- **The data model of the store line.** `docs/data-model/store-line.md`
+  describes every table and column of V1 to V6, with its type, its keys and
+  the privileges of the runtime role.
+
+## 0.17.0
+
 ### Changes on the wire
 
 - **`next` names each call once, by its name.** A step of `next` carries
@@ -67,57 +253,6 @@ repository root for the full licence text.
   second call creates its own object, where it was refused
   `IDEMPOTENCY_KEY_REUSED`.
 
-- **`define` reads `parent`, and a name is unique under its parent.** An
-  entry of `fields.schema` may carry `parent`, the position from 0 of an
-  earlier entry of the same list that it is a member of; any other value is
-  refused as `ARGUMENT_INVALID` at `fields.schema[<i>].parent`. A name is
-  unique among the entries of one parent, the top included, where it was
-  unique in the whole list. The community edition refuses an entry with
-  `parent` as `CONTRACT_FIELD_MISTYPED` at `fields.schema[<i>]`, as it refuses
-  a type outside its catalogue; it answered such an entry as
-  `CONTRACT_FIELD_UNDECLARED`. Nothing else changes on its wire: it still
-  writes no member and refuses `record` and `versioned_ref`.
-- **A decimal `parent` beyond every position is refused at once.** A `parent`
-  sent as a decimal whose magnitude cannot be a position of the list, such as
-  `1e999999999`, is refused as `ARGUMENT_INVALID` at
-  `fields.schema[<i>].parent` without being expanded into its digits; it was
-  expanded first, and such a value ended in an internal error or held the call
-  while a number of up to a billion digits was built.
-- **A draft answers its values through the read filter.** The values of an
-  item in phase draft whose names the version in force of its type declares
-  are answered through the read filter, as the values of a submitted item
-  are. A value whose name the version does not declare, and every value of a
-  draft without a type or whose type has no version in force, is asked of the
-  read filter by its name, and left out of `fields.values` where the filter
-  withholds it. The community filter answers every value as it is, so nothing
-  changes in the community edition. A submit still writes the workspace as
-  written.
-
-### Library
-
-- **The type check hands over a tree.** `CheckedField` holds the value of a
-  field as a `CheckedNode` -- a value, the members of a record by their
-  declared names, or a list of nodes -- in place of a list of typed values;
-  `CheckedField(field, values)`, `value()` and `values()` stay for a field
-  without members. A build whose type check admits fields with members
-  (`parent` on an entry, which `SchemaDraft.Entry` now carries) hands over
-  their trees from `checked`; the core writes them as the elements of a list
-  of the act, one element of the kind record per record, list per member
-  marked many and value per other member, decided from the declaration and
-  never from a type name, reads them back as JSON objects and arrays, projects
-  none of them, and passes the whole value of the field to the read filter. A
-  tree that does not fit the declaration stops the act as an internal error
-  and writes nothing. `DeclaredVersion` answers `membersOf`, `hasMembers` and
-  `heldAsList`. No migration: the columns stand since V3 and V5.
-- **The read filter is asked about undeclared draft values.**
-  `ControlFieldReadFilter` has a second method, `answeredUndeclared(caller,
-  name, value)`, asked for every value of a draft whose name the version in
-  force of the item's type does not declare, and for every value of a draft
-  without a type or whose type has no version in force; it answers the value
-  to show or an empty `Optional` to withhold the name. A build that replaces
-  the filter implements it; `CommunityControlFieldReadFilter` answers every
-  value as it is.
-
 ### Conformance kit
 
 - **Kit 0.1.7.** The pin of `kumbuka-guards` moves from 0.1.5 to 0.1.7; the
@@ -136,23 +271,6 @@ repository root for the full licence text.
 
 ### Deployment
 
-- **V6 of the store line records who changed a schema.** Every committed
-  `type_declare`, `define` and `activate` appends one row to the new table
-  `worklist.item_type_act`: the item type, the version it defined or put in
-  force (none for a declaration), its place among the acts of the type, the
-  kind, the subject of the caller's token, the permission the call was
-  checked for, the path, and the instant the call wrote. A refused call and a
-  repeated declaration append none. Row level security is forced with the
-  isolation policy of the line, and the runtime role holds `SELECT` and
-  `INSERT` on the table only. `worklist.item_act` gains
-  `actor_owner_subject`, `permission` and `authentication_level`, all
-  nullable, with a check that an authentication level stands on the path
-  `console` alone; every act on an item now records the permission its call
-  was checked for. `worklist.type_schema_version` gains `seed`, `false` by
-  default and `true` on the versions the bootstrap script writes, which
-  writes no act. Additive: no column, table or check is dropped, renamed or
-  narrowed, and every earlier row satisfies the new checks. No answer of the
-  service changes.
 - **The migrator is checked.** V36 refuses to migrate under a role carrying
   `SUPERUSER` or `BYPASSRLS`. A deployment migrates as a role created with
   `CREATEROLE` and neither attribute; the default of
