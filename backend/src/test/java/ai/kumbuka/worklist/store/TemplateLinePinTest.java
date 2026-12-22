@@ -1,0 +1,130 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package ai.kumbuka.worklist.store;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The copies of foreign migrations this test tree reads are byte for byte the
+ * files they copy: each file's git blob hash, computed here from its bytes,
+ * is the hash of the file in its repository at the named commit, written down
+ * as a literal.
+ *
+ * <ul>
+ *   <li>The store line {@code backend/src/main/resources/db/store} of
+ *       Kumbuka-ai/kumbuka-dispatch at 5d46ad476c07309e742517a0f3456540653cdc27,
+ *       read by {@link StoreLineParityIT};</li>
+ *   <li>V4 and V14 of {@code backend/src/main/resources/db/migration} of this
+ *       repository at 7928de6cf7df59c33b970c89e103a127cdd2e9a5, the previous
+ *       line, read by {@link AttributeMappingTest}.</li>
+ * </ul>
+ *
+ * <p>A changed copy, a missing one or an extra file in either directory fails.
+ */
+class TemplateLinePinTest {
+
+    private static final Map<String, String> DISPATCH_STORE = new LinkedHashMap<>();
+    private static final Map<String, String> PREVIOUS_LINE = new LinkedHashMap<>();
+
+    static {
+        DISPATCH_STORE.put("V1__definition_and_runtime_control.sql",
+            "3f3e242bb4128dbd706ba7f85ffad81defed1f87");
+        DISPATCH_STORE.put("V2__free_fields_content_and_draft_workspace.sql",
+            "ecc56a81abb92f581c864f0a0e96b1c316e3b152");
+        DISPATCH_STORE.put("V3__control_fields.sql", "c8662d9b1885d9597b8359a6f679dd6d193448e7");
+        DISPATCH_STORE.put("V4__assessment_and_stock.sql",
+            "8f6b44e14f1206d99a1fb94cdccf7b8b3bce2767");
+        DISPATCH_STORE.put("V5__elicitation.sql", "4f5704a1b08dbab965d3736bc225af87ca9d7a25");
+        DISPATCH_STORE.put("V6__draft_token_and_idempotency_digest.sql",
+            "46da7b98ecf966b583e07859fb46de9596aece43");
+        DISPATCH_STORE.put("V7__creation_time_and_listing_keys.sql",
+            "c468dfecad7d46beb6a6429d003b04e4789a694a");
+        DISPATCH_STORE.put("V8__appendix.sql", "8a014952289c5ba2fd5bc5ed78e1733879e39765");
+        DISPATCH_STORE.put("V9__reference_field_and_due_date.sql",
+            "f6d1bc4f4c47407ea24a0568942ec237a1a9da49");
+        DISPATCH_STORE.put("V10__lists_secret_ref_and_activation.sql",
+            "d30d06badd3d4f0c9d5ea8680ed2681eb1013fa5");
+        DISPATCH_STORE.put("V11__records_structure.sql", "3d6126e78b444aa03cafc6d4d57227b4a5ec99e8");
+
+        PREVIOUS_LINE.put("V4__item_domain.sql", "acc6fea74d13085f5ee46fcc6da0670c2ae3d3e1");
+        PREVIOUS_LINE.put("V14__attribute_type_text_list.sql",
+            "b6eec7d5336ecd05fe935400861504ca625b87b6");
+    }
+
+    @Test
+    void the_copy_of_the_dispatch_store_line_is_the_line_at_its_commit() throws Exception {
+        assertPinned("store-parity/dispatch-store/", DISPATCH_STORE);
+    }
+
+    @Test
+    void the_copy_of_the_previous_attribute_migrations_is_the_line_at_its_commit()
+            throws Exception {
+        assertPinned(OldAttributeLine.RESOURCES, PREVIOUS_LINE);
+    }
+
+    @Test
+    void the_blob_hash_is_the_one_git_computes() throws Exception {
+        // git hash-object of a file holding "hello\n".
+        assertThat(blobHash("hello\n".getBytes(StandardCharsets.UTF_8)))
+            .isEqualTo("ce013625030ba8dba906f756967f9e9ca394464a");
+    }
+
+    private static void assertPinned(String directory, Map<String, String> pins)
+            throws IOException, NoSuchAlgorithmException {
+        Map<String, String> found = new LinkedHashMap<>();
+        for (String file : sqlFiles(directory)) {
+            found.put(file, blobHash(bytes(directory + file)));
+        }
+        assertThat(found)
+            .as("the files under %s and their git blob hashes", directory)
+            .containsExactlyInAnyOrderEntriesOf(pins);
+    }
+
+    private static List<String> sqlFiles(String directory) throws IOException {
+        URL url = TemplateLinePinTest.class.getClassLoader().getResource(directory);
+        assertThat(url).as("the directory %s on the test class path", directory).isNotNull();
+        try (var files = Files.list(Path.of(URI.create(url.toString())))) {
+            return files.map(p -> p.getFileName().toString())
+                .filter(n -> n.endsWith(".sql"))
+                .sorted()
+                .toList();
+        }
+    }
+
+    private static byte[] bytes(String resource) throws IOException {
+        try (InputStream in = TemplateLinePinTest.class.getClassLoader()
+                .getResourceAsStream(resource)) {
+            assertThat(in).as("the resource %s", resource).isNotNull();
+            return in.readAllBytes();
+        }
+    }
+
+    /** The git blob hash: SHA-1 over {@code "blob <length>\0"} and the bytes. */
+    static String blobHash(byte[] content) throws NoSuchAlgorithmException {
+        MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
+        sha1.update(("blob " + content.length + "\0").getBytes(StandardCharsets.US_ASCII));
+        sha1.update(content);
+        return HexFormat.of().formatHex(sha1.digest());
+    }
+}
