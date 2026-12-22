@@ -7,14 +7,24 @@
  */
 package ai.kumbuka.worklist.domain;
 
+import java.util.Optional;
+
 /**
  * The read filter of control field values, one of the three replaceable parts
  * (REA-0026 D5, D26): a public interface with one community default,
  * {@link CommunityControlFieldReadFilter}, which an enterprise build replaces
  * by a CDI alternative with a priority.
  *
- * <p>Called for every control field value the service answers, a single value
- * and a whole list, and at no {@code define}.
+ * <p>Asked two questions. {@link #answered} is called for every control field
+ * value the service answers under the declaration of its field, a single value
+ * and a whole list. {@link #answeredUndeclared} is called for every value of a
+ * draft whose name the version in force of the item's type does not declare
+ * at the top of its schema, and for every value of a draft whose item has no
+ * type or whose type has no version in force (REA-0019 D16): a value a
+ * replaced filter hid under an earlier declaration must not come out
+ * unasked after a change of the type or of the version in force. Neither is
+ * called at a {@code define}, nor where the service reads a draft's workspace
+ * for itself, at a submit and at a write of the workspace.
  */
 public interface ControlFieldReadFilter {
 
@@ -29,4 +39,16 @@ public interface ControlFieldReadFilter {
      * @return the value to answer; never {@code null}
      */
     Object answered(ControlField field, String caller, Object value);
+
+    /**
+     * Whether the caller sees a value of a draft that no field of the version
+     * in force declares, and as what.
+     *
+     * @param caller the calling subject, in the form {@link #answered} receives it
+     * @param name   the name the value stands under in the workspace of the draft
+     * @param value  the whole value, as written into the workspace
+     * @return the value to answer, or empty to withhold it: the name is then left
+     *         out of {@code fields.values}; never {@code null}
+     */
+    Optional<Object> answeredUndeclared(String caller, String name, Object value);
 }

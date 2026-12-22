@@ -11,12 +11,14 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * A test double of the read filter: it records every value it is asked to
  * filter, and answers {@link #REPLACED} in place of the value of the field
- * named {@link #FIELD}, every other value unchanged.
+ * named {@link #FIELD}, every other value unchanged; a value of a draft no
+ * field in force declares it answers unchanged.
  *
  * <p>An alternative without a priority, enabled only by the profile of
  * {@link ReplaceablePartsIT} (REA-0026 D26).
@@ -41,6 +43,11 @@ public class ReplacedReadFilter implements ControlFieldReadFilter {
     public Object answered(ControlField field, String caller, Object value) {
         calls.add(new Call(field.name, field.type, field.many, caller, value));
         return FIELD.equals(field.name) ? REPLACED : value;
+    }
+
+    @Override
+    public Optional<Object> answeredUndeclared(String caller, String name, Object value) {
+        return Optional.of(value);
     }
 
     /** Every value asked about since the last reset, in the order asked. */

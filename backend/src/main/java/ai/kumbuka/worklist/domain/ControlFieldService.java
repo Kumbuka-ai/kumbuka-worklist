@@ -234,9 +234,11 @@ public class ControlFieldService {
      *
      * <p>In phase draft, those of its workspace as written: a value whose name
      * the version in force of the item's type declares as a field passes
-     * through the filter as that field's, and one whose name it does not
-     * declare -- or every value, where the item has no type or its type no
-     * version in force -- is answered as written, as no field's. Otherwise the
+     * through the filter as that field's ({@link ControlFieldReadFilter#answered}),
+     * and one whose name it does not declare -- or every value, where the item
+     * has no type or its type no version in force -- is asked of the filter by
+     * its name and whole value ({@link ControlFieldReadFilter#answeredUndeclared},
+     * REA-0019 D16), and left out where the filter withholds it. Otherwise the
      * value in force of every field of its version that an act wrote, each
      * passed through the filter whole: a list as its list, a field with members
      * as its records; an empty list in force answered as an empty list and a
@@ -253,10 +255,13 @@ public class ControlFieldService {
             Optional<DeclaredVersion> version = item.itemTypeId == null ? Optional.empty()
                 : types.inForce(types.type(item.itemTypeId));
             Map<String, Object> answer = new LinkedHashMap<>();
-            draftValues(item).forEach((name, value) -> answer.put(name, version
-                .flatMap(declared -> declared.field(name))
-                .map(field -> readFilter.answered(field, caller, value))
-                .orElse(value)));
+            draftValues(item).forEach((name, value) -> {
+                Optional<ControlField> field = version.flatMap(declared -> declared.field(name));
+                Optional<Object> shown = field.isPresent()
+                    ? Optional.of(readFilter.answered(field.get(), caller, value))
+                    : readFilter.answeredUndeclared(caller, name, value);
+                shown.ifPresent(answered -> answer.put(name, answered));
+            });
             return answer;
         }
         if (item.typeSchemaVersionId == null) {

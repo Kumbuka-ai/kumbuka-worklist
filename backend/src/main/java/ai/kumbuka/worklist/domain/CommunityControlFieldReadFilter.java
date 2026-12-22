@@ -9,9 +9,11 @@ package ai.kumbuka.worklist.domain;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.util.Optional;
+
 /**
  * The read filter of the community build: every value is answered as it
- * stands. The community build knows no protection class (ADR-0018/C12).
+ * stands, a value of a draft no field in force declares included. The community build knows no protection class (ADR-0018/C12).
  */
 @ApplicationScoped
 public class CommunityControlFieldReadFilter implements ControlFieldReadFilter {
@@ -19,5 +21,10 @@ public class CommunityControlFieldReadFilter implements ControlFieldReadFilter {
     @Override
     public Object answered(ControlField field, String caller, Object value) {
         return value;
+    }
+
+    @Override
+    public Optional<Object> answeredUndeclared(String caller, String name, Object value) {
+        return Optional.of(value);
     }
 }
