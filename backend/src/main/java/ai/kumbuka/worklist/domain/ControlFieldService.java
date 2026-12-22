@@ -253,7 +253,8 @@ public class ControlFieldService {
      */
     @Transactional
     public Map<String, Object> valuesOf(Item item) {
-        String caller = identity.isAnonymous() ? "" : identity.getPrincipal().getName();
+        CallerFacts caller = new CallerFacts(
+            identity.isAnonymous() ? "" : identity.getPrincipal().getName(), Set.of());
         if (item.phase() == Phase.DRAFT) {
             Optional<DeclaredVersion> version = item.itemTypeId == null ? Optional.empty()
                 : types.inForce(types.type(item.itemTypeId));
@@ -342,7 +343,8 @@ public class ControlFieldService {
                     .stream().map(each -> FieldRefusal.VALUES + each.name).toList()));
         DeclaredVersion in = version.orElseThrow();
         List<Long> acts = store.actsOf(item.id);
-        String caller = identity.isAnonymous() ? "" : identity.getPrincipal().getName();
+        CallerFacts caller = new CallerFacts(
+            identity.isAnonymous() ? "" : identity.getPrincipal().getName(), Set.of());
         List<HistoryEntry> entries = new ArrayList<>();
         if (in.heldAsList(declared)) {
             FieldTree tree = new FieldTree(in);

@@ -9,22 +9,29 @@ package ai.kumbuka.worklist.domain;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
  * The read filter of the community build: every value is answered as it
  * stands, a value of a draft no field in force declares included. The community build knows no protection class (ADR-0018/C12).
+ * Every field may be listed by, and the facts of the call decide nothing here.
  */
 @ApplicationScoped
 public class CommunityControlFieldReadFilter implements ControlFieldReadFilter {
 
     @Override
-    public Object answered(ControlField field, String caller, Object value) {
+    public Object answered(ControlField field, CallerFacts caller, Object value) {
         return value;
     }
 
     @Override
-    public Optional<Object> answeredUndeclared(String caller, String name, Object value) {
+    public Optional<Object> answeredUndeclared(CallerFacts caller, String name, Object value) {
         return Optional.of(value);
+    }
+
+    @Override
+    public boolean listable(List<ControlField> declarations, CallerFacts caller) {
+        return true;
     }
 }
