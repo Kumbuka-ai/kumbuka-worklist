@@ -263,7 +263,7 @@ type, or of a type without a version in force, carries no control field.
 |---|---|
 | `boolean` | `true` or `false` |
 | `number` | a JSON number, never a string; read exactly from its literal as a decimal, never through binary floating point, with at most 131,072 digits before the point and 16,383 after it; answered in plain notation |
-| `date` | a calendar day as text, `YYYY-MM-DD` |
+| `date` | a calendar day as text in ISO 8601, read as `java.time.LocalDate.parse` reads it: as a rule `YYYY-MM-DD`, and also a year with a sign and more than four digits, such as `+10000-01-01` or `-0001-01-01` |
 | `text` | text of at most 4,096 characters, counted as code points |
 | `choice` | one of the values of the field's enumeration, as its text |
 | `ref` | the complete address of an object of the platform under the scheme `dispatch://`, `worklist://` or `document://`, such as `worklist://<scope>/item/<n>`, at most 4,096 characters; checked for its form and never resolved |
@@ -292,9 +292,13 @@ force, a field given as `null` counts as not named, and a write whose every
 value equals the one in force writes no act. No call removes a field once
 written; a later act replaces its value. A closed item takes no write of its
 control fields.
-Changing the type of an open item is an act of its own: the item takes the
-version in force of the new type, and the values the same `update` names are
-checked against it. Nothing written before is removed, and an item that
+Changing the type of an open item to a type with a version in force is an
+act of its own: the item takes that version, and the values the same `update`
+names are checked against it. Changing it to a type without a version in
+force writes no act, and the item carries no version afterwards; a value the
+same `update` names, other than `null`, is then a field no version declares,
+and the write is refused with `CONTRACT_FIELD_UNDECLARED` and changes nothing,
+the type included. Nothing written before is removed, and an item that
 returns to a version it carried before answers again the values that version
 last held.
 
@@ -348,7 +352,7 @@ The four codes answer with HTTP 400:
 
 | Code | When |
 |---|---|
-| `CONTRACT_FIELD_UNDECLARED` | The write names a field the item's version does not declare, or the item carries no version; `data.offenders` lists the fields the version declares. At `define`: an entry of `fields.schema` with a member beyond `name`, `type`, `enumeration`, `many` and `required`, named by its position, `fields.schema[<i>]`. |
+| `CONTRACT_FIELD_UNDECLARED` | The write names a field the item's version does not declare, or the item carries no version; `data.offenders` lists the fields the version declares. At `define`: an entry of `fields.schema` with a member beyond `name`, `type`, `enumeration`, `many` and `required` whose value is not `null`, named by its position, `fields.schema[<i>]`; a member given as `null` counts as not sent. |
 | `CONTRACT_FIELD_MISSING` | A required field has no value at the first act, or a write gives a required field an empty list. |
 | `CONTRACT_FIELD_MISTYPED` | A value is not of its field's type; one value for a field marked `many`, or a list for one that is not; a list of more than 1,000 elements, with a `null` element, or with a `choice` or a `ref` given twice. At `define`: an entry of a type this edition does not carry, named `fields.schema[<i>]`. |
 | `CONTRACT_VALUE_UNENUMERATED` | The text given for a `choice` is no value of its enumeration. |
@@ -378,12 +382,18 @@ beyond them. It has:
 The store line carries the structure of a record all the same:
 `control_field.parent_field_id`, the field a member belongs to, and the tree
 of the list elements, `item_field_list_element.parent_element_id`,
-`member_field_id` and `node_kind` (see
+`member_field_id` and `node_kind`, and `typed_field_id`, the column the
+database generates from `member_field_id` and `control_field_id`, through
+which the keys of an element point to the field that declares it (see
 [docs/data-model/store-line.md](docs/data-model/store-line.md)). The
-community edition leaves these columns unused. `define` refuses the types
+community edition never writes a parent field, a parent element or a member,
+and every element it writes carries the default `value` in `node_kind`; it
+reads `parent_field_id` only to find the fields at the top of a version, and
+does not use the structure of a record. `define` refuses the types
 `record` and `versioned_ref` with `CONTRACT_FIELD_MISTYPED`, and it does not
-know a member naming a parent field: an entry that carries one is refused
-with `CONTRACT_FIELD_UNDECLARED`, as every member beyond the five above is.
+know a member naming a parent field: an entry that carries one with a value
+other than `null` is refused with `CONTRACT_FIELD_UNDECLARED`, as every
+member beyond the five above is, and one given as `null` counts as not sent.
 No path of the community edition writes a parent field or a tree node.
 
 Three parts of the service are public interfaces in `ai.kumbuka.worklist.domain`,
@@ -392,7 +402,7 @@ replaces with a CDI alternative with a priority:
 
 | Interface | Community default |
 |---|---|
-| `ControlFieldTypeCheck` | `CommunityControlFieldTypeCheck`: checks every write of values and every `define` against the seven types above, lists of at most 1,000 elements, and no member beyond the five of a field. |
+| `ControlFieldTypeCheck` | `CommunityControlFieldTypeCheck`: checks the values of every act that writes values -- the first act, an `update` of an open item or one in progress, a change of type -- and every `define` against the seven types above, lists of at most 1,000 elements, and no member beyond the five of a field whose value is not `null`. A write into a draft does not pass through it. |
 | `ControlFieldAdditionalStorage` | `CommunityControlFieldAdditionalStorage`: keeps nothing beyond the rows the service writes. |
 | `ControlFieldReadFilter` | `CommunityControlFieldReadFilter`: answers every value as it stands. |
 
@@ -473,7 +483,7 @@ has a probe that watches it fail.
 
 | Role | Holds | Why |
 | --- | --- | --- |
-| `kumbuka_worklist` | `USAGE` on the schema; table privileges named one table at a time; `SELECT` on one platform view | The service connects as this and nothing else. Neither superuser nor `BYPASSRLS` -- either would make every policy in the schema inert. It **owns nothing anywhere.** |
+| `kumbuka_worklist` | `USAGE` on the schema; table privileges named one table at a time; `SELECT` on two platform views, `platform.scope_access` and `platform.tag_access` | The service connects as this and nothing else. Neither superuser nor `BYPASSRLS` -- either would make every policy in the schema inert. It **owns nothing anywhere.** |
 | the migrating role | `CREATEROLE`, `CREATE` on the database, and ownership of the schema and everything in it | Creating the service role is the one privileged act the migration set performs. Superuser would additionally confer `BYPASSRLS` and make a migration's own DML untestable. |
 | the provider role | nothing here | The operator boundary. |
 
