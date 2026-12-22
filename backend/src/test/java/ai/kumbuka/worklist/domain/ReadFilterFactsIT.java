@@ -359,10 +359,14 @@ class ReadFilterFactsIT {
         assertThat(rest.statusCode()).as(rest.asString()).isEqualTo(403);
         assertThat(rest.jsonPath().getList("data.offenders", String.class))
             .containsExactly("filter.fields.guarded");
-        assertThat(filter.listingCalls()).extracting(ListingReadFilter.Listing::name)
-            .as("both asked over REST, in the order of the framework's map of query "
-                + "parameters, which keeps no order of the query string")
-            .containsExactlyInAnyOrder("note", "guarded");
+        // Over REST the framework's map of query parameters keeps no order of
+        // the query string: the names are asked in the order it hands them over,
+        // and the question stops at the refused one, whichever place it has.
+        List<String> overRest = filter.listingCalls().stream()
+            .map(ListingReadFilter.Listing::name).toList();
+        assertThat(overRest).as("each asked at most once, the refused one last")
+            .doesNotHaveDuplicates().endsWith("guarded");
+        assertThat(overRest).isSubsetOf("note", "guarded");
 
         filter.reset();
         filter.refuse("guarded");
