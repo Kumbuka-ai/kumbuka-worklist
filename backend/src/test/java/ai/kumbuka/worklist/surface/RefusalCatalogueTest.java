@@ -7,7 +7,10 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import ai.kumbuka.worklist.domain.WorklistException;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -38,6 +41,33 @@ class RefusalCatalogueTest {
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("missing:RefusalMessages.plantedUndeclared")
             .hasMessageContaining("missing:RefusalRemedies.plantedUndeclared");
+    }
+
+    @Test
+    void the_check_holds_a_wording_apart_against_the_bundles_in_both_directions() {
+        RefusalCatalogue.requireDeclared(RefusalCode.class);
+        assertThatThrownBy(() -> RefusalCatalogue.requireDeclared(RefusalCode.class,
+                List.of("listingRefused", "plantedApart")))
+            .as("RED STATE, observed: a planted wording apart that no bundle words stops the "
+                + "start, and the refusal names it")
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("missing:RefusalMessages.plantedApart")
+            .hasMessageContaining("missing:RefusalRemedies.plantedApart");
+        assertThatThrownBy(() -> RefusalCatalogue.requireDeclared(RefusalCode.class, List.of()))
+            .as("a bundle that words the listing refusal the catalogue no longer holds apart "
+                + "stops the start as well")
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("undeclared:RefusalMessages.listingRefused")
+            .hasMessageContaining("undeclared:RefusalRemedies.listingRefused");
+    }
+
+    @Test
+    void a_refused_listing_is_worded_apart_under_role_insufficient() {
+        assertThat(RefusalCode.of(WorklistException.Reason.LISTING_REFUSED))
+            .isEqualTo(RefusalCode.ROLE_INSUFFICIENT);
+        assertThat(RefusalCatalogue.wordedApart(RefusalCode.ROLE_INSUFFICIENT))
+            .containsExactly("listingRefused");
+        assertThat(RefusalCatalogue.wordedApart(RefusalCode.SCOPE_READ_ONLY)).isEmpty();
     }
 
     @Test

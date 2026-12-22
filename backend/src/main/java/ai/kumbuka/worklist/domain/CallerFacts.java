@@ -7,8 +7,12 @@
  */
 package ai.kumbuka.worklist.domain;
 
+import ai.kumbuka.security.contract.CallFacts;
+
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * The facts of a call the read filter is told in place of the caller
@@ -30,5 +34,26 @@ public record CallerFacts(String subject, Set<String> rights) {
     public CallerFacts {
         Objects.requireNonNull(subject, "subject");
         rights = Set.copyOf(rights);
+    }
+
+    /**
+     * The facts of a call as the service established them for it -- the facts
+     * the permission check of the door decided on -- for the scope it
+     * addresses: their subject, and their permissions where their scopes name
+     * that scope, none where they do not. Without established facts, as in a
+     * call that passed no door, the subject given and no right: the facts come
+     * from that one source or from none.
+     *
+     * @param established the facts of the call, where it carries any
+     * @param subject     the calling subject, for a call without facts
+     * @param scopeId     the technical identity of the scope the call addresses
+     */
+    public static CallerFacts of(Optional<CallFacts> established, String subject,
+                                 UUID scopeId) {
+        return established
+            .map(facts -> new CallerFacts(facts.subject(),
+                facts.scopes().stream().anyMatch(scope -> scope.id().equals(scopeId))
+                    ? facts.permissions() : Set.of()))
+            .orElseGet(() -> new CallerFacts(subject, Set.of()));
     }
 }

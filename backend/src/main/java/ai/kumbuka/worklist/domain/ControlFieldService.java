@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.domain;
 
+import ai.kumbuka.security.quarkus.CurrentCallFacts;
 import ai.kumbuka.worklist.repository.ControlFieldRepository;
 import ai.kumbuka.worklist.tenancy.TenantBound;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -29,6 +30,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * The control fields of an item: the draft workspace, the acts that write
@@ -83,6 +85,7 @@ public class ControlFieldService {
     @Inject ControlFieldReadFilter readFilter;
     @Inject ControlFieldAdditionalStorage additionalStorage;
     @Inject SecurityIdentity identity;
+    @Inject CurrentCallFacts call;
     @Inject ObjectMapper json;
     @Inject Clock clock;
 
@@ -253,8 +256,7 @@ public class ControlFieldService {
      */
     @Transactional
     public Map<String, Object> valuesOf(Item item) {
-        CallerFacts caller = new CallerFacts(
-            identity.isAnonymous() ? "" : identity.getPrincipal().getName(), Set.of());
+        CallerFacts caller = callerFacts(item.scopeId);
         if (item.phase() == Phase.DRAFT) {
             Optional<DeclaredVersion> version = item.itemTypeId == null ? Optional.empty()
                 : types.inForce(types.type(item.itemTypeId));
@@ -281,6 +283,17 @@ public class ControlFieldService {
             }
         }
         return answer;
+    }
+
+    /**
+     * The facts of the call the read filter is told for a scope
+     * (REA-0019 D15, D16): those the service established for the call, the
+     * permission check of the door decided on them, read here and nowhere
+     * else; the subject alone, with no right, for a call that carries none.
+     */
+    public CallerFacts callerFacts(UUID scopeId) {
+        return CallerFacts.of(call.find(),
+            identity.isAnonymous() ? "" : identity.getPrincipal().getName(), scopeId);
     }
 
     /**
@@ -343,8 +356,7 @@ public class ControlFieldService {
                     .stream().map(each -> FieldRefusal.VALUES + each.name).toList()));
         DeclaredVersion in = version.orElseThrow();
         List<Long> acts = store.actsOf(item.id);
-        CallerFacts caller = new CallerFacts(
-            identity.isAnonymous() ? "" : identity.getPrincipal().getName(), Set.of());
+        CallerFacts caller = callerFacts(item.scopeId);
         List<HistoryEntry> entries = new ArrayList<>();
         if (in.heldAsList(declared)) {
             FieldTree tree = new FieldTree(in);

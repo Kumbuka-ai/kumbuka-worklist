@@ -8,6 +8,7 @@
 package ai.kumbuka.worklist.domain;
 
 import ai.kumbuka.worklist.fixture.LogLines;
+import ai.kumbuka.worklist.realm.TestSubjectToken;
 import ai.kumbuka.worklist.surface.ControlFields;
 import ai.kumbuka.worklist.surface.Mcp;
 import ai.kumbuka.worklist.surface.SurfaceFixture;
@@ -55,7 +56,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       cursor of a listing admitted before -- answers {@code
  *       ROLE_INSUFFICIENT} with the message of the listing, alike on REST and
  *       MCP, carries the value sent in no answer and no log line, and reads
- *       no row of the items; an admitted listing does.</li>
+ *       no row of the items; an admitted listing does. Every other refusal
+ *       under {@code ROLE_INSUFFICIENT} keeps its words.</li>
  *   <li>R3: of two fields the one refused is named; a name two item types
  *       declare with different types is asked once, with both declarations.</li>
  *   <li>R4: the question is asked by no listing without a field, by no other
@@ -87,6 +89,11 @@ class ReadFilterFactsIT {
     private static final String REFUSED_MESSAGE = "listing items by the control field under "
         + "offenders is closed to the identity of this call. Leave that field out of filter and "
         + "sort, and ask the administrator of your organisation where the listing needs it.";
+
+    /** The answer of every other refusal under the code, as it stood before. */
+    private static final String ROLE_MESSAGE = "the roles of your account grant other acts in the "
+        + "worklist than the one this call declares. Make the calls your roles grant, and ask the "
+        + "administrator of your organisation for the worklist role that grants this one.";
 
     /** The tables that hold the rows of items; a refused listing reads none of them. */
     private static final Set<String> ITEM_ROWS = Set.of("item", "item_act", "item_addendum",
@@ -310,6 +317,21 @@ class ReadFilterFactsIT {
         assertThat(itemTables(admitted))
             .as("RED STATE, observed: the measurement sees the rows an admitted listing reads")
             .contains("item");
+    }
+
+    @Test
+    void r2_every_other_refusal_under_role_insufficient_keeps_its_words() {
+        identity.setTestIdentity(TestSubjectToken.identity(SurfaceFixture.MEMBER,
+            Set.of(SurfaceFixture.OWNER), "technical"));
+        Response rest = ControlFields.activate(SLUG, FACTS, 1);
+        assertThat(rest.statusCode()).as(rest.asString()).isEqualTo(403);
+        assertThat(rest.jsonPath().getString("reason")).isEqualTo("ROLE_INSUFFICIENT");
+        assertThat(rest.jsonPath().getString("message"))
+            .as("activate by a technical identity answers the words of the role, as before")
+            .isEqualTo(ROLE_MESSAGE);
+        Response mcp = Mcp.call("worklist_activate", Map.of("scope", SLUG, "type", FACTS,
+            "version", 1));
+        assertThat(Mcp.refusal(mcp).get("message")).isEqualTo(ROLE_MESSAGE);
     }
 
     // ====================================================================

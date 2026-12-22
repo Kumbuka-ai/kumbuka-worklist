@@ -9,6 +9,8 @@ package ai.kumbuka.worklist.domain;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,10 +33,11 @@ import java.util.function.Function;
  * item types (REA-0019 D9), and the item view's service answers them.
  *
  * @param scopeId   the scope the page is of; a cursor is bound to it
- * @param fields    the control fields a listing of items is filtered by, each
- *                  by its name and with the value as the caller sent it, or,
- *                  once the item view's service has read it against the
- *                  declarations, in its canonical form; empty on every other view
+ * @param fields    the control fields a listing of items is filtered by, in the
+ *                  order the call names them, each by its name and with the
+ *                  value as the caller sent it, or, once the item view's service
+ *                  has read it against the declarations, in its canonical form;
+ *                  empty on every other view
  * @param sortField the control field a listing of items is sorted by, by its
  *                  name; absent where it sorts by {@link #sort} alone, and then
  *                  {@link #sort} is {@link SortKey#ID}, which ends the sort
@@ -51,7 +54,8 @@ public record PageRequest(UUID scopeId, String view, Map<QueryFilter, Object> fi
 
     public PageRequest {
         filters = Map.copyOf(filters);
-        fields = Map.copyOf(fields);
+        // In the order the call names them, which the listing question asks them in.
+        fields = Collections.unmodifiableMap(new LinkedHashMap<>(fields));
     }
 
     /** A request whose cursor, if any, is bound whole. */

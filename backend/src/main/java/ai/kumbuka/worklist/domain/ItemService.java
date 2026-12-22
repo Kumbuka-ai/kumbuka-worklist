@@ -271,9 +271,17 @@ public class ItemService {
      * from the acts. A sort by a control field lists the items with a value
      * first, by the value and then the number, and those without one after
      * them, by their number, in either direction (REA-0026 D16).
+     *
+     * <p>Before any of it, the read filter is asked whether the caller may
+     * list by each control field the call names, under {@code filter} or in
+     * {@code sort} ({@link ControlFieldListing#requireListable}, REA-0019 D15):
+     * a field it refuses answers {@code ROLE_INSUFFICIENT} before a value, the
+     * filter of the cursor, the sort, the vocabulary or a row of the items is
+     * read, on every page of the listing.
      */
     @Transactional
     public Page<Map<String, Object>> query(UUID scopeId, PageRequest asked) {
+        fieldListing.requireListable(scopeId, asked.fields().keySet(), asked.sortField());
         List<ItemRepository.FieldMatch> fields = fieldListing.matches(scopeId, asked.fields());
         PageRequest request = fields.isEmpty() ? asked
             : PageCursor.bound(asked, ControlFieldListing.canonical(fields, asked.fields()));

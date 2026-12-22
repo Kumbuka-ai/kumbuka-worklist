@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import ai.kumbuka.worklist.domain.WorklistException;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -17,8 +18,9 @@ import java.util.List;
  * Refuses to bring the service up on a refusal catalogue it cannot serve
  * (DEC-0043 R12).
  *
- * <p>Every {@link RefusalCode} must have a message and a remedy in the bundles,
- * every bundle method must belong to a code, and every code must render. A
+ * <p>Every {@link RefusalCode} and every domain reason the catalogue words
+ * apart from its code must have a message and a remedy in the bundles, every
+ * bundle method must belong to one of them, and every one must render. A
  * guard at start-up rather than a test alone, because a test asserts the
  * catalogue that was committed and this asserts the catalogue that was
  * deployed. A service that came up with a code it cannot word would serve every
@@ -37,6 +39,10 @@ public class RefusalCatalogueGuard {
         for (RefusalCode code : RefusalCode.values()) {
             RefusalCatalogue.message(code,
                 new RefusalCatalogue.Context(anyVerb, RefusalCatalogue.boundOf(code).orElse(null)));
+        }
+        for (WorklistException.Reason apart : RefusalCatalogue.WORDED_APART) {
+            RefusalCatalogue.message(apart, new RefusalCatalogue.Context(anyVerb,
+                RefusalCatalogue.boundOf(RefusalCode.of(apart)).orElse(null)));
         }
         PlatformLog.refusalCatalogueServed(Count.of(List.of(RefusalCode.values())));
     }
