@@ -482,7 +482,6 @@ class RecordTreeIT {
             .isEqualTo(values);
         assertThat(readFilter.undeclaredCalls()).as("and none is asked as undeclared").isEmpty();
 
-        readFilter.reset();
         Response retyped = patch(created, Map.of("type", MEMO));
         assertThat(retyped.statusCode()).as(retyped.asString()).isEqualTo(200);
         Map<String, Object> shown = Map.of(SUMMARY, "plain", SITE, sent().get(SITE));
@@ -491,13 +490,15 @@ class RecordTreeIT {
                 + "declare is answered as written. The answer of the change of the type")
             .isEqualTo(shown);
         assertThat(retyped.asString()).doesNotContain("Berlin");
+        readFilter.reset();
+        withheld("after a change of the type", created, shown);
         assertThat(readFilter.undeclaredCalls())
-            .as("the filter is asked about the names the version does not declare, whole")
+            .as("the reads under the new type ask the filter about the names its version does "
+                + "not declare, whole")
             .containsOnly(new RecordReadFilter.Call(CONTACTS, sent().get(CONTACTS)),
                 new RecordReadFilter.Call(SITE, sent().get(SITE)));
         assertThat(readFilter.calls()).extracting(RecordReadFilter.Call::field)
             .as("and the name it declares passes as its field's").containsOnly(SUMMARY);
-        withheld("after a change of the type", created, shown);
 
         Response back = patch(created, Map.of("type", DOSSIER));
         assertThat(back.statusCode()).as(back.asString()).isEqualTo(200);
@@ -523,18 +524,18 @@ class RecordTreeIT {
             Response held = draft(type, loose);
             assertThat(held.jsonPath().getMap("fields.values")).as("%s: the create", what)
                 .isEqualTo(Map.of(SUMMARY, "plain", LOOSE, "as written"));
-            readFilter.reset();
             Response updated = patch(held, Map.of("values", Map.of(SUMMARY, "plainer")));
             assertThat(updated.statusCode()).as(updated.asString()).isEqualTo(200);
             assertThat(updated.jsonPath().getMap("fields.values"))
                 .as("RED STATE expected before the core step: %s every value is answered as "
                     + "written. The answer of an update", what)
                 .isEqualTo(looseShown);
+            readFilter.reset();
+            withheld(what, held, looseShown);
             assertThat(readFilter.undeclaredCalls()).extracting(RecordReadFilter.Call::field)
                 .as("%s every name is asked as undeclared", what)
                 .containsOnly(SUMMARY, CONTACTS, LOOSE);
             assertThat(readFilter.calls()).as("%s none passes as a field's", what).isEmpty();
-            withheld(what, held, looseShown);
         }
     }
 
