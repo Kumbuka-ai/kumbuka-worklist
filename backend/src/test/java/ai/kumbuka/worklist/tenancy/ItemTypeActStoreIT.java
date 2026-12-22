@@ -116,9 +116,9 @@ class ItemTypeActStoreIT {
     void the_runtime_role_holds_select_and_insert_alone() throws SQLException {
         try (Connection c = Db.asService()) {
             Set<String> held = new TreeSet<>();
-            for (String privilege : PRIVILEGES) {
-                try (PreparedStatement st = c.prepareStatement(
-                        "SELECT has_table_privilege(current_user, 'worklist.item_type_act', ?)")) {
+            try (PreparedStatement st = c.prepareStatement(
+                    "SELECT has_table_privilege(current_user, 'worklist.item_type_act', ?)")) {
+                for (String privilege : PRIVILEGES) {
                     st.setString(1, privilege);
                     try (ResultSet rs = st.executeQuery()) {
                         rs.next();

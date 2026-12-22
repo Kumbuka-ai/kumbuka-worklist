@@ -23,7 +23,6 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -367,8 +366,7 @@ public class ControlFieldService {
             }
         });
         List<ControlField> fields = version.map(DeclaredVersion::topFields).orElseGet(List::of);
-        Set<String> declared = new HashSet<>();
-        fields.forEach(field -> declared.add(field.name));
+        Set<String> declared = Set.copyOf(fields.stream().map(field -> field.name).toList());
         if (!declared.containsAll(present.keySet())) {
             throw WorklistException.contract(WorklistException.Reason.CONTRACT_FIELD_UNDECLARED,
                 fields.stream().map(field -> FieldRefusal.VALUES + field.name).toList(), address);
