@@ -114,7 +114,7 @@ the assistant surface (MCP) the same code arrives in a refused tool result.
 |---|---|---|
 | `NOT_FOUND` | 404 | The scope is not one the account may address; or the account holds no permission of this service; or it may address no scope at all; or no facts could be established for the call. The answer is byte for byte the one for a scope that does not exist, so that a refusal never confirms that a scope exists. A private scope is in no account's set and is answered the same way. |
 | `SCOPE_READ_ONLY` | 403 | The account holds only read permissions of this service, and the call needs another. |
-| `ROLE_INSUFFICIENT` | 403 | Every other case: the account holds some permission of this service, but not the one the call needs. Where the call names an object the account may read, the refusal carries under `next` the calls open to it on that object. |
+| `ROLE_INSUFFICIENT` | 403 | Every other case: the account holds some permission of this service, but not the one the call needs. Where the call names an object the account may read, the refusal carries under `next` the calls open to it on that object. `activate` by a caller whose token does not name a human identity (claim `identity_kind`) is refused with this code too, even where it holds `worklist.schema.manage`. |
 | `SCOPE_LOCKED` | 409 | A write into a locked scope. Decided after the permission: only a caller that holds the permission is told the scope is locked, and the same caller gets through once the lock is lifted. |
 
 A call without a valid token -- none, an expired one, one of another issuer or for another
@@ -136,5 +136,8 @@ These are limits of the community edition, by design:
 - **No filter per tool or agent.** A token carries all the roles of its account that its client
   maps, so an assistant connected through that client can do everything the account can.
 - **No rights per field.** Whoever holds `worklist.item.update` may change every field of an item.
+  Whoever may read an item -- `worklist.view.read` -- reads all its control fields and their
+  history with it; the community edition knows no protection class that would keep a field from a
+  reader.
 
 The enterprise edition carries roles per scope through groups.
