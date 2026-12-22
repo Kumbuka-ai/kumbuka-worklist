@@ -99,7 +99,12 @@ public class ScopeEntrance {
     // Reading
     // ----------------------------------------------------------------------
 
-    /** {@code read}, on every view. */
+    /**
+     * {@code read}, on every view, and {@code history}, the history of a
+     * control field of an item: the permission to read the control fields of
+     * an item and their history is the read permission of the item
+     * (REA-0019 D7), so both pass through one door.
+     */
     @PermissionsAllowed(value = WorklistPermission.VIEW_READ, permission = ScopePermission.class,
         params = WorklistPermission.SCOPE_ARGUMENT)
     public Entered read(String subject, String scope) {

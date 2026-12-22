@@ -19,6 +19,7 @@ import jakarta.transaction.Transactional;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -66,6 +67,9 @@ import java.util.Set;
 @ApplicationScoped
 @TenantBound
 public class ControlFieldService {
+
+    /** The argument of {@code history} that names the field. */
+    public static final String HISTORY_FIELD = "field";
 
     private static final TypeReference<LinkedHashMap<String, Object>> DOCUMENT =
         new TypeReference<>() {
@@ -231,6 +235,91 @@ public class ControlFieldService {
             }
         }
         return answer;
+    }
+
+    /**
+     * One entry of the history of a field (REA-0019 D7): an act that wrote it,
+     * by its place among the acts of the item, its kind, its actor, its time,
+     * and the value it wrote as it is answered.
+     *
+     * @param actId the identity of the act, which a cursor continues after
+     * @param act   the place of the act among the acts of the item, from 1
+     */
+    public record HistoryEntry(long actId, int act, String kind, String actor, Instant at,
+                               Object value) {
+
+        /** The entry as the answer carries it. */
+        public Map<String, Object> answer() {
+            Map<String, Object> answer = new LinkedHashMap<>();
+            answer.put("act", act);
+            answer.put("kind", kind);
+            answer.put("actor", actor);
+            answer.put("at", at.toString());
+            answer.put("value", value);
+            return answer;
+        }
+    }
+
+    /**
+     * Whether the history of a field can be read on an item of the version
+     * given: the version declares a field at the top of its schema, which is
+     * what {@link #history} reads against. An item of no version declares
+     * none, and every history of it is refused.
+     */
+    @Transactional
+    public boolean historied(@Nullable Long versionId) {
+        return versionOf(versionId).filter(version -> !version.topFields().isEmpty()).isPresent();
+    }
+
+    private Optional<DeclaredVersion> versionOf(@Nullable Long versionId) {
+        return versionId == null ? Optional.empty() : Optional.of(types.version(versionId));
+    }
+
+    /**
+     * The history of a field of an item: per act that wrote it, oldest first,
+     * the entry with the value the act wrote, read from the acts and never
+     * from a projection, each value passed through the read filter, a list
+     * whole. The field is one the version of the item declares; an item in
+     * phase draft, of no type or of a type without a version, declares none.
+     *
+     * @param rows  how many entries to read at most
+     * @param after the act the entries continue after; absent for the first
+     * @throws WorklistException {@code ARGUMENT_UNKNOWN} naming {@code field}
+     *         and accepting the fields the version declares, never the name sent
+     */
+    @Transactional
+    public List<HistoryEntry> history(Item item, String field, int rows, @Nullable Long after) {
+        Optional<DeclaredVersion> version = versionOf(item.typeSchemaVersionId);
+        ControlField declared = version.flatMap(held -> held.field(field)).orElseThrow(() ->
+            new WorklistException(WorklistException.Reason.ARGUMENT_UNKNOWN,
+                List.of(HISTORY_FIELD), version.map(DeclaredVersion::topFields).orElseGet(List::of)
+                    .stream().map(each -> FieldRefusal.VALUES + each.name).toList()));
+        DeclaredVersion in = version.orElseThrow();
+        List<Long> acts = store.actsOf(item.id);
+        String caller = identity.isAnonymous() ? "" : identity.getPrincipal().getName();
+        List<HistoryEntry> entries = new ArrayList<>();
+        if (declared.many) {
+            for (ControlFieldRepository.WrittenBy<ItemFieldList> list
+                    : store.listsWritten(item.id, declared.id, after, rows)) {
+                List<TypedValue> elements = store.elementsOf(list.written().id).stream()
+                    .map(ItemFieldListElement::typed)
+                    .toList();
+                entries.add(entry(list.act(), acts, readFilter.answered(declared, caller,
+                    answered(in, elements))));
+            }
+        } else {
+            for (ControlFieldRepository.WrittenBy<FieldValue> value
+                    : store.valuesWritten(item.id, declared.id, after, rows)) {
+                entries.add(entry(value.act(), acts, readFilter.answered(declared, caller,
+                    answered(in, value.written().typed()))));
+            }
+        }
+        return List.copyOf(entries);
+    }
+
+    private static HistoryEntry entry(ItemAct act, List<Long> acts, Object value) {
+        return new HistoryEntry(act.id, acts.indexOf(act.id) + 1, act.kind, act.actorSubject,
+            act.at, value);
     }
 
     /** The number of the version of an item, where it carries one. */

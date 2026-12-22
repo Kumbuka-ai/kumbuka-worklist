@@ -38,13 +38,14 @@ public record SchemaPayload(
     @JsonProperty("enum") @Nullable List<String> values,
     @JsonProperty("oneOf") @Nullable List<SchemaValuePayload> oneOf,
     @JsonProperty("minimum") @Nullable Integer minimum,
-    @JsonProperty("maximum") @Nullable Integer maximum) {
+    @JsonProperty("maximum") @Nullable Integer maximum,
+    @JsonProperty("pattern") @Nullable String pattern) {
 
     /** An object closed at its level. */
     public static SchemaPayload object(Map<String, SchemaPayload> properties,
                                        List<String> required) {
         return new SchemaPayload("object", null, properties, required, false, null, null, null,
-            null);
+            null, null);
     }
 
     /**
@@ -59,8 +60,19 @@ public record SchemaPayload(
                                          List<SchemaValuePayload> values,
                                          @Nullable Integer minimum, @Nullable Integer maximum) {
         return values.isEmpty()
-            ? new SchemaPayload(type, description, null, null, null, null, null, minimum, maximum)
+            ? new SchemaPayload(type, description, null, null, null, null, null, minimum, maximum,
+                null)
             : new SchemaPayload(type, description, null, null, null,
-                values.stream().map(SchemaValuePayload::value).toList(), values, minimum, maximum);
+                values.stream().map(SchemaValuePayload::value).toList(), values, minimum, maximum,
+                null);
+    }
+
+    /**
+     * A property whose values match a pattern: the set is named by its form,
+     * so the property carries the pattern and no enumeration (C4.7).
+     */
+    public static SchemaPayload patterned(String type, String description, String pattern) {
+        return new SchemaPayload(type, description, null, null, null, null, null, null, null,
+            pattern);
     }
 }

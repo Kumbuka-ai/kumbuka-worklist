@@ -35,11 +35,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code start}, {@code return} and {@code close} (REA-0011 D1), and the
  * collection of items declares an item type, defines a version of its schema
  * and puts it in force ({@code type_declare}, {@code define},
- * {@code activate}; REA-0019 D7); an iteration
+ * {@code activate}; REA-0019 D7), and the history of a control field of an
+ * item is read ({@code history}; REA-0019 D7); an iteration
  * is created, read, updated, queried, closed and advanced; a milestone is
  * created, read, updated, queried and closed; a membership is planned,
  * unplanned, read and updated; a workstream is read and queried. Their union
- * is the twenty-two below, written here and never read from the service.
+ * is the twenty-three below, written here and never read from the service.
  * {@code accept}, {@code withdraw}, {@code claim}, {@code release} and
  * {@code claim_next} are not among them.
  */
@@ -50,7 +51,7 @@ class CallSetTest {
         "create", "read", "update", "query", "relate", "unrelate", "validate",
         "tag_attach", "tag_detach", "book", "close", "advance", "plan", "unplan",
         "submit", "discard", "start", "return", "addendum", "type_declare", "define",
-        "activate");
+        "activate", "history");
 
     /** The same, as the assistant surface names them: {@code worklist_<verb>}. */
     static final List<String> TOOLS = VERBS.stream().map(verb -> "worklist_" + verb).toList();

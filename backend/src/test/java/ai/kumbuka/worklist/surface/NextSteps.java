@@ -39,6 +39,8 @@ final class NextSteps {
     static final NextSteps VERBS = new NextSteps("");
 
     static final String READ = "Reads the object at this address as it stands now.";
+    static final String HISTORY = "Reads the acts that wrote one control field of this item, "
+        + "oldest first: name the field under field.";
     static final String UPDATE = "Changes fields of the object at this address; send the "
         + "conflict_token of your last read.";
     static final String CLOSE = "Closes the object at this address for good; an iteration "
@@ -147,6 +149,7 @@ final class NextSteps {
     private static String textOf(String verb, String address) {
         return switch (verb) {
             case "read" -> READ;
+            case "history" -> HISTORY;
             case "update" -> UPDATE;
             case "close" -> address.contains("/item/") ? CLOSE_ITEM : CLOSE;
             case "advance" -> ADVANCE;

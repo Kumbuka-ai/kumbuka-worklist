@@ -21,6 +21,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -86,20 +87,29 @@ class McpProjectionIT {
 
     /**
      * The tool list projects the declaration (C4.7): a closed set carries every
-     * value the declaration names, the {@code rank} of the two planning axes
-     * among the sorts, and the view stays open, whose unknown value the service
-     * refuses in its own check order. A bound travels as JSON Schema spells it
-     * (C5.4). Written by hand, so that a value the declaration gains or loses
-     * cannot reach the tool list unnoticed.
+     * value the declaration names, the sort carries the pattern of its values,
+     * the {@code rank} of the two planning axes and a control field of an item,
+     * {@code fields.<name>}, among them (REA-0019 D7), and the view stays open,
+     * whose unknown value the service refuses in its own check order. A bound
+     * travels as JSON Schema spells it (C5.4). Written by hand, so that a value
+     * the declaration gains or loses cannot reach the tool list unnoticed.
      */
     @Test
-    void the_tool_list_closes_the_sort_with_every_declared_value_and_leaves_the_view_open() {
+    void the_tool_list_closes_the_sort_with_its_pattern_and_leaves_the_view_open() {
         JsonPath list = rpc("tools/list", Map.of()).extract().jsonPath();
         String query = "result.tools.find { it.name == 'worklist_query' }.inputSchema.properties.";
 
-        assertThat(list.getList(query + "sort.enum", String.class))
-            .as("the assistant surface sorts by every declared sort, rank included")
-            .containsExactly("id", "created_at", "rank");
+        assertThat(list.getString(query + "sort.pattern"))
+            .as("the assistant surface sorts by every declared sort, rank and a control "
+                + "field included")
+            .isEqualTo("^(id|created_at|rank|fields\\.[a-z][a-z0-9_]{0,62})$");
+        assertThat(list.<Object>get(query + "sort.enum"))
+            .as("an open set enumerates no value beside its pattern").isNull();
+        String history = "result.tools.find { it.name == 'worklist_history' }.inputSchema.";
+        assertThat(list.getList(history + "required", String.class))
+            .as("the history of a field takes the item and the field")
+            .containsExactly("address", "field");
+        assertThat(list.getInt(history + "properties.page_size.maximum")).isEqualTo(200);
         assertThat(list.getInt(query + "page_size.minimum")).isEqualTo(1);
         assertThat(list.getInt(query + "page_size.maximum")).isEqualTo(200);
         assertThat(list.getList(query + "direction.enum", String.class))
@@ -248,9 +258,22 @@ class McpProjectionIT {
         // The item's phase moves through the transitions (REA-0011 D1): it
         // takes a type, starts, returns with a reason, and closes.
         itemToken = call("update", Map.of("address", item, "conflict_token", itemToken,
-            "fields", Map.of("type", "task")))
+            "fields", Map.of("type", "task", "values", Map.of("estimate", "two days"))))
             .body("result.isError", is(false))
             .extract().path("result.structuredContent.fields.conflict_token");
+
+        // The type brought the item its first act, which wrote the estimate:
+        // its history holds that act alone (REA-0019 D7).
+        List<Map<String, Object>> history = call("history", Map.of("address", item,
+                "field", "estimate"))
+            .body("result.isError", is(false))
+            .extract().path("result.structuredContent.objects");
+        assertThat(history).as("one entry, the act of the type").hasSize(1);
+        Map<String, Object> entry = history.get(0);
+        assertThat(entry).containsEntry("act", 1).containsEntry("kind", "retype")
+            .containsEntry("actor", SurfaceFixture.MEMBER).containsEntry("value", "two days");
+        assertThat(Instant.parse(String.valueOf(entry.get("at"))))
+            .as("the time of the act, an instant").isNotNull();
         itemToken = call("start", Map.of("address", item, "conflict_token", itemToken,
                 "status", running))
             .body("result.isError", is(false))

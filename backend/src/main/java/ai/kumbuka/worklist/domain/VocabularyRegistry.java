@@ -132,10 +132,10 @@ public class VocabularyRegistry {
                 List.of());
         }
 
-        // Idempotent, like the selector and attribute declarations: a caller
+        // Idempotent, like the selector and item type declarations: a caller
         // stating "this status exists" gets back the row that does, whichever
-        // side of the retry line the first success fell on. Sprint 180.4 also
-        // makes the name the wire form for the write path, and a duplicate
+        // side of the retry line the first success fell on. The name is also
+        // the wire form for the write path, and a duplicate
         // declaration would produce two rows the lookup cannot distinguish.
         ItemStatus existing = vocabulary.statusByName(scopeId, status.name).orElse(null);
         if (existing != null) {

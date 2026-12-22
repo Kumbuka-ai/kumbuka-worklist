@@ -113,6 +113,11 @@ public final class Payloads {
             .toList(), listing.next());
     }
 
+    /** A page of the history of a control field. */
+    public static HistoryPayload of(VerbSurface.Listed listed) {
+        return new HistoryPayload(listed.entries(), listed.next());
+    }
+
     // ----------------------------------------------------------------------
     // Administration answer to wire shape
     // ----------------------------------------------------------------------

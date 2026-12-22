@@ -280,6 +280,21 @@ public class ItemTypeService {
     }
 
     /**
+     * Every version of every item type of the scope, each with everything it
+     * declares: by the name of its type, then by number.
+     */
+    @Transactional
+    public List<DeclaredVersion> versionsIn(UUID scopeId) {
+        List<DeclaredVersion> versions = new ArrayList<>();
+        for (ItemType type : store.typesIn(scopeId)) {
+            for (TypeSchemaVersion version : store.versionsOf(scopeId, type.id)) {
+                versions.add(declared(type, version));
+            }
+        }
+        return List.copyOf(versions);
+    }
+
+    /**
      * An item type with every version of its schema, by number, each as its
      * answer carries it: the read of the model the administration surface
      * answers.

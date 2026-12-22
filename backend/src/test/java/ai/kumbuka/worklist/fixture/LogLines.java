@@ -12,6 +12,7 @@ import org.jboss.logmanager.ExtLogRecord;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Handler;
+import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
@@ -55,5 +56,51 @@ public final class LogLines {
     /** A record's text as the line prints it: its format with the arguments filled in. */
     public static String text(LogRecord line) {
         return line instanceof ExtLogRecord ext ? ext.getFormattedMessage() : line.getMessage();
+    }
+
+    /**
+     * Every line any logger writes while the action runs, as the line prints
+     * it: the service's own category at DEBUG and above, where the line of a
+     * refusal stands, and every other at the level the application holds it
+     * at -- the root included, so that a framework's request line, which
+     * carries the query string of a REST call at DEBUG, stays at the level
+     * the application runs it at.
+     *
+     * @param serviceCategory the category of the service's own loggers
+     */
+    public static List<String> everyLine(String serviceCategory, Runnable action) {
+        List<String> lines = new CopyOnWriteArrayList<>();
+        Handler capture = new Handler() {
+            @Override
+            public void publish(LogRecord logged) {
+                lines.add(text(logged));
+                if (logged.getThrown() != null) {
+                    lines.add(String.valueOf(logged.getThrown()));
+                }
+            }
+
+            @Override
+            public void flush() {
+                // nothing buffered
+            }
+
+            @Override
+            public void close() {
+                // nothing held
+            }
+        };
+        Logger root = Logger.getLogger("");
+        Logger service = Logger.getLogger(serviceCategory);
+        Level serviceBefore = service.getLevel();
+        capture.setLevel(Level.ALL);
+        root.addHandler(capture);
+        service.setLevel(Level.FINE);
+        try {
+            action.run();
+        } finally {
+            service.setLevel(serviceBefore);
+            root.removeHandler(capture);
+        }
+        return List.copyOf(lines);
     }
 }

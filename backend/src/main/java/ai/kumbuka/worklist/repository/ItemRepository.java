@@ -14,6 +14,7 @@ import ai.kumbuka.worklist.domain.ItemFulfilment;
 import ai.kumbuka.worklist.domain.ItemReference;
 import ai.kumbuka.worklist.domain.ItemRelation;
 import ai.kumbuka.worklist.domain.PageRequest;
+import ai.kumbuka.worklist.domain.SortKey;
 import ai.kumbuka.worklist.tenancy.TenantBound;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -25,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -62,6 +64,8 @@ public class ItemRepository {
 
     private static final String P_STATUS = "status";
 
+    private static final String P_SORTED = "sorted";
+
     /** The filter keys {@link #inScope(UUID, java.util.Map, Item, int)} narrows on. */
     public static final String BY_STATUS = "status_pk";
     public static final String BY_MILESTONE = "milestone_number";
@@ -83,12 +87,10 @@ public class ItemRepository {
     /**
      * Every item of a scope, oldest first.
      *
-     * <p>Ordering by creation and not by the sort key of the contract. That
-     * sort ranks by milestone and by a declared attribute, and ordering by a
-     * declared attribute is a capability a scope declares rather than a
-     * property every attribute has for free — the containment index answers
-     * filters and does not order. A partial implementation of a documented
-     * order is worse than an obviously different one.
+     * <p>Ordering by creation and not by a sort a caller names: the sorts of
+     * a listing, a control field of the item's type among them, are the paged
+     * read's below, and this read answers the whole set the domain reads for
+     * itself.
      *
      * <p>Ties on the creation instant are broken by the number, which is unique
      * in a scope and allocated in creation order — not by the id, which is
@@ -129,11 +131,36 @@ public class ItemRepository {
     @Transactional
     public List<Item> page(UUID scopeId, java.util.Map<String, Object> filter,
                            PageRequest request) {
+        return page(scopeId, filter, List.of(), request);
+    }
+
+    /**
+     * One page as {@link #page(UUID, java.util.Map, PageRequest)} reads it,
+     * narrowed besides by control fields: each match holds where the item
+     * holds any of its alternatives (REA-0019 D9). The projections are read,
+     * never the acts.
+     */
+    @Transactional
+    public List<Item> page(UUID scopeId, java.util.Map<String, Object> filter,
+                           List<FieldMatch> fields, PageRequest request) {
         StringBuilder jpql = new StringBuilder(
             "SELECT i FROM Item i WHERE i.scopeId = :scope");
         java.util.Map<String, Object> params = new java.util.LinkedHashMap<>();
         params.put(P_SCOPE, scopeId);
+        narrow(jpql, params, filter, fields);
+        KeysetClause.continueAndOrder(jpql, params, "i", request);
+        var query = em.createQuery(jpql.toString(), Item.class);
+        params.forEach(query::setParameter);
+        return query.setMaxResults(KeysetClause.bound(request)).getResultList();
+    }
 
+    /**
+     * Appends the filters of a listing of items to a query over {@code i}
+     * whose WHERE clause is open for {@code AND}: the enumerated columns, and
+     * the control fields.
+     */
+    private static void narrow(StringBuilder jpql, java.util.Map<String, Object> params,
+                               java.util.Map<String, Object> filter, List<FieldMatch> fields) {
         for (java.util.Map.Entry<String, Object> entry : filter.entrySet()) {
             String param = "f_" + params.size();
             String predicate = switch (entry.getKey()) {
@@ -152,10 +179,226 @@ public class ItemRepository {
             jpql.append(" AND ").append(predicate);
             params.put(param, entry.getValue());
         }
-        KeysetClause.continueAndOrder(jpql, params, "i", request);
+        for (int f = 0; f < fields.size(); f++) {
+            List<String> alternatives = new ArrayList<>();
+            List<Alternative> given = fields.get(f).alternatives();
+            for (int a = 0; a < given.size(); a++) {
+                alternatives.add(alternative(params, given.get(a), "x" + f + "a" + a));
+            }
+            jpql.append(" AND (").append(String.join(" OR ", alternatives)).append(')');
+        }
+    }
+
+    /**
+     * The condition that an item holds one alternative of a filter by a
+     * control field, under the alias given: that it is of the version that
+     * declares the field, and that its value in force of the field equals the
+     * value, or, for a field marked many, that its list in force holds it.
+     *
+     * <p>A list is asked in the form the partial index of its type answers
+     * (REA-0026 D16): the tenant the persistence layer adds, the scope, the
+     * copies of the item type and the field's name, the type as a constant,
+     * the value -- a text, a ref and a secret reference by its digest and then
+     * by the text itself -- and the item by its number, which the index ends
+     * on. The item is named by the copy of its number, unique within a scope
+     * like its identity, so that the walk of the index finds it.
+     */
+    private static String alternative(java.util.Map<String, Object> params, Alternative given,
+                                      String alias) {
+        params.put(alias + "v", given.versionId());
+        params.put(alias + "f", given.fieldId());
+        params.put(alias + "x", given.value());
+        String column = alias + "." + column(given.type());
+        String compared = column + " = :" + alias + "x";
+        String exists;
+        if (given.many()) {
+            if (TEXT.equals(column(given.type()))) {
+                compared = DIGEST_OF + column + ") = " + DIGEST_OF + ":" + alias + "x) AND "
+                    + compared;
+            }
+            params.put(alias + "t", given.typeId());
+            params.put(alias + "n", given.name());
+            exists = "EXISTS (SELECT " + alias + " FROM ItemFieldMember " + alias + " WHERE "
+                + alias + ".scopeId = :scope AND " + alias + ".itemTypeId = :" + alias + "t AND "
+                + alias + ".fieldName = :" + alias + "n AND " + alias + ".valueType = '"
+                + given.type() + "' AND " + compared + " AND " + alias + ".itemNumber = i.number"
+                + " AND " + alias + ".controlFieldId = :" + alias + "f)";
+        } else {
+            exists = "EXISTS (SELECT " + alias + " FROM ItemFieldValue " + alias + " WHERE "
+                + alias + ".scopeId = :scope AND " + alias + ".itemId = i.id AND "
+                + alias + ".controlFieldId = :" + alias + "f AND " + compared + ")";
+        }
+        return "(i.typeSchemaVersionId = :" + alias + "v AND " + exists + ")";
+    }
+
+    /** The column of the projections a value of a type compares in. */
+    private static String column(String type) {
+        return switch (type) {
+            case "boolean" -> BOOLEAN;
+            case "number" -> NUMBER;
+            case "date" -> DATE;
+            case "choice" -> "choiceValueId";
+            case "text", "ref", "secret_ref" -> TEXT;
+            default -> throw new IllegalArgumentException(
+                "the listing compares no value of the type '" + type + "'");
+        };
+    }
+
+    // ------------------------------------------------------------------
+    // A listing of items by a control field
+    // ------------------------------------------------------------------
+
+    /** The typed columns of a value in force, as the projections name them. */
+    public static final String BOOLEAN = "booleanValue";
+    public static final String NUMBER = "numberValue";
+    public static final String DATE = "dateValue";
+    public static final String TEXT = "textValue";
+    /** The place of a choice in its enumeration, which a sort by a choice walks. */
+    public static final String CHOICE_ORDINAL = "choiceOrdinal";
+
+    /**
+     * The digest of a text as the indexes of the members over {@code
+     * text_value} write it, whose one place takes the text: the expression of
+     * an index is matched by its text (REA-0026 D16).
+     */
+    static final String DIGEST = "sha256(replace(?, '\\', '\\\\')::bytea)";
+
+    /**
+     * The opening of {@link #DIGEST} as a native fragment of a statement of
+     * the persistence layer, which has no form of its own for the cast; the
+     * operand follows, then the closing parenthesis.
+     */
+    private static final String DIGEST_OF = "sql('" + DIGEST.replace("'", "''") + "', ";
+
+    /**
+     * One way an item matches a filter by a control field: of the version
+     * given, its value in force of the field given -- or a member of its list
+     * in force, for a field marked many -- equals the value.
+     *
+     * @param versionId the version of the item type that declares the field
+     * @param typeId    the item type of that version
+     * @param fieldId   the field
+     * @param name      the name of the field
+     * @param type      the type of the field
+     * @param many      whether the field is marked many
+     * @param value     the value, of the Java type of the column of its type
+     */
+    public record Alternative(long versionId, long typeId, long fieldId, String name,
+                              String type, boolean many, Object value) {
+    }
+
+    /** A filter by one control field: any of its alternatives holds. */
+    public record FieldMatch(String name, List<Alternative> alternatives) {
+
+        public FieldMatch {
+            alternatives = List.copyOf(alternatives);
+            if (alternatives.isEmpty()) {
+                throw new IllegalArgumentException("a filter compares at least one value");
+            }
+        }
+    }
+
+    /**
+     * The control field a listing of items is sorted by.
+     *
+     * @param field  the name of the field, as its value in force copies it
+     * @param column the column of the projection its type sorts by
+     */
+    public record SortedBy(String field, String column) {
+
+        public SortedBy {
+            if (!List.of(BOOLEAN, NUMBER, DATE, CHOICE_ORDINAL).contains(column)) {
+                throw new IllegalArgumentException("no sorted column " + column);
+            }
+        }
+    }
+
+    /** An item of a page sorted by a control field, with the value it was listed by. */
+    public record Valued(Item item, Object value) {
+    }
+
+    /**
+     * Where the first part of a page sorted by a control field continues:
+     * after the item of this number, listed with this value.
+     *
+     * @param value  the value, of the Java type of the sorted column
+     * @param number the number of the item
+     */
+    public record ValuedAfter(Object value, long number) {
+    }
+
+    /**
+     * One page's rows of the first part of a listing of items sorted by a
+     * control field: the items with a value in force of the field under the
+     * version they are of, by the value and then the number, in the direction
+     * of the request, after the position given.
+     *
+     * @param rows  how many rows to read at most
+     * @param after the position the rows continue after; absent for the first rows
+     */
+    @Transactional
+    public List<Valued> valued(UUID scopeId, java.util.Map<String, Object> filter,
+                               List<FieldMatch> fields, PageRequest request, SortedBy sorted,
+                               int rows, @Nullable ValuedAfter after) {
+        String value = "v." + sorted.column();
+        StringBuilder jpql = new StringBuilder("SELECT i, " + value
+            + " FROM ItemFieldValue v, Item i, ControlField c"
+            + " WHERE v.scopeId = :scope AND v.fieldName = :sorted AND " + value + " IS NOT NULL"
+            + " AND i.scopeId = :scope AND i.id = v.itemId"
+            + " AND c.id = v.controlFieldId AND c.definitionVersionId = i.typeSchemaVersionId");
+        java.util.Map<String, Object> params = new java.util.LinkedHashMap<>();
+        params.put(P_SCOPE, scopeId);
+        params.put(P_SORTED, sorted.field());
+        narrow(jpql, params, filter, fields);
+        boolean ascending = request.direction() == SortKey.Direction.ASC;
+        String beyond = ascending ? " > " : " < ";
+        String direction = ascending ? " ASC" : " DESC";
+        if (after != null) {
+            jpql.append(" AND (").append(value).append(", i.number)").append(beyond)
+                .append("(:afterValue, :afterNumber)");
+            params.put("afterValue", after.value());
+            params.put("afterNumber", after.number());
+        }
+        jpql.append(" ORDER BY ").append(value).append(direction).append(", i.number")
+            .append(direction);
+        var query = em.createQuery(jpql.toString(), Object[].class);
+        params.forEach(query::setParameter);
+        return query.setMaxResults(rows).getResultList().stream()
+            .map(row -> new Valued((Item) row[0], row[1]))
+            .toList();
+    }
+
+    /**
+     * One page's rows of the second part of a listing of items sorted by a
+     * control field: the items without a value in force of the field under the
+     * version they are of, by their number in the direction of the request,
+     * after the number given; so that each item is listed once.
+     *
+     * @param rows  how many rows to read at most
+     * @param after the number the rows continue after; absent for the first rows
+     */
+    @Transactional
+    public List<Item> unvalued(UUID scopeId, java.util.Map<String, Object> filter,
+                               List<FieldMatch> fields, PageRequest request, SortedBy sorted,
+                               int rows, @Nullable Long after) {
+        StringBuilder jpql = new StringBuilder("SELECT i FROM Item i WHERE i.scopeId = :scope"
+            + " AND NOT EXISTS (SELECT w FROM ItemFieldValue w, ControlField c"
+            + " WHERE w.scopeId = :scope AND w.itemId = i.id AND w.fieldName = :sorted"
+            + " AND w." + sorted.column() + " IS NOT NULL"
+            + " AND c.id = w.controlFieldId AND c.definitionVersionId = i.typeSchemaVersionId)");
+        java.util.Map<String, Object> params = new java.util.LinkedHashMap<>();
+        params.put(P_SCOPE, scopeId);
+        params.put(P_SORTED, sorted.field());
+        narrow(jpql, params, filter, fields);
+        boolean ascending = request.direction() == SortKey.Direction.ASC;
+        if (after != null) {
+            jpql.append(" AND i.number").append(ascending ? " > " : " < ").append(":afterNumber");
+            params.put("afterNumber", after);
+        }
+        jpql.append(" ORDER BY i.number").append(ascending ? " ASC" : " DESC");
         var query = em.createQuery(jpql.toString(), Item.class);
         params.forEach(query::setParameter);
-        return query.setMaxResults(KeysetClause.bound(request)).getResultList();
+        return query.setMaxResults(rows).getResultList();
     }
 
     /**

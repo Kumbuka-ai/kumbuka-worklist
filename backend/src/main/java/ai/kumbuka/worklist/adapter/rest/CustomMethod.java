@@ -151,6 +151,14 @@ public enum CustomMethod {
     DEFINE("define", Depth.COLLECTION, Kind.CARRIED),
     ACTIVATE("activate", Depth.COLLECTION, Kind.CARRIED),
 
+    // ---- Carried, at item depth: the history of a control field ---------
+    //
+    // A read at the item (REA-0019 D7): a GET on the item URI with the verb
+    // in colon notation, the one colon verb that is not a POST. Only the
+    // item view answers to it.
+
+    HISTORY("history", Depth.ITEM, Kind.CARRIED),
+
     // ---- Not carried, and answered by name rather than left absent ------
 
     SEND("send", Depth.ITEM, Kind.UNCARRIED),
@@ -186,7 +194,8 @@ public enum CustomMethod {
 
     /**
      * The verbs a route takes by its HTTP method rather than by colon
-     * notation, at one depth. A colon verb is a POST at its depth.
+     * notation, at one depth. A colon verb is a POST at its depth, but for
+     * {@link #HISTORY}, which reads and is a GET.
      */
     public static List<String> byMethod(Depth depth) {
         return switch (depth) {
@@ -235,6 +244,11 @@ public enum CustomMethod {
 
     public Kind kind() {
         return kind;
+    }
+
+    /** The HTTP method the verb is called with: GET for the one that reads, POST for the rest. */
+    public String method() {
+        return this == HISTORY ? "GET" : "POST";
     }
 
     /**

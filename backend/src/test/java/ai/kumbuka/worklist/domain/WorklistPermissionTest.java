@@ -40,6 +40,8 @@ class WorklistPermissionTest {
         table.put(new Call(Verb.READ, Selector.ITEM, 1L, null), VIEW_READ);
         table.put(new Call(Verb.READ, Selector.ITERATION, 1L, 2L), VIEW_READ);
         table.put(new Call(Verb.READ, Selector.WORKSTREAM, 1L, null), VIEW_READ);
+        // history reads under the door of read (REA-0019 D7).
+        table.put(new Call(Verb.HISTORY, Selector.ITEM, 1L, null), VIEW_READ);
         table.put(new Call(Verb.UPDATE, Selector.ITEM, 1L, null), ITEM_UPDATE);
         table.put(new Call(Verb.UPDATE, Selector.ITERATION, 1L, null), PLAN_UPDATE);
         table.put(new Call(Verb.UPDATE, Selector.MILESTONE, 1L, null), PLAN_UPDATE);

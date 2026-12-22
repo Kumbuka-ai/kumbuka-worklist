@@ -25,15 +25,71 @@ import java.util.function.Function;
  * workstream token. That needs the scope's vocabulary and is the view's
  * service's to answer.
  *
- * @param scopeId the scope the page is of; a cursor is bound to it
- * @param after   where the previous page ended; absent on the first page
+ * <p>Nor does it know whether a control field a listing of items filters or
+ * sorts by is one an item type of the scope declares, or whether the value
+ * given can be read in its type: those are the declarations of the scope's
+ * item types (REA-0019 D9), and the item view's service answers them.
+ *
+ * @param scopeId   the scope the page is of; a cursor is bound to it
+ * @param fields    the control fields a listing of items is filtered by, each
+ *                  by its name and with the value as the caller sent it, or,
+ *                  once the item view's service has read it against the
+ *                  declarations, in its canonical form; empty on every other view
+ * @param sortField the control field a listing of items is sorted by, by its
+ *                  name; absent where it sorts by {@link #sort} alone, and then
+ *                  {@link #sort} is {@link SortKey#ID}, which ends the sort
+ * @param after     where the previous page ended; absent on the first page
+ * @param carried   the fingerprint of the filter the cursor of {@link #after}
+ *                  carries, where the request filters by control fields and so
+ *                  binds it only once the declarations have read their values
+ *                  ({@link PageCursor#bound}); absent otherwise
  */
 public record PageRequest(UUID scopeId, String view, Map<QueryFilter, Object> filters,
-                          int pageSize, SortKey sort, SortKey.Direction direction,
-                          PageCursor.@Nullable Position after) {
+                          Map<String, Object> fields, int pageSize, SortKey sort,
+                          @Nullable String sortField, SortKey.Direction direction,
+                          PageCursor.@Nullable Position after, @Nullable String carried) {
 
     public PageRequest {
         filters = Map.copyOf(filters);
+        fields = Map.copyOf(fields);
+    }
+
+    /** A request whose cursor, if any, is bound whole. */
+    public PageRequest(UUID scopeId, String view, Map<QueryFilter, Object> filters,
+                       Map<String, Object> fields, int pageSize, SortKey sort,
+                       @Nullable String sortField, SortKey.Direction direction,
+                       PageCursor.@Nullable Position after) {
+        this(scopeId, view, filters, fields, pageSize, sort, sortField, direction, after, null);
+    }
+
+    /** A request without a control field in its filter or its sort. */
+    public PageRequest(UUID scopeId, String view, Map<QueryFilter, Object> filters,
+                       int pageSize, SortKey sort, SortKey.Direction direction,
+                       PageCursor.@Nullable Position after) {
+        this(scopeId, view, filters, Map.of(), pageSize, sort, null, direction, after);
+    }
+
+    /** The same request, continuing after the position given. */
+    PageRequest after(PageCursor.Position position) {
+        return after(position, null);
+    }
+
+    /**
+     * The same request, continuing after the position given, with the
+     * fingerprint of the filter its cursor carries still to be bound.
+     */
+    PageRequest after(PageCursor.Position position, @Nullable String carriedFilter) {
+        return new PageRequest(scopeId, view, filters, fields, pageSize, sort, sortField,
+            direction, position, carriedFilter);
+    }
+
+    /**
+     * The same request with its control fields as the declarations read
+     * them, and nothing left to bind.
+     */
+    PageRequest withFields(Map<String, Object> read) {
+        return new PageRequest(scopeId, view, filters, read, pageSize, sort, sortField,
+            direction, after, null);
     }
 
     /** The value of one filter, when the caller named it. */

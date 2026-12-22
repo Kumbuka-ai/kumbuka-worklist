@@ -10,8 +10,10 @@ package ai.kumbuka.worklist.surface;
 import ai.kumbuka.worklist.domain.AddendumService;
 import ai.kumbuka.worklist.domain.AddressRegistry;
 import ai.kumbuka.worklist.domain.Addressed;
+import ai.kumbuka.worklist.domain.ControlFieldService;
 import ai.kumbuka.worklist.domain.Field;
 import ai.kumbuka.worklist.domain.FulfilmentService;
+import ai.kumbuka.worklist.domain.HistoryRequest;
 import ai.kumbuka.worklist.domain.IdempotencyService;
 import ai.kumbuka.worklist.domain.ItemService;
 import ai.kumbuka.worklist.domain.ItemTypeService;
@@ -368,6 +370,57 @@ public class VerbSurface {
         return new Listing(answered.objects().stream()
             .map(row -> opened(in, at(in.view(), row), itemCalls)).toList(),
             answered.nextCursor().orElse(null));
+    }
+
+    // ======================================================================
+    // history — the acts that wrote a control field of an item
+    // ======================================================================
+
+    /**
+     * One page of the history of a control field of an item (REA-0019 D7): per
+     * act that wrote it, oldest first, the act, its kind, its actor, its time
+     * and the value it wrote, each value passed through the read filter.
+     *
+     * <p>The field, the page size and the cursor are checked for their form
+     * before the scope is resolved (C1.3); then the door of the item view under
+     * the read permission of the item, which every other view refuses as a
+     * call it does not carry; then the item, resolved as {@code read} resolves
+     * it, so that an item the caller may not read is answered as {@code read}
+     * answers it.
+     *
+     * @param field    the name of the field; absent where the call named none
+     * @param pageSize the size of the page as it arrived; absent for the default
+     * @param after    the cursor as it arrived; absent for the first page
+     */
+    @Transactional
+    public Listed history(String subject, String rawScope, String rawView, String rawId,
+                          @Nullable String field, @Nullable Object pageSize,
+                          @Nullable Object after) {
+        String named = requireText(ControlFieldService.HISTORY_FIELD, field);
+        HistoryRequest page = HistoryRequest.of(pageSize, after);
+        Entry in = entry(subject, rawScope, rawView, view -> Selector.ITEM.equals(view)
+            ? entrance::read : entrance::uncarried);
+        if (!Selector.ITEM.equals(in.view())) {
+            throw SurfaceException.of(RefusalCode.VERB_UNCARRIED, HISTORY);
+        }
+        AddressParser.Target target = AddressParser.target(rawView, rawId);
+        UUID id = resolve(in, target);
+        Page<Map<String, Object>> answered = items.history(in.scopeId(), id, named, page);
+        PlatformLog.queried(in.scope(), Count.of(answered.objects()));
+        return new Listed(answered.objects(), answered.nextCursor().orElse(null));
+    }
+
+    /**
+     * A page of entries that are no objects of an address: the history of a
+     * field, one entry per act.
+     *
+     * @param next the cursor of the next page; absent exactly when nothing follows
+     */
+    public record Listed(List<Map<String, Object>> entries, @Nullable String next) {
+
+        public Listed {
+            entries = List.copyOf(entries);
+        }
     }
 
     // ======================================================================
@@ -1434,6 +1487,7 @@ public class VerbSurface {
             .toList();
         Function<NextStepTexts, String> does = switch (call.verb()) {
             case READ -> NextStepTexts::read;
+            case HISTORY -> NextStepTexts::history;
             case UPDATE -> NextStepTexts::update;
             case CLOSE -> Selector.ITEM.equals(call.view()) ? NextStepTexts::closeItem
                 : NextStepTexts::close;
@@ -1671,6 +1725,7 @@ public class VerbSurface {
     private static final String RETURN = "return";
     private static final String PRODUCED = "produced";
     private static final String READ = "read";
+    private static final String HISTORY = "history";
     private static final String CREATE = "create";
     private static final String SELECTOR = "selector";
     private static final String IDEMPOTENCY_KEY = "idempotency_key";

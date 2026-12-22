@@ -103,9 +103,11 @@ public final class McpTools {
      * accepted and ignored (DEC-0043 R4). A fixed value set is closed with
      * {@code enum}, every declared value in it (C4.7), and {@code oneOf} carries
      * a description per value; an argument the declaration leaves open in the
-     * tool list -- the view -- carries none. A bound travels as JSON Schema
-     * spells it. An argument the assistant surface does not carry -- the
-     * submit of a create -- is left out of the tool, and refused when sent.
+     * tool list -- the view -- carries none, and one whose values the
+     * declaration names by a pattern -- the sort -- carries the pattern
+     * alone. A bound travels as JSON Schema spells it. An argument the
+     * assistant surface does not carry -- the submit of a create -- is left
+     * out of the tool, and refused when sent.
      */
     private static SchemaPayload schema(SurfaceDeclaration.Verb verb,
                                         ArgumentDescriptions arguments,
@@ -113,6 +115,15 @@ public final class McpTools {
         Map<String, SchemaPayload> properties = new LinkedHashMap<>();
         List<String> mandatory = new ArrayList<>();
         for (SurfaceDeclaration.Argument argument : verb.assistantArguments()) {
+            String pattern = argument.pattern();
+            if (pattern != null) {
+                properties.put(argument.name().name(), SchemaPayload.patterned(
+                    argument.type().json(), argument.description().apply(arguments), pattern));
+                if (argument.required()) {
+                    mandatory.add(argument.name().name());
+                }
+                continue;
+            }
             List<SchemaValuePayload> closed = argument.openInTools() ? List.of()
                 : argument.values().stream()
                     .map(v -> new SchemaValuePayload(v.name(), v.description().apply(values)))

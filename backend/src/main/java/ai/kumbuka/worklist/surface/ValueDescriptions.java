@@ -41,6 +41,9 @@ public interface ValueDescriptions {
     String sortRank();
 
     @Message
+    String sortField();
+
+    @Message
     String directionAsc();
 
     @Message

@@ -407,6 +407,31 @@ class SurfaceCoverageIT {
             .statusCode(200)
             .body("fields.state", org.hamcrest.Matchers.is("active"));
 
+        // ---- the history of a control field, a read at the item ------------
+        //
+        // Without its field the call is refused by the surface for the
+        // argument it lacks, which is what reaching the form takes.
+        call("GET", item(Selector.ITEM, itemNumber) + ":history", null, null)
+            .statusCode(400)
+            .body("reason", org.hamcrest.Matchers.is("ARGUMENT_MISSING"));
+
+        // With its field, on an item of the type in force whose intake wrote
+        // it, the call is carried out: one entry, the intake.
+        long typed = numberOf(given().contentType(ContentType.JSON)
+            .body(Map.of("title", "a typed coverage probe", "status", status,
+                "type", "coverage", "values", Map.of("size", "large")))
+            .when().post(collection(Selector.ITEM) + "?submit=true").then()
+            .statusCode(201));
+        given().queryParam("field", "size")
+            .when().get(item(Selector.ITEM, typed) + ":history").then()
+            .statusCode(200)
+            .body("objects.size()", org.hamcrest.Matchers.is(1))
+            .body("objects[0].act", org.hamcrest.Matchers.is(1))
+            .body("objects[0].kind", org.hamcrest.Matchers.is("intake"))
+            .body("objects[0].actor", org.hamcrest.Matchers.is(SurfaceFixture.MEMBER))
+            .body("objects[0].at", org.hamcrest.Matchers.notNullValue())
+            .body("objects[0].value", org.hamcrest.Matchers.is("large"));
+
         // ---- POST on an item address with no verb in it --------------------
         call("POST", item(Selector.ITEM, itemNumber), null, null)
             .statusCode(405)

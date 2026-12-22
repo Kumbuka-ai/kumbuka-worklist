@@ -357,7 +357,10 @@ class ItemFieldClassIT {
 
     /**
      * Annex A1, {@code unrelate} narrowed away in progress (REA-0011 D15);
-     * {@code plan} is absent because the scope holds no open iteration.
+     * {@code plan} is absent because the scope holds no open iteration. From
+     * the submit on the item holds the version of its type, which declares a
+     * field, so {@code history} stands beside {@code read} (REA-0019 D7); the
+     * draft holds no version and is named none.
      */
     @Test
     void k7_an_item_driven_through_every_phase_names_exactly_the_calls_of_annex_a1() {
@@ -369,20 +372,20 @@ class ItemFieldClassIT {
 
         ItemLifecycle.submit(items, scope, item);
         assertThat(openVerbs(item)).as("open").containsExactlyInAnyOrder(
-            "read", "update", "relate", "unrelate", "tag_attach", "tag_detach",
+            "read", "history", "update", "relate", "unrelate", "tag_attach", "tag_detach",
             "addendum", "book", "start", "close");
         assertThat(addenda.addendum(scope, item, "named in open", AUTHOR).stored())
             .as("addendum named in open is taken").isNotNull();
 
         ItemLifecycle.start(items, scope, item, DOING);
         assertThat(openVerbs(item)).as("in_progress").containsExactlyInAnyOrder(
-            "read", "update", "relate", "tag_attach", "tag_detach",
+            "read", "history", "update", "relate", "tag_attach", "tag_detach",
             "addendum", "book", "return", "close");
         assertThat(addenda.addendum(scope, item, "named in progress", AUTHOR).stored())
             .as("addendum named in progress is taken").isNotNull();
 
         ItemLifecycle.close(items, scope, item, "finished", DONE);
-        assertThat(openVerbs(item)).as("closed").containsExactly("read");
+        assertThat(openVerbs(item)).as("closed").containsExactly("read", "history");
         assertThat(addendaOf(items.read(scope, item)))
             .extracting(entry -> entry.get("text"))
             .containsExactly("named in open", "named in progress");

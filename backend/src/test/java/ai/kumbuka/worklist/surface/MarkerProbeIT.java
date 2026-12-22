@@ -186,6 +186,7 @@ class MarkerProbeIT {
         minimal.put("type_declare", Map.of("scope", SCOPE, "name", "probe"));
         minimal.put("define", Map.of("scope", SCOPE, "type", "probe"));
         minimal.put("activate", Map.of("scope", SCOPE, "type", "probe", "version", 1));
+        minimal.put("history", Map.of("address", item, "field", "probe"));
         minimal.forEach((tool, args) -> {
             Map<String, Object> with = new LinkedHashMap<>(args);
             with.put(MARKER, MARKER);
@@ -194,6 +195,23 @@ class MarkerProbeIT {
             soft.assertThat(answer).as("%s refuses it as ARGUMENT_UNKNOWN", tool)
                 .contains("ARGUMENT_UNKNOWN");
         });
+
+        // The name of a control field, where a call names one: the history
+        // of a field, a filter and a sort of a listing (REA-0019 D7, D9).
+        absent(soft, "history of a field", mcpRaw("history",
+            Map.of("address", item, "field", MARKER)));
+        absent(soft, "filter by a field", mcpRaw("query", Map.of("scope", SCOPE,
+            "selector", Selector.ITEM, "filter", Map.of("fields." + MARKER, MARKER))));
+        absent(soft, "sort by a field", mcpRaw("query", Map.of("scope", SCOPE,
+            "selector", Selector.ITEM, "sort", "fields." + MARKER)));
+        absent(soft, "filter by a declared field", mcpRaw("query", Map.of("scope", SCOPE,
+            "selector", Selector.ITEM, "filter", Map.of("fields." + FIELD, MARKER))));
+
+        // A cursor, which the service reads as its own: CURSOR_MALFORMED.
+        absent(soft, "after of a history", mcpRaw("history", Map.of(
+            "address", address(Selector.ITEM, 3), "field", FIELD, "after", MARKER)));
+        absent(soft, "after of a query", mcpRaw("query", Map.of("scope", SCOPE,
+            "selector", Selector.ITEM, "after", MARKER)));
 
         // Every address part.
         for (String address : List.of(MARKER, "worklist://" + MARKER + "/item/1",
@@ -353,6 +371,21 @@ class MarkerProbeIT {
             .when().get(itemPath).then().extract().asString());
         absent(soft, "a filter name", given().queryParam("filter." + MARKER, MARKER)
             .when().get(itemPath).then().extract().asString());
+        absent(soft, "a control field as a filter key", given()
+            .queryParam("filter.fields." + MARKER, "x")
+            .when().get(itemPath).then().extract().asString());
+        absent(soft, "a control field's filter value", given()
+            .queryParam("filter.fields." + FIELD, MARKER)
+            .when().get(itemPath).then().extract().asString());
+        absent(soft, "a sort by a control field", given().queryParam("sort", "fields." + MARKER)
+            .when().get(itemPath).then().extract().asString());
+        absent(soft, "the cursor of a query", given().queryParam("after", MARKER)
+            .when().get(itemPath).then().extract().asString());
+        absent(soft, "the field of a history", given().queryParam("field", MARKER)
+            .when().get(itemPath + "/3:history").then().extract().asString());
+        absent(soft, "the cursor of a history", given().queryParam("field", FIELD)
+            .queryParam("after", MARKER)
+            .when().get(itemPath + "/3:history").then().extract().asString());
         absent(soft, "a surface header", given().header("Kumbuka-Surface", MARKER)
             .when().get(itemPath).then().extract().asString());
         absent(soft, "a scope", given().when().get("/api/" + MARKER + "/item/1")

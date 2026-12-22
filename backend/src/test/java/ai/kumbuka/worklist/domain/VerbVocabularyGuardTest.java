@@ -77,7 +77,7 @@ class VerbVocabularyGuardTest {
      * {@code addendum}, the append-only text on an item whose content is
      * frozen, from the same line of the same decision (REA-0011 D1, D13).
      *
-     * <p>Thirty-five, grouped as the catalogue groups them. Its purpose here
+     * <p>Thirty-six, grouped as the catalogue groups them. Its purpose here
      * is narrow and it is not the main assertion: it catches a name that was
      * added to {@link #CARRIED_BY_THIS_SCHEME} without being a platform verb
      * at all. Without it, a fantasy name added in both places at once would
@@ -111,7 +111,10 @@ class VerbVocabularyGuardTest {
         // The item types of a scope and the versions of their schemas
         // (REA-0019 D7): define and activate as the dispatch service carries
         // them for a selector, and the declaration of a type by its own call
-        "type_declare", "define", "activate");
+        "type_declare", "define", "activate",
+        // The history of a control field of an item (REA-0019 D7): the acts
+        // that wrote it, read under the read permission of the item
+        "history");
 
     /**
      * The verbs each service of this scheme carries TODAY, and therefore
@@ -147,7 +150,7 @@ class VerbVocabularyGuardTest {
     private static final Map<Class<?>, Set<String>> CARRIED_BY_THIS_SCHEME = Map.of(
         ItemService.class,
         Set.of("create", "read", "update", "query", "relate", "unrelate", "validate",
-            "submit", "discard", "start", "return", "close"),
+            "submit", "discard", "start", "return", "close", "history"),
 
         MilestoneService.class,
         Set.of("create", "read", "update", "query", "close"),
@@ -208,7 +211,7 @@ class VerbVocabularyGuardTest {
     @Test
     void every_verb_this_scheme_claims_to_carry_is_a_platform_verb() {
         assertThat(PLATFORM_VOCABULARY)
-            .as("a verb this scheme carries is one of the platform's thirty-five. A name "
+            .as("a verb this scheme carries is one of the platform's thirty-six. A name "
                 + "that is not in that set is a service-private verb wearing the "
                 + "vocabulary's clothes, and adding it here as well as to the class "
                 + "would make this whole guard a list compared with itself")
@@ -405,19 +408,21 @@ class VerbVocabularyGuardTest {
      * (REA-0011 D1), and the addendum of an item adds {@code addendum}
      * (REA-0011 D1, D13), and the item types and their schemas add
      * {@code type_declare}, {@code define} and {@code activate} (REA-0019 D7),
-     * so thirty-five. A transcription that had quietly picked up a
-     * thirty-sixth would be a transcription of something else.
+     * and the history of a control field adds {@code history} (REA-0019 D7),
+     * so thirty-six. A transcription that had quietly picked up a
+     * thirty-seventh would be a transcription of something else.
      */
     @Test
-    void the_transcribed_vocabulary_is_the_thirty_five_the_catalogue_settled_on() {
+    void the_transcribed_vocabulary_is_the_thirty_six_the_catalogue_settled_on() {
         assertThat(PLATFORM_VOCABULARY)
             .as("the catalogue settles on twenty-four verbs after two reductions, "
                 + "sprint/210 adds tag_attach and tag_detach, the fulfilment ledger adds "
                 + "book, the lifecycle of an item adds submit, discard, start and return, "
                 + "the addendum of an item adds addendum, and the item types add "
-                + "type_declare, define and activate. A different count here means this "
-                + "transcription is of a different revision than the one that was ratified")
-            .hasSize(35);
+                + "type_declare, define and activate, and the history of a control field adds "
+                + "history. A different count here means this transcription is of a "
+                + "different revision than the one that was ratified")
+            .hasSize(36);
     }
 
     /**
