@@ -245,16 +245,20 @@ class FieldHistoryIT {
 
         Response size = given().queryParam("field", "amount").queryParam("page_size", 1, 2)
             .get(path() + ":history");
-        assertRefused(size, 400, Mcp.reason(Mcp.call(TOOL, Map.of("address", item,
-            "field", "amount", "page_size", List.of(1, 2)))), "page_size");
+        assertRefused(size, 400, "PAGE_SIZE_REJECTED", "page_size");
+        assertThat(Mcp.reason(Mcp.call(TOOL, Map.of("address", item,
+            "field", "amount", "page_size", List.of(1, 2)))))
+            .as("over MCP, a page size that is no number").isEqualTo("PAGE_SIZE_REJECTED");
 
         String cursor = given().queryParam("field", "amount").queryParam("page_size", 1)
             .get(path() + ":history").jsonPath().getString("next_cursor");
         assertThat(cursor).as("amount has a second page").isNotNull();
         Response after = given().queryParam("field", "amount").queryParam("after", cursor, cursor)
             .get(path() + ":history");
-        assertRefused(after, 400, Mcp.reason(Mcp.call(TOOL, Map.of("address", item,
-            "field", "amount", "after", List.of(cursor, cursor)))), "after");
+        assertRefused(after, 400, "CURSOR_MALFORMED", "after");
+        assertThat(Mcp.reason(Mcp.call(TOOL, Map.of("address", item,
+            "field", "amount", "after", List.of(cursor, cursor)))))
+            .as("over MCP, a cursor that is no text").isEqualTo("CURSOR_MALFORMED");
     }
 
     @Test
