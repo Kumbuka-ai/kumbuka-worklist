@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -25,10 +26,19 @@ import java.util.regex.Pattern;
  * <p>Only the pairs of {@link #PAIRS} are compared; a table of either line
  * without a counterpart there is not compared and fails nothing. Before the
  * comparison every subject and value of the worklist side is translated into
- * the names of the dispatch side by {@link #NAME_TRANSLATION}, and by nothing
- * else: what the translation does not turn into the dispatch side's text stays
- * a difference, and a difference passes only when {@link #ALLOWED} names its
- * table and subject.
+ * the names of the dispatch side, and by nothing else: the name of a
+ * constraint, an index, a policy or a trigger by {@link #NAME_TRANSLATION},
+ * every relation a value names by {@link #translateRelation}. What the
+ * translation does not turn into the dispatch side's text stays a difference,
+ * and a difference passes only when an entry of the list it is compared
+ * against names its table, its subject and both its values.
+ *
+ * <p>The translation never makes two things one. Two subjects of one table
+ * that translate to the same name fail the comparison loud, and the
+ * translation of relations is one to one by construction: a relation of the
+ * worklist without a pair whose name is the name of a dispatch table some
+ * pair compares keeps its worklist schema, and so equals nothing on the
+ * dispatch side.
  */
 public final class StoreParity {
 
@@ -67,10 +77,11 @@ public final class StoreParity {
      * indexes and policies formed from a table name. An entry replaces a whole
      * name, or a run of its parts between underscores, by the dispatch side's
      * word, the longest entry where two start at the same part; it applies to
-     * the name of a constraint, an index or a policy and to every relation a
-     * definition names. A column is never renamed: a column of another name is
-     * a difference of the list. The runtime role needs no entry, since each
-     * side's grants are read for its own role.
+     * the name of a constraint, an index, a policy or a trigger. A relation a
+     * definition names is translated whole, by {@link #PAIRS}
+     * ({@link #translateRelation}). A column is never renamed: a column of
+     * another name is a difference of the list. The runtime role needs no
+     * entry, since each side's grants are read for its own role.
      */
     public static final Map<String, String> NAME_TRANSLATION = pairs(
         "worklist", "dispatch",
@@ -95,13 +106,22 @@ public final class StoreParity {
         }
     }
 
+    /** The value of a subject one side does not have, in an {@link Allowed}. */
+    public static final String ABSENT = null;
+
     /**
      * One admitted difference: the worklist table of its pair, the subject in
-     * the dispatch side's names, its source and a sentence of reason.
+     * the dispatch side's names, the value on each side as the comparison
+     * prints it after the translation ({@link #ABSENT} where the side has no
+     * such subject), its source and a sentence of reason. It admits that one
+     * difference and no other at the same subject.
      */
-    public record Allowed(String worklistTable, String subject, String source, String reason) {
+    public record Allowed(String worklistTable, String subject, String worklistValue,
+                          String dispatchValue, String source, String reason) {
         boolean admits(Difference d) {
-            return worklistTable.equals(d.worklistTable()) && subject.equals(d.subject());
+            return worklistTable.equals(d.worklistTable()) && subject.equals(d.subject())
+                && Objects.equals(worklistValue, d.worklistValue())
+                && Objects.equals(dispatchValue, d.dispatchValue());
         }
     }
 
@@ -163,11 +183,13 @@ public final class StoreParity {
     }
 
     private static final Pattern QUALIFIED = Pattern.compile("\\b" + WORKLIST_SCHEMA + "\\.([a-z_]+)");
-    private static final Pattern FORMED_NAME = Pattern.compile("^(constraint|index|policy) (.+)$");
+    private static final Pattern FORMED_NAME =
+        Pattern.compile("^(constraint|index|policy|trigger) (.+)$");
 
     /**
-     * Translates a subject: the name of a constraint, an index or a policy is
-     * formed from its table and is translated; a column keeps its name.
+     * Translates a subject: the name of a constraint, an index, a policy or a
+     * trigger is formed from its table and is translated; a column keeps its
+     * name.
      */
     static String translateSubject(String subject) {
         Matcher m = FORMED_NAME.matcher(subject);
@@ -176,17 +198,35 @@ public final class StoreParity {
 
     /**
      * Translates a value: every relation it names, schema-qualified as the
-     * catalogue prints it, and nothing else of it.
+     * catalogue prints it, by {@link #translateRelation}, and nothing else of
+     * it.
      */
     static String translateValue(String value) {
         Matcher m = QUALIFIED.matcher(value);
         StringBuilder out = new StringBuilder();
         while (m.find()) {
-            m.appendReplacement(out, Matcher.quoteReplacement(
-                NAME_TRANSLATION.get(WORKLIST_SCHEMA) + "." + translateWord(m.group(1))));
+            m.appendReplacement(out, Matcher.quoteReplacement(translateRelation(m.group(1))));
         }
         m.appendTail(out);
         return out.toString();
+    }
+
+    /**
+     * Translates a relation of the worklist schema, schema-qualified: a table
+     * of a pair to its counterpart; a relation without a pair to the same name
+     * in the dispatch schema, unless that name is the counterpart of a pair,
+     * in which case it keeps the worklist schema and equals nothing on the
+     * dispatch side. No two relations of the worklist come out the same.
+     */
+    static String translateRelation(String name) {
+        String paired = PAIRS.get(name);
+        if (paired != null) {
+            return DISPATCH_SCHEMA + "." + paired;
+        }
+        if (PAIRS.containsValue(name)) {
+            return WORKLIST_SCHEMA + "." + name;
+        }
+        return DISPATCH_SCHEMA + "." + name;
     }
 
     /** A word of letters and underscores, with every translated part between its underscores replaced. */
@@ -223,18 +263,37 @@ public final class StoreParity {
         return out.toString();
     }
 
-    private static Map<String, String> translate(Map<String, String> table) {
+    /**
+     * Translates every subject and value of a worklist table; two subjects
+     * that translate to the same name fail loud, since one would hide the
+     * other.
+     */
+    static Map<String, String> translate(Map<String, String> table) {
         if (table == null) {
             return null;
         }
         Map<String, String> out = new TreeMap<>();
-        table.forEach((subject, value) -> out.put(translateSubject(subject), translateValue(value)));
+        Map<String, String> origin = new TreeMap<>();
+        table.forEach((subject, value) -> {
+            String translated = translateSubject(subject);
+            String before = origin.putIfAbsent(translated, subject);
+            if (before != null) {
+                throw new IllegalStateException("two subjects translate to the same name "
+                    + translated + ": " + before + " and " + subject);
+            }
+            out.put(translated, translateValue(value));
+        });
         return out;
     }
 
+    /** A map of the given pairs; a key or a value given twice fails loud, since it could not be one to one. */
     private static Map<String, String> pairs(String... entries) {
         Map<String, String> map = new LinkedHashMap<>();
         for (int i = 0; i < entries.length; i += 2) {
+            if (map.containsKey(entries[i]) || map.containsValue(entries[i + 1])) {
+                throw new IllegalStateException("not one to one: " + entries[i] + " | "
+                    + entries[i + 1]);
+            }
             map.put(entries[i], entries[i + 1]);
         }
         return Collections.unmodifiableMap(map);

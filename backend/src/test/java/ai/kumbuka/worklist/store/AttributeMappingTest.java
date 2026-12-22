@@ -31,11 +31,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AttributeMappingTest {
 
     @Test
-    void every_source_column_and_type_of_the_previous_line_has_a_destination() throws IOException {
-        List<String> findings = DataModelCheck.againstOldLine(OldAttributeLine.read(),
+    void every_source_column_of_the_previous_line_has_a_destination() throws IOException {
+        List<String> findings = DataModelCheck.againstOldColumns(OldAttributeLine.read(),
             DataModelDocument.read());
 
-        assertThat(findings).as("the findings of Part 2 against the previous line").isEmpty();
+        assertThat(findings).as("the findings of Part 2 on the source columns").isEmpty();
+    }
+
+    @Test
+    void every_source_type_of_the_previous_line_has_a_destination() throws IOException {
+        List<String> findings = DataModelCheck.againstOldTypes(OldAttributeLine.read(),
+            DataModelDocument.read());
+
+        assertThat(findings).as("the findings of Part 2 on the source types").isEmpty();
     }
 
     /**
@@ -44,7 +52,7 @@ class AttributeMappingTest {
      * check and green.
      */
     @Test
-    void the_reading_of_the_previous_line_finds_its_columns_and_types() throws IOException {
+    void the_reading_of_the_previous_line_finds_its_columns() throws IOException {
         OldAttributeLine old = OldAttributeLine.read();
 
         assertThat(old.columns()).containsOnlyKeys("attribute_definition", "attribute_option");
@@ -54,6 +62,13 @@ class AttributeMappingTest {
         assertThat(old.columns().get("attribute_option")).containsExactly(
             "id", "tenant_id", "scope_id", "definition_id", "name", "description", "rank",
             "status", "created_at", "updated_at");
+    }
+
+    /** What the reading finds of the type check, written out from reading the migrations. */
+    @Test
+    void the_reading_of_the_previous_line_finds_its_types() throws IOException {
+        OldAttributeLine old = OldAttributeLine.read();
+
         assertThat(old.types()).containsExactly(
             "text", "number", "date", "boolean", "choice", "multi_choice", "item_reference",
             "text_list");
@@ -87,10 +102,21 @@ class AttributeMappingTest {
         assertThat(findings).containsExactly("the source type url has no row in Part 2");
     }
 
-    /** A planted migration widening the type check and adding a column is read like the real ones. */
+    /** A planted later migration adding a column is read like the real ones. */
     @Test
-    void a_later_statement_adds_columns_and_replaces_the_type_check() {
-        OldAttributeLine old = OldAttributeLine.parse(List.of("""
+    void a_later_statement_adds_a_column() {
+        assertThat(plantedLine().columns().get("attribute_definition"))
+            .containsExactly("type", "colour");
+    }
+
+    /** A planted later migration widening the type check is read like the real ones. */
+    @Test
+    void a_later_statement_replaces_the_type_check() {
+        assertThat(plantedLine().types()).containsExactly("text", "url");
+    }
+
+    private static OldAttributeLine plantedLine() {
+        return OldAttributeLine.parse(List.of("""
             -- CREATE TABLE worklist.attribute_definition (ignored, a comment)
             CREATE TABLE worklist.attribute_definition (
                 id    UUID PRIMARY KEY,
@@ -105,8 +131,5 @@ class AttributeMappingTest {
                     'text', 'url'));
             ALTER TABLE worklist.attribute_definition DROP COLUMN id;
             """));
-
-        assertThat(old.columns().get("attribute_definition")).containsExactly("type", "colour");
-        assertThat(old.types()).containsExactly("text", "url");
     }
 }

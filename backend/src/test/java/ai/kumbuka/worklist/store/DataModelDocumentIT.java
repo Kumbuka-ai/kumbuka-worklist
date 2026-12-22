@@ -27,9 +27,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Part 1 of the data model document against the line it describes: the line
  * is applied to an empty PostgreSQL of the production major, and every table
- * and column the catalogue then shows, with its type, whether it is required
- * and the privileges of the runtime role, must stand in the document as it
- * is; the document may name nothing the catalogue does not show.
+ * and column the catalogue then shows, with its type, whether it is required,
+ * the keys of each table and the privileges of the runtime role, must stand
+ * in the document as it is; the document may name nothing the catalogue does
+ * not show.
  *
  * <p>The red probe plants a column on the catalogue as read, not in the
  * migrations or the document, and shows that the check names it.
@@ -71,10 +72,12 @@ class DataModelDocumentIT {
     }
 
     @Test
-    void the_document_describes_every_table_and_column_of_the_line_and_no_other()
-            throws IOException {
+    void the_line_creates_its_tables() {
         assertThat(catalog.tables()).as("the line must have created its tables").isNotEmpty();
+    }
 
+    @Test
+    void the_document_states_what_the_catalogue_of_the_line_shows() throws IOException {
         assertThat(DataModelCheck.againstCatalog(catalog, DataModelDocument.read()))
             .as("the findings of Part 1 against the catalogue of the migrated line")
             .isEmpty();

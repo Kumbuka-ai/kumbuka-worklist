@@ -12,6 +12,7 @@ import ai.kumbuka.worklist.store.DataModelDocument.Mapping;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeSet;
@@ -38,8 +39,11 @@ public final class DataModelCheck {
     /**
      * Part 1 against the catalogue: every table and column of the line is in
      * the document with its type and whether it is required, the document
-     * names none the line does not have, and the privileges of the runtime role
-     * on each table and column are the ones the document states.
+     * names none the line does not have, every primary, unique and foreign key
+     * and every unique index of the line is among the keys the document states
+     * for its table and the document states none the line does not have, and
+     * the privileges of the runtime role on each table and column are the ones
+     * the document states.
      */
     public static List<String> againstCatalog(StoreCatalog catalog, DataModelDocument document) {
         List<String> findings = new ArrayList<>();
@@ -84,6 +88,7 @@ public final class DataModelCheck {
                     }
                 }
             }
+            keys(table, actual, document.keys().get(table), findings);
             Map<String, String> statedGrants = document.grants().get(table);
             TreeSet<String> subjects = new TreeSet<>(statedGrants.keySet());
             actual.keySet().stream().filter(s -> s.startsWith("grant "))
@@ -101,6 +106,111 @@ public final class DataModelCheck {
         return findings;
     }
 
+    /** The keys of a table of the catalogue against those the document states, both ways. */
+    private static void keys(String table, Map<String, String> actual, List<String> stated,
+                             List<String> findings) {
+        TreeSet<String> held = new TreeSet<>();
+        actual.forEach((subject, value) -> {
+            String key = catalogKey(subject, value);
+            if (key != null) {
+                held.add(key);
+            }
+        });
+        TreeSet<String> written = new TreeSet<>(stated);
+        for (String key : held) {
+            if (!written.contains(key)) {
+                findings.add("the table " + table + " has the key " + key
+                    + ", which the document does not state");
+            }
+        }
+        for (String key : written) {
+            if (!held.contains(key)) {
+                findings.add("the document states the key " + key + " of the table " + table
+                    + ", which the line does not have");
+            }
+        }
+    }
+
+    /**
+     * A primary, unique or foreign key or a unique index of the catalogue in
+     * the form {@link DataModelDocument#key} gives the document's; null for
+     * any other subject.
+     */
+    static String catalogKey(String subject, String value) {
+        if (subject.startsWith("constraint ")) {
+            if (value.startsWith("primary key: ") || value.startsWith("unique: ")) {
+                String definition = value.substring(value.indexOf(": ") + 2,
+                    value.indexOf(" deferrable="));
+                return definition.toLowerCase(Locale.ROOT);
+            }
+            if (value.startsWith("foreign key: ")) {
+                return foreignKey(value);
+            }
+            return null;
+        }
+        if (subject.startsWith("index ") && value.startsWith(UNIQUE_INDEX)) {
+            return uniqueIndex(value.substring(UNIQUE_INDEX.length(),
+                value.lastIndexOf(" valid=")));
+        }
+        return null;
+    }
+
+    private static final String UNIQUE_INDEX = "CREATE UNIQUE INDEX ON ";
+
+    private static String foreignKey(String value) {
+        String definition = value.substring("foreign key: FOREIGN KEY (".length(),
+            value.indexOf(" on_update="));
+        int references = definition.indexOf(") REFERENCES ");
+        String columns = definition.substring(0, references);
+        String target = definition.substring(references + ") REFERENCES ".length());
+        int open = target.indexOf('(');
+        String table = target.substring(0, open);
+        String schema = StoreParity.WORKLIST_SCHEMA + ".";
+        if (table.startsWith(schema)) {
+            table = table.substring(schema.length());
+        }
+        String key = "foreign key (" + columns + ") to " + table + " ("
+            + target.substring(open + 1, target.indexOf(')', open)) + ")";
+        key += action(" on delete ", code(value, " on_delete="));
+        key += action(" on update ", code(value, " on_update="));
+        if (code(value, " match=") != 's') {
+            key += " match " + code(value, " match=");
+        }
+        return key;
+    }
+
+    private static char code(String value, String name) {
+        return value.charAt(value.indexOf(name) + name.length());
+    }
+
+    /** The action of a foreign key by its catalogue code; nothing for no action. */
+    private static String action(String prefix, char code) {
+        return switch (code) {
+            case 'a' -> "";
+            case 'c' -> prefix + "cascade";
+            case 'r' -> prefix + "restrict";
+            case 'n' -> prefix + "set null";
+            case 'd' -> prefix + "set default";
+            default -> prefix + code;
+        };
+    }
+
+    /** {@code worklist.t USING btree (expression) WHERE predicate} as the document's form. */
+    private static String uniqueIndex(String definition) {
+        String btree = " USING btree (";
+        int using = definition.indexOf(btree);
+        if (using < 0) {
+            return "unique index " + definition;
+        }
+        String rest = definition.substring(using + btree.length());
+        int where = rest.indexOf(") WHERE ");
+        if (where < 0) {
+            return "unique index (" + rest;
+        }
+        return "unique index (" + rest.substring(0, where) + ") where "
+            + rest.substring(where + ") WHERE ".length());
+    }
+
     /**
      * Part 2 against the attribute tables of the previous line: every column
      * of them and every value of their type check has a row, and every row
@@ -108,6 +218,13 @@ public final class DataModelCheck {
      * {@code not carried} or {@code open}; an open row names its reason.
      */
     public static List<String> againstOldLine(OldAttributeLine old, DataModelDocument document) {
+        List<String> findings = new ArrayList<>(againstOldColumns(old, document));
+        findings.addAll(againstOldTypes(old, document));
+        return findings;
+    }
+
+    /** The columns half of {@link #againstOldLine}. */
+    public static List<String> againstOldColumns(OldAttributeLine old, DataModelDocument document) {
         List<String> findings = new ArrayList<>();
         for (String table : OldAttributeLine.TABLES) {
             if (!old.columns().containsKey(table)) {
@@ -121,6 +238,12 @@ public final class DataModelCheck {
                         .toList(), document, findings);
             }
         }
+        return findings;
+    }
+
+    /** The types half of {@link #againstOldLine}. */
+    public static List<String> againstOldTypes(OldAttributeLine old, DataModelDocument document) {
+        List<String> findings = new ArrayList<>();
         if (old.types().isEmpty()) {
             findings.add("the previous line admits no type of attribute");
         }

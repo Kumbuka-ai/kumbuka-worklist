@@ -8,9 +8,9 @@
 package ai.kumbuka.worklist.store;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The copies of foreign migrations this test tree reads are byte for byte the
@@ -40,7 +41,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       line, read by {@link AttributeMappingTest}.</li>
  * </ul>
  *
- * <p>A changed copy, a missing one or an extra file in either directory fails.
+ * <p>A changed copy, a missing one or an extra file of any name in either
+ * directory fails.
  */
 class TemplateLinePinTest {
 
@@ -83,6 +85,19 @@ class TemplateLinePinTest {
         assertPinned(OldAttributeLine.RESOURCES, PREVIOUS_LINE);
     }
 
+    /** The red probe: a file of another ending beside the pinned ones fails the pin. */
+    @Test
+    void an_extra_file_of_any_ending_fails_the_pin(@TempDir Path directory) throws Exception {
+        byte[] content = "SELECT 1;\n".getBytes(StandardCharsets.UTF_8);
+        Files.write(directory.resolve("V1__one.sql"), content);
+        Files.writeString(directory.resolve("extra.txt"), "planted\n");
+        Map<String, String> pins = Map.of("V1__one.sql", blobHash(content));
+
+        assertThatThrownBy(() -> assertPinned(directory, pins))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("extra.txt");
+    }
+
     @Test
     void the_blob_hash_is_the_one_git_computes() throws Exception {
         // git hash-object of a file holding "hello\n".
@@ -92,31 +107,26 @@ class TemplateLinePinTest {
 
     private static void assertPinned(String directory, Map<String, String> pins)
             throws IOException, NoSuchAlgorithmException {
+        URL url = TemplateLinePinTest.class.getClassLoader().getResource(directory);
+        assertThat(url).as("the directory %s on the test class path", directory).isNotNull();
+        assertPinned(Path.of(URI.create(url.toString())), pins);
+    }
+
+    /** Every regular file of the directory, whatever its ending, against the pins. */
+    private static void assertPinned(Path directory, Map<String, String> pins)
+            throws IOException, NoSuchAlgorithmException {
         Map<String, String> found = new LinkedHashMap<>();
-        for (String file : sqlFiles(directory)) {
-            found.put(file, blobHash(bytes(directory + file)));
+        for (Path file : files(directory)) {
+            found.put(file.getFileName().toString(), blobHash(Files.readAllBytes(file)));
         }
         assertThat(found)
             .as("the files under %s and their git blob hashes", directory)
             .containsExactlyInAnyOrderEntriesOf(pins);
     }
 
-    private static List<String> sqlFiles(String directory) throws IOException {
-        URL url = TemplateLinePinTest.class.getClassLoader().getResource(directory);
-        assertThat(url).as("the directory %s on the test class path", directory).isNotNull();
-        try (var files = Files.list(Path.of(URI.create(url.toString())))) {
-            return files.map(p -> p.getFileName().toString())
-                .filter(n -> n.endsWith(".sql"))
-                .sorted()
-                .toList();
-        }
-    }
-
-    private static byte[] bytes(String resource) throws IOException {
-        try (InputStream in = TemplateLinePinTest.class.getClassLoader()
-                .getResourceAsStream(resource)) {
-            assertThat(in).as("the resource %s", resource).isNotNull();
-            return in.readAllBytes();
+    private static List<Path> files(Path directory) throws IOException {
+        try (var files = Files.list(directory)) {
+            return files.filter(Files::isRegularFile).sorted().toList();
         }
     }
 

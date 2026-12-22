@@ -17,8 +17,8 @@ without reading the migrations. Part 2 is a proposal and binds nothing.
 
 The document is held to the migrations by `DataModelDocumentIT`, which applies
 the line to an empty database and compares every table and column, with its
-type and whether it is required, and the privileges of the runtime role, with
-what the catalogue of the database shows; and by `AttributeMappingTest`, which
+type and whether it is required, the keys of every table and the privileges of
+the runtime role, with what the catalogue of the database shows; and by `AttributeMappingTest`, which
 reads the attribute tables of the line before and checks that Part 2 gives
 every column and every type of them a destination.
 
@@ -196,7 +196,7 @@ A body of work of a scope; one per scope is the default every item lands in that
 | `description` | `text` | yes | What the body of work is about. |
 | `status` | `text` | yes | Whether the workstream is `declared` or `withdrawn`. Default `'declared'::text`. |
 | `is_default` | `boolean` | yes | Whether this is the default workstream of its scope. Default `false`. |
-| `conflict_token` | `text` | yes | The conflict token as text, written with every change for the image one release older, which compared against this column; the service itself reads the token from the time of the last change. Default `(gen_random_uuid())::text`. |
+| `conflict_token` | `text` | yes | The conflict token as text, for the image one release older, which compared against this column: the service writes it with every change, as the time of the change in ISO-8601, in `AggregateRoot.born` and `AggregateRoot.stamp` (field `storedToken`), and never reads it; it reads the token from the time of the last change itself. Default `(gen_random_uuid())::text`. |
 | `created_at` | `timestamp with time zone` | yes | When the workstream was created. Default `now()`. |
 | `updated_at` | `timestamp with time zone` | yes | When the workstream last changed, written by the service from its clock; the conflict token of a write. |
 
@@ -228,7 +228,7 @@ A goal of a scope, or one of the three marker rows that carry no goal.
 | `vision` | `text` | no | The vision of the goal; a marker carries none. |
 | `mission` | `text` | no | The mission of the goal; a marker carries none. |
 | `rank` | `integer` | yes | The place of the milestone in the order of the scope. Default `0`. |
-| `conflict_token` | `text` | yes | The conflict token as text, written with every change for the image one release older, which compared against this column; the service itself reads the token from the time of the last change. Default `(gen_random_uuid())::text`. |
+| `conflict_token` | `text` | yes | The conflict token as text, for the image one release older, which compared against this column: the service writes it with every change, as the time of the change in ISO-8601, in `AggregateRoot.born` and `AggregateRoot.stamp` (field `storedToken`), and never reads it; it reads the token from the time of the last change itself. Default `(gen_random_uuid())::text`. |
 | `created_at` | `timestamp with time zone` | yes | When the milestone was created. Default `now()`. |
 | `updated_at` | `timestamp with time zone` | yes | When the milestone last changed, written by the service from its clock; the conflict token of a write. |
 
@@ -258,7 +258,7 @@ A period on the time axis of a scope, into which items are planned.
 | `description` | `text` | yes | What the iteration is for. |
 | `rank` | `integer` | yes | The place of the iteration in the order of the scope. Default `0`. |
 | `closed_at` | `timestamp with time zone` | no | When the iteration was closed; empty while it is open. |
-| `conflict_token` | `text` | yes | The conflict token as text, written with every change for the image one release older, which compared against this column; the service itself reads the token from the time of the last change. Default `(gen_random_uuid())::text`. |
+| `conflict_token` | `text` | yes | The conflict token as text, for the image one release older, which compared against this column: the service writes it with every change, as the time of the change in ISO-8601, in `AggregateRoot.born` and `AggregateRoot.stamp` (field `storedToken`), and never reads it; it reads the token from the time of the last change itself. Default `(gen_random_uuid())::text`. |
 | `created_at` | `timestamp with time zone` | yes | When the iteration was created. Default `now()`. |
 | `updated_at` | `timestamp with time zone` | yes | When the iteration last changed, written by the service from its clock; the conflict token of a write. |
 
@@ -286,7 +286,7 @@ What a scope decides about its planning, one row per scope.
 | `warn_memberships_per_iteration` | `integer` | yes | From how many items in one iteration on the service warns. Default `1000`. |
 | `default_columns` | `text[]` | yes | The columns of the listing of the scope for an actor who chose none. Default `'{}'::text[]`. |
 | `current_iteration_number` | `bigint` | no | The iteration the scope works in now. |
-| `conflict_token` | `text` | yes | The conflict token as text, written with every change for the image one release older, which compared against this column; the service itself reads the token from the time of the last change. Default `(gen_random_uuid())::text`. |
+| `conflict_token` | `text` | yes | The conflict token as text, for the image one release older, which compared against this column: the service writes it with every change, as the time of the change in ISO-8601, in `AggregateRoot.born` and `AggregateRoot.stamp` (field `storedToken`), and never reads it; it reads the token from the time of the last change itself. Default `(gen_random_uuid())::text`. |
 | `created_at` | `timestamp with time zone` | yes | When the settings were first written. Default `now()`. |
 | `updated_at` | `timestamp with time zone` | yes | When the settings last changed, written by the service from its clock; the conflict token of a write. |
 
@@ -517,7 +517,7 @@ What a scope intends to do, one entry of it, addressed by its number in its scop
 | `priority` | `text` | no | `high`, `medium`, `low` or `unassigned`. |
 | `severity` | `text` | no | `blocker`, `critical`, `major`, `normal`, `minor` or `unassigned`. |
 | `close_date` | `timestamp with time zone` | no | When the item was closed. |
-| `conflict_token` | `text` | yes | The conflict token as text, written with every change for the image one release older, which compared against this column; the service itself reads the token from the time of the last change. Default `(gen_random_uuid())::text`. |
+| `conflict_token` | `text` | yes | The conflict token as text, for the image one release older, which compared against this column: the service writes it with every change, as the time of the change in ISO-8601, in `AggregateRoot.born` and `AggregateRoot.stamp` (field `storedToken`), and never reads it; it reads the token from the time of the last change itself. Default `(gen_random_uuid())::text`. |
 | `created_at` | `timestamp with time zone` | yes | When the item was created. Default `now()`. |
 | `changed_at` | `timestamp with time zone` | yes | When the item last changed effectively, written by the service from its clock; the conflict token of a write. |
 
@@ -1050,7 +1050,7 @@ it needs outside the schema), or `open` (no rule yet, with the reason).
 | `attribute_definition.name` | dropped | A control field has no display name. |
 | `attribute_definition.description` | dropped | A control field has no description. |
 | `attribute_definition.type` | `control_field.type`, `control_field.many` | By the table of source types below. |
-| `attribute_definition.rank` | `control_field.id` | No column: the fields of version 1 are written in the order of rank, so their ids follow it. |
+| `attribute_definition.rank` | not carried | The order in which the fields of version 1 are written; no column. |
 | `attribute_definition.sortable` | dropped | Whether a field can be sorted by follows from its type. |
 | `attribute_definition.status` | `control_field.required` | A withdrawn definition is carried as an optional field when an item holds a value for it, and otherwise not carried; both cases are reported. |
 | `attribute_definition.created_at` | dropped | Version 1 carries the time the move puts it in force (`type_schema_version.activated_at`). |
