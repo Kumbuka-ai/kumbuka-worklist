@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.tenancy;
 
+import ai.kumbuka.worklist.domain.Acting;
 import ai.kumbuka.worklist.domain.ItemService;
 import ai.kumbuka.worklist.domain.Pages;
 import ai.kumbuka.worklist.domain.Selector;
@@ -216,7 +217,7 @@ class TenantBindingEdgeCaseIT {
             // is addressed under has to exist first — and a selector is
             // tenant-scoped like the vocabulary above it.
             selectors.open(scope, ai.kumbuka.worklist.domain.Selector.ITEM);
-            var created = items.create(scope, "probe-subject",
+            var created = items.create(scope, Acting.creating("probe-subject"),
                 java.util.Map.of("title", "count-probe", "status", status)).answer();
             assertThat(created.get("title")).isEqualTo("count-probe");
 

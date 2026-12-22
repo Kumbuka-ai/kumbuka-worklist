@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import ai.kumbuka.worklist.domain.Acting;
 import ai.kumbuka.worklist.domain.ItemLifecycle;
 import ai.kumbuka.worklist.domain.ItemService;
 import ai.kumbuka.worklist.domain.IterationService;
@@ -1160,7 +1161,8 @@ class QueryNarrowingIT {
         vocabulary.declareStatus(OTHER_SCOPE_ID, OPEN, 1, true, false, false, false);
         workstreams.requireDefault(OTHER_SCOPE_ID);
         for (int i = 0; i < 2; i++) {
-            items.create(OTHER_SCOPE_ID, "probe-subject", Map.of("title", "elsewhere " + i, "status", OPEN));
+            items.create(OTHER_SCOPE_ID,
+                    Acting.creating("probe-subject"), Map.of("title", "elsewhere " + i, "status", OPEN));
         }
     }
 
@@ -1188,7 +1190,8 @@ class QueryNarrowingIT {
             vocabulary.declareStatus(SCOPE_IN_B, OPEN, 1, true, false, false, false);
             workstreams.requireDefault(SCOPE_IN_B);
             for (int i = 0; i < 2; i++) {
-                items.create(SCOPE_IN_B, "probe-subject", Map.of("title", "in tenant B " + i, "status", OPEN));
+                items.create(SCOPE_IN_B,
+                        Acting.creating("probe-subject"), Map.of("title", "in tenant B " + i, "status", OPEN));
             }
         }
     }
@@ -1205,11 +1208,13 @@ class QueryNarrowingIT {
         if (workstream != null) {
             fields.put("workstream", workstream);
         }
-        Map<String, Object> created = items.create(SCOPE_ID, "probe-subject", fields).answer();
+        Map<String, Object> created = items.create(SCOPE_ID,
+                Acting.creating("probe-subject"), fields).answer();
         UUID id = (UUID) created.get("id");
         if (milestone != null) {
             items.update(SCOPE_ID, id, Map.of(
-                "milestone", milestone, "conflict_token", created.get("conflict_token")), "probe-subject");
+                "milestone", milestone, "conflict_token", created.get("conflict_token")),
+                        Acting.updating("probe-subject"));
         }
         if (DONE.equals(status)) {
             ItemLifecycle.submit(items, SCOPE_ID, id);

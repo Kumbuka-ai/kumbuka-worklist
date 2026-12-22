@@ -85,6 +85,23 @@ repository root for the full licence text.
 
 ### Deployment
 
+- **V6 of the store line records who changed a schema.** Every committed
+  `type_declare`, `define` and `activate` appends one row to the new table
+  `worklist.item_type_act`: the item type, the version it defined or put in
+  force (none for a declaration), its place among the acts of the type, the
+  kind, the subject of the caller's token, the permission the call was
+  checked for, the path, and the instant the call wrote. A refused call and a
+  repeated declaration append none. Row level security is forced with the
+  isolation policy of the line, and the runtime role holds `SELECT` and
+  `INSERT` on the table only. `worklist.item_act` gains
+  `actor_owner_subject`, `permission` and `authentication_level`, all
+  nullable, with a check that an authentication level stands on the path
+  `console` alone; every act on an item now records the permission its call
+  was checked for. `worklist.type_schema_version` gains `seed`, `false` by
+  default and `true` on the versions the bootstrap script writes, which
+  writes no act. Additive: no column, table or check is dropped, renamed or
+  narrowed, and every earlier row satisfies the new checks. No answer of the
+  service changes.
 - **The migrator is checked.** V36 refuses to migrate under a role carrying
   `SUPERUSER` or `BYPASSRLS`. A deployment migrates as a role created with
   `CREATEROLE` and neither attribute; the default of

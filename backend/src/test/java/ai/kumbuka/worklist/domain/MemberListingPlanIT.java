@@ -284,7 +284,8 @@ class MemberListingPlanIT {
                 settings.create(otherScope, Map.of());
                 open(otherScope);
                 Schemas.inForce(types, otherScope, TYPE, version());
-                items.create(otherScope, "probe-subject", Map.of("title", "the template",
+                items.create(otherScope,
+                        Acting.creating("probe-subject"), Map.of("title", "the template",
                     "status", "open", "type", TYPE), true);
             }
             try (Connection c = Db.asService()) {

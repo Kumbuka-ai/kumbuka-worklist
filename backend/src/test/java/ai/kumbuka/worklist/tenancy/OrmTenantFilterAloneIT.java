@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.tenancy;
 
+import ai.kumbuka.worklist.domain.Acting;
 import ai.kumbuka.worklist.domain.Item;
 import ai.kumbuka.worklist.domain.ItemService;
 import ai.kumbuka.worklist.domain.Pages;
@@ -127,11 +128,13 @@ class OrmTenantFilterAloneIT {
     private void plantOneItemPerTenant() throws Exception {
         try (AutoCloseable ignored = tenantContext.bind(tenantA)) {
             itemView();
-            items.create(SCOPE, "probe-subject", java.util.Map.of("title", titleA(), "status", status()));
+            items.create(SCOPE,
+                    Acting.creating("probe-subject"), java.util.Map.of("title", titleA(), "status", status()));
         }
         try (AutoCloseable ignored = tenantContext.bind(tenantB)) {
             itemView();
-            items.create(SCOPE, "probe-subject", java.util.Map.of("title", titleB(), "status", status()));
+            items.create(SCOPE,
+                    Acting.creating("probe-subject"), java.util.Map.of("title", titleB(), "status", status()));
         }
     }
 

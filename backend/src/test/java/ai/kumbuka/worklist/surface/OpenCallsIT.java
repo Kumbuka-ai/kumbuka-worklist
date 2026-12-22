@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import ai.kumbuka.worklist.domain.Acting;
 import ai.kumbuka.worklist.domain.ItemTypeService;
 import ai.kumbuka.worklist.domain.ScopeSettingService;
 import ai.kumbuka.worklist.domain.Selector;
@@ -483,7 +484,7 @@ class OpenCallsIT {
         vocabulary.declareStatus(id, DONE, 2, false, false, true, true);
         vocabulary.declareStatus(id, RESTING, 3, false, false, false, false);
         vocabulary.declareStatus(id, RUNNING, 4, true, true, false, false);
-        itemTypes.declare(id, TYPE);
+        itemTypes.declare(id, TYPE, Acting.managingSchemas());
         if (vocabulary.relationTypeByName(id, RELATION).isEmpty()) {
             vocabulary.declareRelationType(id, RELATION, false, 1);
         }

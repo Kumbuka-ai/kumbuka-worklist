@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.tenancy;
 
+import ai.kumbuka.worklist.domain.Acting;
 import ai.kumbuka.worklist.domain.Field;
 import ai.kumbuka.worklist.domain.ItemService;
 import ai.kumbuka.worklist.domain.Page;
@@ -226,7 +227,8 @@ class ItemTagIsolationIT {
     // =======================================================================
 
     private UUID createItem(String title) {
-        Map<String, Object> created = items.create(SCOPE_ID, "probe-subject", Map.of(
+        Map<String, Object> created = items.create(SCOPE_ID,
+                Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), title,
             Field.STATUS.canonicalName(), OPEN)).answer();
         return UUID.fromString(String.valueOf(created.get(Field.ID.canonicalName())));

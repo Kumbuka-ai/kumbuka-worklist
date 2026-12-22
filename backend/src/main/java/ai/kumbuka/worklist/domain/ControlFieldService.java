@@ -147,19 +147,23 @@ public class ControlFieldService {
      * (TAR-0002/B23), takes no version and writes no act; a value given to it
      * is a field no version declares.
      *
-     * @param values  the values of the workspace at submit, or those the intake carries
-     * @param address the address of the item, as a refusal names it; absent at an
-     *                intake, whose item a refusal leaves unwritten
+     * @param values     the values of the workspace at submit, or those the intake carries
+     * @param provenance where the call comes from, as the surface derived it: its
+     *                   actor and the permission it was checked for, {@code
+     *                   worklist.item.update} at a submit and {@code
+     *                   worklist.item.create} at an intake
+     * @param address    the address of the item, as a refusal names it; absent at an
+     *                   intake, whose item a refusal leaves unwritten
      */
     @Transactional
-    public void firstAct(Item item, ItemAct.Kind kind, Map<String, Object> values, String actor,
-                         @Nullable String address) {
+    public void firstAct(Item item, ItemAct.Kind kind, Map<String, Object> values,
+                         Provenance provenance, @Nullable String address) {
         Optional<DeclaredVersion> version = item.itemTypeId == null ? Optional.empty()
             : types.inForce(types.type(item.itemTypeId));
         item.typeSchemaVersionId = version.map(declared -> declared.version().id).orElse(null);
         List<CheckedField> checked = check(version, values, Set.of(), address);
         if (version.isPresent()) {
-            write(item, kind, version.get(), checked, actor);
+            write(item, kind, version.get(), checked, provenance);
         }
         store.deleteDraft(item.id);
     }
@@ -170,10 +174,12 @@ public class ControlFieldService {
      * version of the item. A write whose every value equals the one in force
      * changes nothing and writes no act.
      *
+     * @param provenance where the call comes from, as the surface derived it
      * @return whether an act was written
      */
     @Transactional
-    public boolean update(Item item, Map<String, Object> values, String actor, String address) {
+    public boolean update(Item item, Map<String, Object> values, Provenance provenance,
+                          String address) {
         Optional<DeclaredVersion> version = item.typeSchemaVersionId == null ? Optional.empty()
             : Optional.of(types.version(item.typeSchemaVersionId));
         Map<Long, Object> inForce = version.map(declared -> inForce(item, declared))
@@ -182,26 +188,35 @@ public class ControlFieldService {
         if (version.isEmpty() || checked.stream().allMatch(field -> unchanged(field, inForce))) {
             return false;
         }
-        write(item, ItemAct.Kind.UPDATE, version.get(), checked, actor);
+        write(item, ItemAct.Kind.UPDATE, version.get(), checked, provenance);
         return true;
     }
 
     /**
      * The change of the type of an open item (REA-0026 D13): the item takes the
      * version in force of its new type, and the change is an act whose fields
-     * are checked against that version; no value of the type before is in force
-     * under it. A type without a version in force leaves the item without one
-     * and writes no act.
+     * are checked against that version. A type without a version in force
+     * leaves the item without one and writes no act.
+     *
+     * <p>Nothing written before is removed or moved. The values of an item are
+     * read against the version it carries, so under the new type no field of
+     * the type before is read, listed or filtered. Back at a version it carried
+     * before, every field of that version has in force again the value the
+     * last act that wrote it wrote, an act before the first change of type
+     * included (REA-0019 D10, DEC-0056/C10); and the history of a field shows
+     * every act that wrote it.
+     *
+     * @param provenance where the call comes from, as the surface derived it
      */
     @Transactional
-    public void retype(Item item, ItemType type, Map<String, Object> values, String actor,
-                       String address) {
+    public void retype(Item item, ItemType type, Map<String, Object> values,
+                       Provenance provenance, String address) {
         Optional<DeclaredVersion> version = types.inForce(type);
         List<CheckedField> checked = check(version, values, Set.of(), address);
         item.itemTypeId = type.id;
         item.typeSchemaVersionId = version.map(declared -> declared.version().id).orElse(null);
         if (version.isPresent()) {
-            write(item, ItemAct.Kind.RETYPE, version.get(), checked, actor);
+            write(item, ItemAct.Kind.RETYPE, version.get(), checked, provenance);
         }
     }
 
@@ -392,13 +407,12 @@ public class ControlFieldService {
      * failure rolls the act back.
      */
     private void write(Item item, ItemAct.Kind kind, DeclaredVersion version,
-                       List<CheckedField> checked, String actor) {
+                       List<CheckedField> checked, Provenance provenance) {
         ItemAct act = new ItemAct();
         act.scopeId = item.scopeId;
         act.itemId = item.id;
         act.kind = kind.token();
-        act.actorSubject = actor;
-        act.path = ItemAct.INTERFACE;
+        act.attribute(provenance);
         act.at = clock.instant().truncatedTo(ChronoUnit.MICROS);
         store.insert(act);
 

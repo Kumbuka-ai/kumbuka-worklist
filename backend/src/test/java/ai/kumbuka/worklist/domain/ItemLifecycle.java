@@ -36,7 +36,7 @@ public final class ItemLifecycle {
 
     /** Creates a draft and answers its id. */
     public static UUID draft(ItemService items, UUID scope, Map<String, ?> fields) {
-        return idOf(items.create(scope, CALLER, fields).answer());
+        return idOf(items.create(scope, Acting.creating(CALLER), fields).answer());
     }
 
     /** Creates a draft and submits it: an open item, as an item read before S9 was. */
@@ -70,7 +70,8 @@ public final class ItemLifecycle {
 
     /** Submits a draft, with its current token. */
     public static Map<String, Object> submit(ItemService items, UUID scope, UUID item) {
-        return items.submit(scope, item, tokenOf(items, scope, item), CALLER).answer();
+        return items.submit(scope, item, tokenOf(items, scope, item),
+                Acting.updating(CALLER)).answer();
     }
 
     /** Closes an open item into the status named; from the phase open no reason is asked. */
@@ -109,12 +110,13 @@ public final class ItemLifecycle {
      * schema version, so the item takes no control field with it.
      */
     public static Map<String, Object> typed(ItemService items, UUID scope, UUID item) {
-        Arc.container().instance(ItemTypeService.class).get().declare(scope, TYPE);
+        Arc.container().instance(ItemTypeService.class).get().declare(scope, TYPE,
+                Acting.managingSchemas());
         Map<String, Object> read = items.read(scope, item);
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("type", TYPE);
         fields.put("conflict_token", read.get("conflict_token"));
-        return items.update(scope, item, fields, CALLER).answer();
+        return items.update(scope, item, fields, Acting.updating(CALLER)).answer();
     }
 
     /** The current conflict token of an item. */

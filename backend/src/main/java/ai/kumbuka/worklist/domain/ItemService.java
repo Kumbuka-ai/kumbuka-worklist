@@ -481,10 +481,10 @@ public class ItemService {
     /**
      * Create a draft: record that something has been called in.
      *
-     * @see #create(UUID, String, Map, boolean)
+     * @see #create(UUID, Provenance, Map, boolean)
      */
     @Transactional
-    public Written<Map<String, Object>, Item> create(UUID scopeId, String creator,
+    public Written<Map<String, Object>, Item> create(UUID scopeId, Provenance creator,
             Map<String, ?> arguments) {
         return create(scopeId, creator, arguments, false);
     }
@@ -524,12 +524,14 @@ public class ItemService {
      * as it does for {@code tag_attach}; a {@code creator} in the fields is a
      * field of the service and refused like any other.
      *
-     * @param creator the calling subject, stored as the item's creator
+     * @param creator where the call comes from, as the surface derived it: its
+     *                subject is stored as the item's creator, and the whole is
+     *                the provenance of the act of an intake
      * @param submit  whether the draft is submitted in the same act, which
      *                the REST surface alone offers
      */
     @Transactional
-    public Written<Map<String, Object>, Item> create(UUID scopeId, String creator,
+    public Written<Map<String, Object>, Item> create(UUID scopeId, Provenance creator,
             Map<String, ?> arguments, boolean submit) {
         Map<Field, Object> given = Field.resolve(Addressed.ITEM, arguments);
 
@@ -581,7 +583,7 @@ public class ItemService {
         item.statusPk = initialStatus.pk;
         item.number = number;
         item.workstreamNumber = workstream.number;
-        item.creator = creator;
+        item.creator = creator.actorSubject();
         item.itemTypeId = type.map(declared -> declared.id).orElse(null);
         item.enter(Phase.DRAFT);
         if (submit) {
@@ -664,12 +666,13 @@ public class ItemService {
      * {@link Field#CONFLICT_TOKEN}, which is what makes the round trip work:
      * the answer a caller read already carries it.
      *
-     * @param actor the calling subject, recorded as the end of what the write
-     *              cancels
+     * @param actor where the call comes from, as the surface derived it: its
+     *              subject is recorded as the end of what the write cancels, and
+     *              the whole is the provenance of an act on the control fields
      */
     @Transactional
     public Written<Map<String, Object>, Item> update(UUID scopeId, UUID itemId,
-            Map<String, ?> arguments, String actor) {
+            Map<String, ?> arguments, Provenance actor) {
         Map<Field, Object> given = Field.resolve(Addressed.ITEM, arguments);
         Item item = requireLocked(scopeId, itemId);
 
@@ -909,11 +912,12 @@ public class ItemService {
      * version; a refusal of the check refuses the submit and leaves the draft
      * as it was.
      *
-     * @param actor the calling subject, the actor of the act
+     * @param actor where the call comes from, as the surface derived it: the
+     *              provenance of the act
      */
     @Transactional
     public Written<Map<String, Object>, Item> submit(UUID scopeId, UUID itemId,
-            String conflictToken, String actor) {
+            String conflictToken, Provenance actor) {
         Item item = requireLocked(scopeId, itemId);
         item.requireCurrentToken(conflictToken);
         if (item.phase() != Phase.DRAFT || !submittable(item)) {
@@ -1446,17 +1450,19 @@ public class ItemService {
      *
      * @param creating whether the item is being created, which decides how a
      *                 {@code duplicate_of} edge in the relations is refused
-     * @param actor    the calling subject, recorded as the end of a reference
-     *                 or relation the write cancels
+     * @param actor    where the call comes from: its subject is recorded as the
+     *                 end of a reference or relation the write cancels, and the
+     *                 whole is the provenance of an act on the control fields
      */
     private boolean applyEffectiveChanges(Item item, Map<String, Object> current,
-            Map<Field, Object> settable, boolean creating, String actor) {
+            Map<Field, Object> settable, boolean creating, Provenance actor) {
         boolean changed = false;
         for (Map.Entry<Field, Object> entry : settable.entrySet()) {
             if (entry.getKey() == Field.TYPE || entry.getKey() == Field.VALUES) {
                 continue;
             }
-            if (applyOne(item, current, entry.getKey(), entry.getValue(), creating, actor)
+            if (applyOne(item, current, entry.getKey(), entry.getValue(), creating,
+                    actor.actorSubject())
                     && !changed) {
                 item.stamp(clock.instant());
                 changed = true;
@@ -1485,7 +1491,7 @@ public class ItemService {
      * @param stamped whether an earlier field of the write stamped the item already
      */
     private boolean applyControlFields(Item item, @Nullable Object typeGiven,
-            @Nullable Object valuesGiven, String actor, boolean stamped) {
+            @Nullable Object valuesGiven, Provenance actor, boolean stamped) {
         Optional<ItemType> type = typeOf(item.scopeId, typeGiven);
         Map<String, Object> values = ItemFields.values(valuesGiven);
         boolean retyped = type.isPresent() && !type.get().id.equals(item.itemTypeId);

@@ -142,7 +142,8 @@ class LifecycleChainIT {
         // 4. An item, created through the verb surface with the actionable
         //    status, then pointed at the milestone THROUGH item.update — the
         //    thing the SPRINT_180.5 fixture reached past the surface for.
-        Map<String, Object> itemAnswer = items.create(scope, "probe-subject", Map.of(
+        Map<String, Object> itemAnswer = items.create(scope,
+                Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "close the last beta reader thread",
             Field.STATUS.canonicalName(), actionable.name)).answer();
         UUID itemId = (UUID) itemAnswer.get(Field.ID.canonicalName());
@@ -153,13 +154,14 @@ class LifecycleChainIT {
         // 4a. Submit the draft: an item is planned in the phase open.
         Map<String, Object> submitted = items.submit(scope, itemId,
             (String) itemAnswer.get(Field.CONFLICT_TOKEN.canonicalName()),
-            ItemLifecycle.CALLER).answer();
+            Acting.updating(ItemLifecycle.CALLER)).answer();
         assertThat(submitted.get(Field.PHASE.canonicalName())).isEqualTo("open");
         String itemToken = (String) submitted.get(Field.CONFLICT_TOKEN.canonicalName());
 
         Map<String, Object> assigned = items.update(scope, itemId, Map.of(
             Field.MILESTONE_ID.canonicalName(), milestoneNumber,
-            Field.CONFLICT_TOKEN.canonicalName(), itemToken), "probe-subject").answer();
+            Field.CONFLICT_TOKEN.canonicalName(), itemToken),
+                    Acting.updating("probe-subject")).answer();
         assertThat(assigned.get(Field.MILESTONE_ID.canonicalName()))
             .as("item.update carries the milestone assignment through the verb "
                 + "surface — SPRINT_180.4 fixed the wire form to the number, so this "

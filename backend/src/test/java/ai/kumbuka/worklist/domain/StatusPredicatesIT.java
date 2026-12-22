@@ -295,7 +295,8 @@ class StatusPredicatesIT {
         UUID item = create("echoed", "open");
         Map<String, Object> read = items.read(scope, item);
 
-        Map<String, Object> echoed = items.update(scope, item, read, CALLER).answer();
+        Map<String, Object> echoed = items.update(scope, item, read,
+                Acting.updating(CALLER)).answer();
         assertThat(echoed.get("conflict_token"))
             .as("the predicates are read-only and an unchanged echo changes nothing")
             .isEqualTo(read.get("conflict_token"));
@@ -303,7 +304,8 @@ class StatusPredicatesIT {
         Map<String, Object> changed = new LinkedHashMap<>(read);
         changed.put("predicates", Map.of("closed", true, "actionable", true,
             "in_progress", false));
-        WorklistException refusal = refusalFrom(() -> items.update(scope, item, changed, CALLER));
+        WorklistException refusal = refusalFrom(() -> items.update(scope, item, changed,
+                Acting.updating(CALLER)));
         assertThat(refusal.reason())
             .as("a predicate is changed through the status, never set (REA-0011 D1)")
             .isEqualTo(WorklistException.Reason.FIELD_NOT_SETTABLE);
@@ -321,7 +323,8 @@ class StatusPredicatesIT {
         for (Map.Entry<String, String> valued
                 : Map.of("priority", "high", "severity", "major").entrySet()) {
             String title = "valued in a scope without " + valued.getKey();
-            WorklistException refusal = refusalFrom(() -> items.create(scope, CALLER, Map.of(
+            WorklistException refusal = refusalFrom(() -> items.create(scope,
+                    Acting.creating(CALLER), Map.of(
                 "title", title, "status", "open", valued.getKey(), valued.getValue())));
             assertThat(refusal.reason())
                 .as("an item of a scope that does not use %s carries no value for it "
@@ -331,7 +334,7 @@ class StatusPredicatesIT {
             assertThat(itemsTitled(title)).as("and no item was stored").isZero();
         }
 
-        Map<String, Object> created = items.create(scope, CALLER, Map.of(
+        Map<String, Object> created = items.create(scope, Acting.creating(CALLER), Map.of(
             "title", "empty values", "status", "open", "priority", "", "severity", "")).answer();
         assertThat(created)
             .as("the empty value is accepted, and the answer names none")
@@ -349,7 +352,7 @@ class StatusPredicatesIT {
                 : Map.of("priority", "low", "severity", "minor").entrySet()) {
             WorklistException refusal = refusalFrom(() -> items.update(scope, item, Map.of(
                 "conflict_token", before.get("conflict_token"),
-                valued.getKey(), valued.getValue()), CALLER));
+                valued.getKey(), valued.getValue()), Acting.updating(CALLER)));
             assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
             assertThat(refusal.offenders()).containsExactly("fields." + valued.getKey());
         }
@@ -357,7 +360,8 @@ class StatusPredicatesIT {
             .as("nothing was written")
             .isEqualTo(before);
 
-        Map<String, Object> echoed = items.update(scope, item, before, CALLER).answer();
+        Map<String, Object> echoed = items.update(scope, item, before,
+                Acting.updating(CALLER)).answer();
         assertThat(echoed.get("conflict_token"))
             .as("the read answer, which names neither, goes back as it came")
             .isEqualTo(before.get("conflict_token"));
@@ -398,7 +402,7 @@ class StatusPredicatesIT {
             .containsEntry("priority", "medium");
         WorklistException severity = refusalFrom(() -> items.update(scope, item, Map.of(
             "conflict_token", items.read(scope, item).get("conflict_token"),
-            "severity", "major"), CALLER));
+            "severity", "major"), Acting.updating(CALLER)));
         assertThat(severity.offenders())
             .as("each of the two is declared on its own")
             .containsExactly("fields.severity");
@@ -565,7 +569,7 @@ class StatusPredicatesIT {
     }
 
     private UUID create(String title, String status) {
-        Map<String, Object> created = items.create(scope, CALLER, Map.of(
+        Map<String, Object> created = items.create(scope, Acting.creating(CALLER), Map.of(
             "title", title, "status", status)).answer();
         return (UUID) created.get("id");
     }
@@ -574,7 +578,7 @@ class StatusPredicatesIT {
     private Map<String, Object> update(UUID item, Map<String, Object> fields) {
         Map<String, Object> arguments = new LinkedHashMap<>(fields);
         arguments.put("conflict_token", items.read(scope, item).get("conflict_token"));
-        return items.update(scope, item, arguments, CALLER).answer();
+        return items.update(scope, item, arguments, Acting.updating(CALLER)).answer();
     }
 
     @SuppressWarnings("unchecked")

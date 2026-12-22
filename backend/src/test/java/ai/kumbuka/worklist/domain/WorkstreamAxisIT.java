@@ -143,7 +143,7 @@ class WorkstreamAxisIT {
     void rename_is_refused_once_an_item_points_at_the_workstream() {
         Workstream ws = workstreams.declare(scope, "beta", "beta description");
         selectors.open(scope, Selector.ITEM);
-        items.create(scope, "probe-subject", Map.of(
+        items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "an item in beta",
             Field.STATUS.canonicalName(), vocabulary.requireStatus(scope, openStatus).name,
             Field.WORKSTREAM_ID.canonicalName(), ws.token));
@@ -176,7 +176,8 @@ class WorkstreamAxisIT {
         // A withdrawn workstream cannot take new items — refuseWithdrawn
         // fires through ItemService.resolveWorkstream.
         selectors.open(scope, Selector.ITEM);
-        WorklistException refusal = refusalFrom(() -> items.create(scope, "probe-subject", Map.of(
+        WorklistException refusal = refusalFrom(() -> items.create(scope,
+                Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "an item under a withdrawn ws",
             Field.STATUS.canonicalName(), vocabulary.requireStatus(scope, openStatus).name,
             Field.WORKSTREAM_ID.canonicalName(), withdrawn.token)));

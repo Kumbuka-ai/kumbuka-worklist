@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import ai.kumbuka.worklist.domain.Acting;
 import ai.kumbuka.worklist.domain.ItemService;
 import ai.kumbuka.worklist.domain.ScopeSettingService;
 import ai.kumbuka.worklist.domain.Selector;
@@ -309,7 +310,8 @@ class QueryRefusalWordingIT {
         vocabulary.declareStatus(SCOPE_ID, "open", 1, true, false, false, false);
         workstreams.requireDefault(SCOPE_ID);
         for (int i = 0; i < 2; i++) {
-            items.create(SCOPE_ID, "probe-subject", Map.of("title", "worded " + i, "status", "open"));
+            items.create(SCOPE_ID,
+                    Acting.creating("probe-subject"), Map.of("title", "worded " + i, "status", "open"));
         }
 
         SurfaceFixture.publishScope(SPARSE, SPARSE_ID, "project", false);

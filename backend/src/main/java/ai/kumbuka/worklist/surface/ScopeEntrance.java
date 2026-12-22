@@ -16,8 +16,11 @@ import io.quarkus.security.PermissionsAllowed;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import java.lang.reflect.Method;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The declared doors into a scope: one per verb and the selector it acts on,
@@ -78,6 +81,9 @@ import java.util.UUID;
 @ApplicationScoped
 public class ScopeEntrance {
 
+    /** The permission of each door, by its name, read once from its declaration. */
+    private static final Map<String, String> DECLARED = new ConcurrentHashMap<>();
+
     @Inject ScopeDirectory scopes;
     @Inject CurrentCallFacts facts;
 
@@ -91,8 +97,12 @@ public class ScopeEntrance {
      * @param permissions the permissions the call holds in this service, from
      *                    the facts the check decided on: what an answer may
      *                    offer, never what a call may do
+     * @param checked     the one permission the door declares and the call was
+     *                    checked for, which an act of the call records as its
+     *                    permission
      */
-    public record Entered(UUID scopeId, boolean writable, Set<String> permissions) {
+    public record Entered(UUID scopeId, boolean writable, Set<String> permissions,
+                          String checked) {
     }
 
     // ----------------------------------------------------------------------
@@ -396,10 +406,51 @@ public class ScopeEntrance {
 
     // ----------------------------------------------------------------------
 
-    /** The scope behind an open door, with its object rules kept. */
+    /**
+     * The scope behind an open door, with its object rules kept, and the
+     * permission the door declares.
+     *
+     * <p>The permission is read from the declaration of the door that called
+     * this, the method of this class right above it on the stack, and from
+     * nothing else: the declaration is what the check decided on, so an act
+     * records the permission it was checked for, and a door whose declaration
+     * changes changes what its acts record with it, with no second list to
+     * keep in step.
+     */
     private Entered entered(String subject, String scope, Access access) {
         ScopeDirectory.ScopeAccess resolved = scopes.resolve(subject, scope, access);
         return new Entered(resolved.scopeId(), resolved.writable(),
-            Set.copyOf(facts.facts().permissions()));
+            Set.copyOf(facts.facts().permissions()), declaredByCaller());
+    }
+
+    /** The permission the door that called {@link #entered} declares. */
+    private static String declaredByCaller() {
+        String door = StackWalker.getInstance().walk(frames -> frames
+            .skip(2)
+            .filter(frame -> frame.getClassName().equals(ScopeEntrance.class.getName()))
+            .findFirst()
+            .map(StackWalker.StackFrame::getMethodName)
+            .orElseThrow(() -> new IllegalStateException("a door of the scope entrance "
+                + "opens a scope")));
+        return declared(door);
+    }
+
+    /**
+     * The permission the door of that name declares, as its
+     * {@link PermissionsAllowed} names it.
+     *
+     * @throws IllegalStateException where no door of that name declares exactly one
+     */
+    static String declared(String door) {
+        return DECLARED.computeIfAbsent(door, name -> {
+            for (Method method : ScopeEntrance.class.getDeclaredMethods()) {
+                PermissionsAllowed declaration = method.getAnnotation(PermissionsAllowed.class);
+                if (method.getName().equals(name) && declaration != null
+                        && declaration.value().length == 1) {
+                    return declaration.value()[0];
+                }
+            }
+            throw new IllegalStateException("a door declares one permission: " + name);
+        });
     }
 }

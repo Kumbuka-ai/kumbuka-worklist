@@ -383,7 +383,8 @@ class PlanningRefusalIT {
      */
     @Test
     void a_field_of_another_object_is_unknown_on_this_one() {
-        WorklistException refusal = refusalFrom(() -> items.create(scope, "probe-subject", Map.of(
+        WorklistException refusal = refusalFrom(() -> items.create(scope,
+                Acting.creating("probe-subject"), Map.of(
             "title", "an item", "status", vocabulary.requireStatus(scope, openStatus).name,
             "motto", "which an item does not have")));
 

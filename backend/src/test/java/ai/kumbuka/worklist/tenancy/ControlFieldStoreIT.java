@@ -158,10 +158,13 @@ class ControlFieldStoreIT {
      * The columns of {@code type_schema_version}, written out here. The three
      * that {@code activate} moves are updatable (REA-0026 D6, D13; the order
      * that built the lock of a type names them as the only ones); every other
-     * is refused by the database.
+     * is refused by the database, {@code seed} among them, the mark of a
+     * version a provisioning wrote, which no call writes (after {@code
+     * definition_version.seed} of the dispatch store).
      */
     private static final List<String> VERSION_COLUMNS = List.of("id", "tenant_id", "scope_id",
-        "item_type_id", "version", "state", "activated_at", "left_force_at", "created_at");
+        "item_type_id", "version", "state", "activated_at", "left_force_at", "created_at",
+        "seed");
 
     private static final Set<String> VERSION_UPDATABLE = Set.of("state", "activated_at",
         "left_force_at");
@@ -185,7 +188,7 @@ class ControlFieldStoreIT {
      */
     @ParameterizedTest(name = "UPDATE of type_schema_version.{0}")
     @ValueSource(strings = {"id", "tenant_id", "scope_id", "item_type_id", "version", "state",
-        "activated_at", "left_force_at", "created_at"})
+        "activated_at", "left_force_at", "created_at", "seed"})
     void an_update_of_a_version_moves_its_three_columns_and_is_refused_every_other(
             String column) throws SQLException {
         UUID scope = UUID.randomUUID();
