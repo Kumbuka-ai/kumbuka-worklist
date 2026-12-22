@@ -103,7 +103,7 @@ class ControlFieldFormsIT {
         Map<String, Object> again = items.update(scope, item, Map.of(
             Field.VALUES.canonicalName(), valuesOf(read),
             Field.CONFLICT_TOKEN.canonicalName(), read.get(Field.CONFLICT_TOKEN.canonicalName())),
-            "probe-subject").answer();
+            Acting.updating("probe-subject")).answer();
 
         assertThat(again.get(Field.CONFLICT_TOKEN.canonicalName()))
             .as("the values the answer carried name the same enumeration values, so nothing "
@@ -117,7 +117,7 @@ class ControlFieldFormsIT {
 
     /** An item of the type, created and submitted in one act: its first act writes the values. */
     private UUID created(Map<String, Object> values) {
-        Map<String, Object> answer = items.create(scope, "probe-subject", Map.of(
+        Map<String, Object> answer = items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "control field forms",
             Field.STATUS.canonicalName(), openName,
             Field.TYPE.canonicalName(), TYPE,

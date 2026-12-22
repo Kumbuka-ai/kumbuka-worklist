@@ -68,13 +68,14 @@ class SchemaVersionLockIT {
     @BeforeEach
     void aScopeWithTheTypeDeclared() {
         scope = UUID.randomUUID();
-        types.declare(scope, TYPE);
+        types.declare(scope, TYPE, Acting.managingSchemas());
     }
 
     @Test
     void two_defines_of_one_type_at_once_take_consecutive_numbers() throws Exception {
-        Overlap overlap = overlap(() -> number(types.define(scope, TYPE, version()).answer()),
-            () -> number(types.define(scope, TYPE, version()).answer()));
+        Overlap overlap = overlap(() -> number(types.define(scope, TYPE, version(),
+                Acting.managingSchemas()).answer()),
+            () -> number(types.define(scope, TYPE, version(), Acting.managingSchemas()).answer()));
 
         assertThat(overlap.waited())
             .as("the second define waited on the lock the first held")
@@ -90,13 +91,37 @@ class SchemaVersionLockIT {
             .containsExactly("1 draft", "2 draft");
     }
 
+    /**
+     * Every committed call on the schema of a type appends one act at the next
+     * place of the acts of the type (REA-0019 D12), under the lock of the row
+     * of the type: two defines at once append two acts at consecutive places,
+     * after the declaration's, and neither fails.
+     */
+    @Test
+    void two_defines_of_one_type_at_once_append_acts_at_consecutive_places() throws Exception {
+        Overlap overlap = overlap(
+            () -> number(types.define(scope, TYPE, version(), Acting.managingSchemas()).answer()),
+            () -> number(types.define(scope, TYPE, version(), Acting.managingSchemas()).answer()));
+
+        assertThat(overlap.waited())
+            .as("the second define waited on the lock the first held")
+            .isTrue();
+        assertThat(overlap.second())
+            .as("the second define is taken, not refused on the place of its act")
+            .isInstanceOf(Integer.class);
+        assertThat(acts()).as("the declaration first, then one act per define, in the order "
+                + "they were taken, without a gap and without a double")
+            .containsExactly("1 declare -", "2 define 1", "3 define 2");
+    }
+
     @Test
     void two_activations_at_once_leave_exactly_one_version_in_force() throws Exception {
-        types.define(scope, TYPE, version());
-        types.define(scope, TYPE, version());
+        types.define(scope, TYPE, version(), Acting.managingSchemas());
+        types.define(scope, TYPE, version(), Acting.managingSchemas());
 
-        Overlap overlap = overlap(() -> number(types.activate(scope, TYPE, 1, true).answer()),
-            () -> number(types.activate(scope, TYPE, 2, true).answer()));
+        Overlap overlap = overlap(() -> number(types.activate(scope, TYPE, 1, true,
+                Acting.managingSchemas()).answer()),
+            () -> number(types.activate(scope, TYPE, 2, true, Acting.managingSchemas()).answer()));
 
         assertThat(overlap.waited())
             .as("the second activation waited on the lock the first held")
@@ -119,10 +144,11 @@ class SchemaVersionLockIT {
     @Test
     void a_define_and_an_activation_of_one_type_at_once_wait_on_the_row_of_the_type()
             throws Exception {
-        types.define(scope, TYPE, version());
+        types.define(scope, TYPE, version(), Acting.managingSchemas());
 
-        Overlap overlap = overlap(() -> number(types.define(scope, TYPE, version()).answer()),
-            () -> number(types.activate(scope, TYPE, 1, true).answer()));
+        Overlap overlap = overlap(() -> number(types.define(scope, TYPE, version(),
+                Acting.managingSchemas()).answer()),
+            () -> number(types.activate(scope, TYPE, 1, true, Acting.managingSchemas()).answer()));
 
         assertThat(overlap.waited())
             .as("RED STATE, observed: without the lock of the type the activation locks the "
@@ -145,8 +171,8 @@ class SchemaVersionLockIT {
     void the_lock_needs_update_of_one_column_of_a_type_and_the_service_writes_none()
             throws SQLException {
         String declared = typeRow();
-        types.define(scope, TYPE, version());
-        types.activate(scope, TYPE, 1, true);
+        types.define(scope, TYPE, version(), Acting.managingSchemas());
+        types.activate(scope, TYPE, 1, true, Acting.managingSchemas());
         assertThat(typeRow()).as("the row of the type is unchanged by define and activate")
             .isEqualTo(declared);
         try (Connection c = Db.asService()) {
@@ -238,6 +264,33 @@ class SchemaVersionLockIT {
     /** The smallest version: one optional text. */
     private static Map<String, Object> version() {
         return Schemas.version(Schemas.optional("note", "text"));
+    }
+
+    /**
+     * The acts on the schema of the type, each as {@code sequence kind version},
+     * the version by its number and {@code -} where the act names none, as the
+     * runtime role reads them.
+     */
+    private List<String> acts() throws SQLException {
+        List<String> acts = new ArrayList<>();
+        try (Connection c = Db.asService()) {
+            Db.bindTenant(c, TENANT);
+            try (PreparedStatement st = c.prepareStatement("SELECT a.sequence, a.kind, "
+                    + "coalesce(v.version::text, '-') FROM worklist.item_type_act a "
+                    + "JOIN worklist.item_type t ON t.id = a.item_type_id "
+                    + "LEFT JOIN worklist.type_schema_version v ON v.id = a.definition_version_id "
+                    + "WHERE a.scope_id = ? AND t.name = ? ORDER BY a.sequence")) {
+                st.setObject(1, scope);
+                st.setString(2, TYPE);
+                try (ResultSet rs = st.executeQuery()) {
+                    while (rs.next()) {
+                        acts.add(rs.getInt(1) + " " + rs.getString(2) + " " + rs.getString(3));
+                    }
+                }
+            }
+            c.rollback();
+        }
+        return acts;
     }
 
     /** The versions of the type, each as {@code number state}, as the runtime role reads them. */

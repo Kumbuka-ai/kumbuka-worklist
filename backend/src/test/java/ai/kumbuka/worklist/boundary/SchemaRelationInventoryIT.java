@@ -95,6 +95,10 @@ class SchemaRelationInventoryIT {
         // the draft workspace, the one changeable place.
         "item_act", "field_value", "item_field_list", "item_field_list_element",
         "item_field_value", "item_field_member", "item_draft_fields",
+        // The acts on the schemas of item types, from
+        // V6__schema_acts_and_act_provenance.sql: SELECT and INSERT alone
+        // (REA-0019 D12).
+        "item_type_act",
         // Identity: the declared head of an address, and both high-water marks.
         "selector", "number_space",
         // The item's satellites: an ordered list of external pointers, and the
@@ -147,7 +151,8 @@ class SchemaRelationInventoryIT {
      * from the same file; {@code pk} of the references, the criteria, the
      * fulfilment ledger and the addenda from {@code V4__items.sql}; {@code id} of
      * the tables of {@code V3__item_types_and_schema_versions.sql} and
-     * {@code V5__acts_and_control_field_values.sql}. The uuid identities
+     * {@code V5__acts_and_control_field_values.sql}, and of
+     * {@code V6__schema_acts_and_act_provenance.sql}. The uuid identities
      * the tables once carried as {@code id} had no sequence and are gone.
      */
     private static final Set<String> EXPECTED_SEQUENCES = Set.of(
@@ -159,7 +164,8 @@ class SchemaRelationInventoryIT {
         "item_type_id_seq", "type_schema_version_id_seq", "control_field_id_seq",
         "enumeration_id_seq", "enumeration_value_id_seq", "item_act_id_seq",
         "field_value_id_seq", "item_field_list_id_seq", "item_field_list_element_id_seq",
-        "item_field_value_id_seq", "item_field_member_id_seq", "item_draft_fields_id_seq");
+        "item_field_value_id_seq", "item_field_member_id_seq", "item_draft_fields_id_seq",
+        "item_type_act_id_seq");
 
     /**
      * The columns of this schema that carry a privilege of their own, each the

@@ -86,7 +86,8 @@ class PropertyCoreIT {
     @Test
     void k1_a_create_naming_creator_or_close_date_is_refused() {
         for (String field : List.of("creator", "close_date")) {
-            WorklistException refusal = refusalFrom(() -> items.create(scope, CALLER, Map.of(
+            WorklistException refusal = refusalFrom(() -> items.create(scope,
+                    Acting.creating(CALLER), Map.of(
                 "title", "names a field of the service", "status", "open",
                 field, "2026-11-20T10:00:00Z")));
 
@@ -104,14 +105,15 @@ class PropertyCoreIT {
 
         for (String field : List.of("creator", "close_date")) {
             WorklistException refusal = refusalFrom(() -> items.update(scope, item, Map.of(
-                "conflict_token", token, field, "2026-11-20T10:00:00Z"), CALLER));
+                "conflict_token", token, field, "2026-11-20T10:00:00Z"), Acting.updating(CALLER)));
             assertThat(refusal.reason())
                 .as("an update that gives %s a value of its own is refused", field)
                 .isEqualTo(WorklistException.Reason.FIELD_NOT_SETTABLE);
             assertThat(refusal.offenders()).containsExactly("fields." + field);
         }
 
-        Map<String, Object> echoed = items.update(scope, item, items.read(scope, item), CALLER).answer();
+        Map<String, Object> echoed = items.update(scope, item, items.read(scope, item),
+                Acting.updating(CALLER)).answer();
         assertThat(echoed.get("conflict_token"))
             .as("the read answer sent back as it came, creator included, changes nothing")
             .isEqualTo(token);
@@ -389,7 +391,8 @@ class PropertyCoreIT {
 
         WorklistException refusal = refusalFrom(() -> items.update(scope, duplicate, Map.of(
             "conflict_token", before.get("conflict_token"),
-            "relations", List.of(Map.of("type", DUPLICATE_OF, "item", addressOf(original)))), CALLER));
+            "relations", List.of(Map.of("type", DUPLICATE_OF, "item", addressOf(original)))),
+                    Acting.updating(CALLER)));
 
         assertThat(refusal.reason())
             .as("adding duplicate_of through update is refused by state; relate is the "
@@ -408,7 +411,7 @@ class PropertyCoreIT {
 
         WorklistException refusal = refusalFrom(() -> items.update(scope, duplicate, Map.of(
             "conflict_token", before.get("conflict_token"),
-            "relations", List.of()), CALLER));
+            "relations", List.of()), Acting.updating(CALLER)));
 
         assertThat(refusal.reason())
             .as("removing duplicate_of through update is refused by state: the edge closed "
@@ -433,7 +436,8 @@ class PropertyCoreIT {
         items.relate(scope, duplicate, addressOf(original), DUPLICATE_OF, tokenOf(duplicate));
         Map<String, Object> read = items.read(scope, duplicate);
 
-        WorklistException echo = refusalFrom(() -> items.update(scope, duplicate, read, CALLER));
+        WorklistException echo = refusalFrom(() -> items.update(scope, duplicate, read,
+                Acting.updating(CALLER)));
         assertThat(echo.reason())
             .as("the closed item refuses the update by state, whatever it carries")
             .isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
@@ -442,7 +446,8 @@ class PropertyCoreIT {
         withAnother.put("relations", List.of(
             Map.of("type", DUPLICATE_OF, "item", addressOf(original)),
             Map.of("type", "carries", "item", addressOf(other))));
-        WorklistException another = refusalFrom(() -> items.update(scope, duplicate, withAnother, CALLER));
+        WorklistException another = refusalFrom(() -> items.update(scope, duplicate, withAnother,
+                Acting.updating(CALLER)));
         assertThat(another.reason()).isEqualTo(WorklistException.Reason.TRANSITION_REFUSED);
         assertNothingWritten(duplicate, read);
     }
@@ -452,7 +457,8 @@ class PropertyCoreIT {
         vocabulary.declareRelationType(scope, DUPLICATE_OF, false, 2, "obsolete");
         UUID original = create("the original");
 
-        WorklistException refusal = refusalFrom(() -> items.create(scope, CALLER, Map.of(
+        WorklistException refusal = refusalFrom(() -> items.create(scope,
+                Acting.creating(CALLER), Map.of(
             "title", "born a duplicate", "status", "open",
             "relations", List.of(Map.of("type", DUPLICATE_OF, "item", addressOf(original))))));
 
@@ -474,7 +480,7 @@ class PropertyCoreIT {
         fields.put("parent", addressOf(parent));
         fields.put("priority", "high");
         fields.put("severity", "major");
-        Map<String, Object> created = items.create(scope, CALLER, fields).answer();
+        Map<String, Object> created = items.create(scope, Acting.creating(CALLER), fields).answer();
         UUID part = (UUID) created.get("id");
 
         assertThat(items.read(scope, part))
@@ -511,13 +517,15 @@ class PropertyCoreIT {
         for (Map.Entry<String, String> outside : Map.of(
                 "priority", "P1", "severity", "trivial").entrySet()) {
             WorklistException refusal = refusalFrom(() -> items.update(scope, item, Map.of(
-                "conflict_token", token, outside.getKey(), outside.getValue()), CALLER));
+                "conflict_token", token, outside.getKey(), outside.getValue()),
+                        Acting.updating(CALLER)));
             assertThat(refusal.reason())
                 .as("%s is outside the value set of %s", outside.getValue(), outside.getKey())
                 .isEqualTo(WorklistException.Reason.INVALID_VALUE);
             assertThat(refusal.offenders()).containsExactly("fields." + outside.getKey());
         }
-        WorklistException onCreate = refusalFrom(() -> items.create(scope, CALLER, Map.of(
+        WorklistException onCreate = refusalFrom(() -> items.create(scope,
+                Acting.creating(CALLER), Map.of(
             "title", "valued wrongly", "status", "open", "priority", "urgent")));
         assertThat(onCreate.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
         assertThat(onCreate.offenders()).containsExactly("fields.priority");
@@ -530,14 +538,14 @@ class PropertyCoreIT {
         UUID c = create("c");
 
         WorklistException self = refusalFrom(() -> items.update(scope, a, Map.of(
-            "conflict_token", tokenOf(a), "parent", addressOf(a)), CALLER));
+            "conflict_token", tokenOf(a), "parent", addressOf(a)), Acting.updating(CALLER)));
         assertThat(self.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
         assertThat(self.offenders()).containsExactly("fields.parent");
 
         update(b, Map.of("parent", addressOf(a)));
         update(c, Map.of("parent", addressOf(b)));
         WorklistException cycle = refusalFrom(() -> items.update(scope, a, Map.of(
-            "conflict_token", tokenOf(a), "parent", addressOf(c)), CALLER));
+            "conflict_token", tokenOf(a), "parent", addressOf(c)), Acting.updating(CALLER)));
         assertThat(cycle.reason())
             .as("a's parent c, whose chain runs c, b, a, would close a cycle")
             .isEqualTo(WorklistException.Reason.INVALID_VALUE);
@@ -550,14 +558,14 @@ class PropertyCoreIT {
         UUID elsewhere = UUID.randomUUID();
         selectors.open(elsewhere, Selector.ITEM);
         vocabulary.declareStatus(elsewhere, "open", 1, true, false, false, false);
-        Map<String, Object> foreign = items.create(elsewhere, CALLER, Map.of(
+        Map<String, Object> foreign = items.create(elsewhere, Acting.creating(CALLER), Map.of(
             "title", "in another scope", "status", "open")).answer();
         String foreignAddress = "worklist://" + foreign.get("scope") + "/item/"
             + foreign.get("number");
         UUID item = create("wants a foreign parent");
 
         WorklistException refusal = refusalFrom(() -> items.update(scope, item, Map.of(
-            "conflict_token", tokenOf(item), "parent", foreignAddress), CALLER));
+            "conflict_token", tokenOf(item), "parent", foreignAddress), Acting.updating(CALLER)));
 
         assertThat(refusal.reason())
             .as("a parent lies in the item's own scope; another scope's item is one this "
@@ -640,7 +648,7 @@ class PropertyCoreIT {
     private Map<String, Object> update(UUID item, Map<String, Object> fields) {
         Map<String, Object> arguments = new LinkedHashMap<>(fields);
         arguments.put("conflict_token", tokenOf(item));
-        return items.update(scope, item, arguments, CALLER).answer();
+        return items.update(scope, item, arguments, Acting.updating(CALLER)).answer();
     }
 
     private void assertNothingWritten(UUID item, Map<String, Object> before) {

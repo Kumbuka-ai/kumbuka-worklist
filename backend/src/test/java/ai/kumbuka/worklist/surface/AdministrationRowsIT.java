@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import ai.kumbuka.worklist.domain.Acting;
 import ai.kumbuka.worklist.domain.ItemTypeService;
 import ai.kumbuka.worklist.domain.Selector;
 import ai.kumbuka.worklist.domain.SelectorRegistry;
@@ -105,8 +106,8 @@ class AdministrationRowsIT {
         vocabulary.declareStatus(registryScope, "obsolete", 2, false, false, true, false);
         vocabulary.declareStatus(registryScope, "verified-done", 3, false, false, true, true,
             false, false, true);
-        itemTypes.declare(registryScope, "task");
-        itemTypes.define(registryScope, "task", TASK_VERSION);
+        itemTypes.declare(registryScope, "task", Acting.managingSchemas());
+        itemTypes.define(registryScope, "task", TASK_VERSION, Acting.managingSchemas());
         vocabulary.declareRelationType(registryScope, "depends_on", true, 1);
         vocabulary.declareRelationType(registryScope, "duplicate_of", false, 2, "obsolete");
 

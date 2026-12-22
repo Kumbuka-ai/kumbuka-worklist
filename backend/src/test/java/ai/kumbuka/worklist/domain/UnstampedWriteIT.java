@@ -161,7 +161,8 @@ class UnstampedWriteIT {
     @Test
     void an_item_written_through_its_verbs_passes_the_flush() {
         Map<String, Object> created = item("first");
-        passesTheFlush(created, Field.TITLE, fields -> items.update(scope, idOf(created), fields, "probe-subject").answer());
+        passesTheFlush(created, Field.TITLE, fields -> items.update(scope, idOf(created), fields,
+                Acting.updating("probe-subject")).answer());
     }
 
     @Test
@@ -316,7 +317,7 @@ class UnstampedWriteIT {
     }
 
     private Map<String, Object> item(String title) {
-        return items.create(scope, "probe-subject", Map.of(
+        return items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), title,
             Field.STATUS.canonicalName(), openStatus)).answer();
     }

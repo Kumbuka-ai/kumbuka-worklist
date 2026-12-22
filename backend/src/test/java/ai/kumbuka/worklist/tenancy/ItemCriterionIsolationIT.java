@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.tenancy;
 
+import ai.kumbuka.worklist.domain.Acting;
 import ai.kumbuka.worklist.domain.Field;
 import ai.kumbuka.worklist.domain.ItemService;
 import ai.kumbuka.worklist.domain.Selector;
@@ -97,7 +98,7 @@ class ItemCriterionIsolationIT {
             Field.CONFLICT_TOKEN.canonicalName(), read.get(Field.CONFLICT_TOKEN.canonicalName()),
             Field.CRITERIA.canonicalName(), List.of(
                 Map.of("address", addressOf(read, 1), "text", "the probe tenant's own"),
-                Map.of("text", "appended here"))), "probe-subject").answer();
+                Map.of("text", "appended here"))), Acting.updating("probe-subject")).answer();
         assertThat(addresses(appended))
             .as("the next identifier is this item's 2: the second tenant's 1, 2 and 3 are "
                 + "neither seen nor counted")
@@ -164,7 +165,8 @@ class ItemCriterionIsolationIT {
             : Map.of(Field.TITLE.canonicalName(), "the probe tenant's item",
                 Field.STATUS.canonicalName(), OPEN,
                 Field.CRITERIA.canonicalName(), criteria);
-        Map<String, Object> created = items.create(scope, "probe-subject", fields).answer();
+        Map<String, Object> created = items.create(scope,
+                Acting.creating("probe-subject"), fields).answer();
         return UUID.fromString(String.valueOf(created.get(Field.ID.canonicalName())));
     }
 

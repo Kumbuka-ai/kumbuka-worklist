@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import ai.kumbuka.worklist.domain.Acting;
 import ai.kumbuka.worklist.domain.ItemLifecycle;
 import ai.kumbuka.worklist.domain.ItemTypeService;
 import ai.kumbuka.worklist.domain.Selector;
@@ -77,7 +78,7 @@ class CancelledEdgesSurfaceIT {
         vocabulary.declareStatus(SCOPE, "doing", 2, true, true, false, false);
         vocabulary.declareStatus(SCOPE, "done", 3, false, false, true, true);
         vocabulary.declareRelationType(SCOPE, RELATES, false, 1);
-        itemTypes.declare(SCOPE, ItemLifecycle.TYPE);
+        itemTypes.declare(SCOPE, ItemLifecycle.TYPE, Acting.managingSchemas());
         workstreams.requireDefault(SCOPE);
     }
 

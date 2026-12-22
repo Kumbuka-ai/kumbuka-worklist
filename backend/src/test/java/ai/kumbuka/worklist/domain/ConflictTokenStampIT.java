@@ -129,7 +129,7 @@ class ConflictTokenStampIT {
         Map<String, Object> created = item("a draft");
 
         Map<String, Object> submitted = items.submit(scope, idOf(created),
-            tokenOf(created), ItemLifecycle.CALLER).answer();
+            tokenOf(created), Acting.updating(ItemLifecycle.CALLER)).answer();
 
         assertThat(tokenOf(submitted))
             .as("submit in the same microsecond moves the token by one microsecond")
@@ -225,7 +225,7 @@ class ConflictTokenStampIT {
     // -----------------------------------------------------------------------
 
     private Map<String, Object> item(String title) {
-        return items.create(scope, "probe-subject", Map.of(
+        return items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), title,
             Field.STATUS.canonicalName(), openStatus)).answer();
     }
@@ -233,7 +233,8 @@ class ConflictTokenStampIT {
     private Map<String, Object> renameItem(Map<String, Object> item, String title) {
         return items.update(scope, idOf(item), Map.of(
             Field.TITLE.canonicalName(), title,
-            Field.CONFLICT_TOKEN.canonicalName(), tokenOf(item)), "probe-subject").answer();
+            Field.CONFLICT_TOKEN.canonicalName(), tokenOf(item)),
+                    Acting.updating("probe-subject")).answer();
     }
 
     /** What the row's {@code conflict_token} column holds, read under the runtime role. */

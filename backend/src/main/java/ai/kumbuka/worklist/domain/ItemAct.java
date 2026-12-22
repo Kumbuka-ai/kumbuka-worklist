@@ -14,13 +14,16 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.UUID;
 
 /**
  * An act on the control fields of an item (REA-0026 D11): its kind, its
- * actor, its time and its path.
+ * time, and its provenance -- its actor, on whose behalf it acted, the
+ * permission the call was checked for, its path and its authentication level
+ * ({@link Provenance}).
  *
  * <p>Recorded for submit, for intake (create and submit in one act) and for
  * every later write of control fields; a draft writes none. The values an act
@@ -50,9 +53,6 @@ public class ItemAct extends TenantScoped {
         }
     }
 
-    /** The path every act of the interface surface takes; the console path is the console's. */
-    public static final String INTERFACE = "interface";
-
     /** The row's identity inside this service, allocated by the store; orders the acts. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -71,11 +71,32 @@ public class ItemAct extends TenantScoped {
     @Column(name = "actor_subject", nullable = false, updatable = false)
     public String actorSubject;
 
+    /** The person the acting identity belongs to; absent where the person acted directly. */
+    @Column(name = "actor_owner_subject", updatable = false)
+    public @Nullable String actorOwnerSubject;
+
+    /** The permission the call was checked for. */
+    @Column(name = "permission", updatable = false)
+    public String permission;
+
     /** The path the act came by. */
     @Column(name = "path", nullable = false, updatable = false)
     public String path;
 
+    /** The authentication level of the session the call came from; absent where it carried none. */
+    @Column(name = "authentication_level", updatable = false)
+    public @Nullable String authenticationLevel;
+
     /** When the act was written, by the service's clock. */
     @Column(name = "at", nullable = false, updatable = false)
     public Instant at;
+
+    /** Records where the act comes from, as the surface derived it. */
+    void attribute(Provenance provenance) {
+        actorSubject = provenance.actorSubject();
+        actorOwnerSubject = provenance.actorOwnerSubject();
+        permission = provenance.permission();
+        path = provenance.path().wireName();
+        authenticationLevel = provenance.authenticationLevel();
+    }
 }

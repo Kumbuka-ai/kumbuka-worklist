@@ -223,7 +223,8 @@ class ItemFieldClassIT {
             .isInstanceOf(Number.class)
             .satisfies(value -> assertThat(((Number) value).intValue()).isEqualTo(5));
 
-        Written<Map<String, Object>, Item> echoed = items.update(numbered, item, after, ItemLifecycle.CALLER);
+        Written<Map<String, Object>, Item> echoed = items.update(numbered, item, after,
+                Acting.updating(ItemLifecycle.CALLER));
         assertThat(echoed.stored())
             .as("the read answer sent back, carrying the number 5, is no change (K8)")
             .isNull();
@@ -401,7 +402,8 @@ class ItemFieldClassIT {
         addenda.addendum(scope, item, "so the echo carries an addendum", AUTHOR);
         Map<String, Object> read = items.read(scope, item);
 
-        Written<Map<String, Object>, Item> echoed = items.update(scope, item, read, ItemLifecycle.CALLER);
+        Written<Map<String, Object>, Item> echoed = items.update(scope, item, read,
+                Acting.updating(ItemLifecycle.CALLER));
 
         assertThat(echoed.stored()).as("no field differs, so nothing is stored").isNull();
         assertThat(echoed.answer().get("conflict_token")).isEqualTo(read.get("conflict_token"));
@@ -413,7 +415,8 @@ class ItemFieldClassIT {
         UUID item = inProgress();
         Map<String, Object> read = items.read(scope, item);
 
-        assertThat(items.update(scope, item, read, ItemLifecycle.CALLER).stored()).isNull();
+        assertThat(items.update(scope, item, read,
+                Acting.updating(ItemLifecycle.CALLER)).stored()).isNull();
     }
 
     // ====================================================================
@@ -459,7 +462,7 @@ class ItemFieldClassIT {
         Map<String, Object> fields = new LinkedHashMap<>(change);
         fields.put(Field.CONFLICT_TOKEN.canonicalName(),
             ItemLifecycle.tokenOf(items, inScope, item));
-        return items.update(inScope, item, fields, ItemLifecycle.CALLER).answer();
+        return items.update(inScope, item, fields, Acting.updating(ItemLifecycle.CALLER)).answer();
     }
 
     private List<String> openVerbs(UUID item) {

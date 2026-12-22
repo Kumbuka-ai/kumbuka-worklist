@@ -66,6 +66,7 @@ class BootstrapScopeScriptIT {
     private static final String TENANT = SubstrateDatabaseResource.TENANT_ID;
 
     @Inject ItemService items;
+    @Inject ItemTypeService types;
 
     @Test
     void the_script_declares_a_scope_in_which_the_service_can_create_an_item()
@@ -98,6 +99,14 @@ class BootstrapScopeScriptIT {
                 + "of its control fields")
             .containsExactly("feature:1:active:4", "bugfix:1:active:4", "chore:1:active:4",
                 "test:1:active:4", "doc:1:active:4");
+        assertThat(declared.get("seeds"))
+            .as("every version the script writes is marked seed: a provisioning wrote it, "
+                + "not a define")
+            .containsExactly("feature:1:true", "bugfix:1:true", "chore:1:true", "test:1:true",
+                "doc:1:true");
+        assertThat(declared.get("type_acts"))
+            .as("and the script writes no act on a type or a version: no caller acts")
+            .isEmpty();
         assertThat(declared.get("fields"))
             .as("the control fields of a version, each with its type, its list mark and "
                 + "the number of values of its enumeration")
@@ -119,7 +128,7 @@ class BootstrapScopeScriptIT {
             .containsExactly("item:0:item", "iteration:0:iteration", "milestone:0:milestone",
                 "workstream:1:workstream");
 
-        Map<String, Object> item = items.create(scope, "probe-subject", Map.of(
+        Map<String, Object> item = items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "the first item of a bootstrapped scope",
             Field.STATUS.canonicalName(), "open")).answer();
         assertThat(item.get(Field.NUMBER.canonicalName()))
@@ -132,7 +141,7 @@ class BootstrapScopeScriptIT {
             .containsEntry("phase", "draft")
             .containsEntry(Field.STATUS.canonicalName(), "open");
 
-        Map<String, Object> valued = items.create(scope, "probe-subject", Map.of(
+        Map<String, Object> valued = items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "an item with priority and severity",
             Field.STATUS.canonicalName(), "open",
             Field.PRIORITY.canonicalName(), "high",
@@ -147,6 +156,31 @@ class BootstrapScopeScriptIT {
         assertThat(predicates)
             .as("and its items answer none of the optional predicates")
             .doesNotContainKeys("reviewed", "approved", "verified");
+    }
+
+    /**
+     * A call on the schema of a type the script declared is the first act of
+     * the type: it takes the first place of its sequence, and the version a
+     * {@code define} writes is no seed.
+     */
+    @Test
+    void the_first_call_on_a_bootstrapped_type_takes_the_first_place_and_writes_no_seed()
+            throws Exception {
+        UUID scope = UUID.randomUUID();
+        Container.ExecResult run = bootstrap(scope);
+        assertThat(run.getExitCode()).as("psql said:%n%s", run.getStderr()).isZero();
+
+        types.define(scope, "feature", Schemas.version(Schemas.optional("note", "text")),
+            Acting.managingSchemas());
+
+        Map<String, List<String>> declared = snapshot(scope);
+        assertThat(declared.get("type_acts"))
+            .as("the define is the first act of the type, naming its version 2")
+            .containsExactly("feature:1:define:2");
+        assertThat(declared.get("seeds"))
+            .as("the version the script wrote stays a seed, the one define wrote is none")
+            .containsExactly("feature:1:true", "feature:2:false", "bugfix:1:true",
+                "chore:1:true", "test:1:true", "doc:1:true");
     }
 
     @Test
@@ -215,6 +249,25 @@ class BootstrapScopeScriptIT {
                          ON f.tenant_id = v.tenant_id AND f.definition_version_id = v.id
                  WHERE t.tenant_id = ?::uuid AND t.scope_id = ?::uuid
                  GROUP BY t.id, t.name, v.version, v.state ORDER BY t.id, v.version
+                """));
+            rows.put("seeds", column(c, scope, """
+                SELECT t.name || ':' || v.version || ':' || v.seed
+                  FROM worklist.type_schema_version v
+                  JOIN worklist.item_type t
+                    ON t.tenant_id = v.tenant_id AND t.id = v.item_type_id
+                 WHERE v.tenant_id = ?::uuid AND v.scope_id = ?::uuid
+                 ORDER BY t.id, v.version
+                """));
+            rows.put("type_acts", column(c, scope, """
+                SELECT t.name || ':' || a.sequence || ':' || a.kind || ':'
+                       || coalesce(v.version::text, '-')
+                  FROM worklist.item_type_act a
+                  JOIN worklist.item_type t
+                    ON t.tenant_id = a.tenant_id AND t.id = a.item_type_id
+                  LEFT JOIN worklist.type_schema_version v
+                         ON v.tenant_id = a.tenant_id AND v.id = a.definition_version_id
+                 WHERE a.tenant_id = ?::uuid AND a.scope_id = ?::uuid
+                 ORDER BY t.id, a.sequence
                 """));
             rows.put("fields", column(c, scope, """
                 SELECT f.name || ':' || f.type || ':' || f.many || ':' || count(ev.id)

@@ -87,7 +87,7 @@ class ConcurrentWriteIT {
 
     @Test
     void two_writers_with_one_token_on_an_item_exactly_one_writes() throws Exception {
-        Map<String, Object> created = items.create(scope, "probe-subject", Map.of(
+        Map<String, Object> created = items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "contested",
             Field.STATUS.canonicalName(), openStatus)).answer();
         UUID id = idOf(created);
@@ -95,7 +95,8 @@ class ConcurrentWriteIT {
 
         contest(title -> items.update(scope, id, Map.of(
             Field.TITLE.canonicalName(), title,
-            Field.CONFLICT_TOKEN.canonicalName(), token), "probe-subject").answer());
+            Field.CONFLICT_TOKEN.canonicalName(), token),
+                    Acting.updating("probe-subject")).answer());
 
         assertThat(items.read(scope, id).get(Field.TITLE.canonicalName()))
             .as("the first writer's change stands").isEqualTo("first");
@@ -107,13 +108,14 @@ class ConcurrentWriteIT {
      */
     @Test
     void two_transitions_with_one_token_on_an_item_exactly_one_writes() throws Exception {
-        Map<String, Object> created = items.create(scope, "probe-subject", Map.of(
+        Map<String, Object> created = items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "contested draft",
             Field.STATUS.canonicalName(), openStatus)).answer();
         UUID id = idOf(created);
         String token = tokenOf(created);
 
-        contest(ignored -> items.submit(scope, id, token, ItemLifecycle.CALLER).answer());
+        contest(ignored -> items.submit(scope, id, token,
+                Acting.updating(ItemLifecycle.CALLER)).answer());
 
         assertThat(items.read(scope, id).get(Field.PHASE.canonicalName()))
             .as("the first submit stands").isEqualTo("open");

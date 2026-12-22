@@ -70,7 +70,7 @@ class ItemWorkstreamInvariantIT {
         selectors.open(scope, Selector.ITEM);
         Workstream defaultWs = workstreams.requireDefault(scope);
 
-        Map<String, Object> item = items.create(scope, "probe-subject", Map.of(
+        Map<String, Object> item = items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "no-workstream item",
             Field.STATUS.canonicalName(), vocabulary.requireStatus(scope, openStatus).name)).answer();
 
@@ -82,7 +82,7 @@ class ItemWorkstreamInvariantIT {
         selectors.open(scope, Selector.ITEM);
         Workstream mobile = workstreams.declare(scope, "mobile", "mobile stream");
 
-        Map<String, Object> item = items.create(scope, "probe-subject", Map.of(
+        Map<String, Object> item = items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "a mobile item",
             Field.STATUS.canonicalName(), vocabulary.requireStatus(scope, openStatus).name,
             Field.WORKSTREAM_ID.canonicalName(), mobile.token)).answer();
@@ -93,7 +93,8 @@ class ItemWorkstreamInvariantIT {
     @Test
     void create_refuses_an_unknown_workstream() {
         selectors.open(scope, Selector.ITEM);
-        WorklistException refusal = refusalFrom(() -> items.create(scope, "probe-subject", Map.of(
+        WorklistException refusal = refusalFrom(() -> items.create(scope,
+                Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "orphan item",
             Field.STATUS.canonicalName(), vocabulary.requireStatus(scope, openStatus).name,
             Field.WORKSTREAM_ID.canonicalName(), "no-such-workstream")));
@@ -107,7 +108,8 @@ class ItemWorkstreamInvariantIT {
     @Test
     void create_refuses_a_uuid_where_a_workstream_token_is_expected() {
         selectors.open(scope, Selector.ITEM);
-        WorklistException refusal = refusalFrom(() -> items.create(scope, "probe-subject", Map.of(
+        WorklistException refusal = refusalFrom(() -> items.create(scope,
+                Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), "malformed ws",
             Field.STATUS.canonicalName(), vocabulary.requireStatus(scope, openStatus).name,
             Field.WORKSTREAM_ID.canonicalName(), UUID.randomUUID().toString())));
@@ -142,7 +144,8 @@ class ItemWorkstreamInvariantIT {
 
         Map<String, Object> updated = items.update(scope, itemId, Map.of(
             Field.WORKSTREAM_ID.canonicalName(), backend.token,
-            Field.CONFLICT_TOKEN.canonicalName(), tokenOf(itemId)), "probe-subject").answer();
+            Field.CONFLICT_TOKEN.canonicalName(), tokenOf(itemId)),
+                    Acting.updating("probe-subject")).answer();
         assertThat(updated.get(Field.WORKSTREAM_ID.canonicalName())).isEqualTo(backend.token);
     }
 
@@ -155,7 +158,8 @@ class ItemWorkstreamInvariantIT {
         Map<String, Object> args = new java.util.LinkedHashMap<>();
         args.put(Field.WORKSTREAM_ID.canonicalName(), null);
         args.put(Field.CONFLICT_TOKEN.canonicalName(), tokenOf(itemId));
-        WorklistException refusal = refusalFrom(() -> items.update(scope, itemId, args, "probe-subject"));
+        WorklistException refusal = refusalFrom(() -> items.update(scope, itemId, args,
+                Acting.updating("probe-subject")));
         assertThat(refusal.reason())
             .isEqualTo(WorklistException.Reason.ITEM_WORKSTREAM_MISSING);
     }
@@ -165,7 +169,7 @@ class ItemWorkstreamInvariantIT {
     // ==================================================================
 
     private UUID createItem(String title, UUID workstreamId) {
-        return (UUID) items.create(scope, "probe-subject", Map.of(
+        return (UUID) items.create(scope, Acting.creating("probe-subject"), Map.of(
             Field.TITLE.canonicalName(), title,
             Field.STATUS.canonicalName(), vocabulary.requireStatus(scope, openStatus).name,
             Field.WORKSTREAM_ID.canonicalName(),

@@ -12,9 +12,10 @@
 -- item types with their schema versions, relation types and usages of each
 -- scope; this file adds what only work in a scope leaves behind: items of the
 -- type feature, the first act of the first with its values, their projections,
--- and a draft with its workspace. Tenant A's rows stand in its scope
--- seed-worklist, tenant B's in other-worklist, where item 1 is the object
--- addresses.invisible names and no member of tenant A sees.
+-- a draft with its workspace, and an act on the schema of a type. Tenant A's
+-- rows stand in its scope seed-worklist, tenant B's in other-worklist, where
+-- item 1 is the object addresses.invisible names and no member of tenant A
+-- sees.
 --
 -- Written as the superuser, which no policy binds, so that the rows of both
 -- tenants land in one file. The number spaces are moved past every number laid
@@ -42,8 +43,8 @@ SELECT s.tenant_id, s.scope_id, n.number, n.title, st.pk, 1, s.author, now(), n.
 
 -- The first act of item 1, with a value of its choice field cluster and its
 -- list of components, and the projections of both.
-INSERT INTO worklist.item_act (tenant_id, scope_id, item_id, kind, actor_subject, path, at)
-SELECT i.tenant_id, i.scope_id, i.id, 'submit', s.author, 'interface', now()
+INSERT INTO worklist.item_act (tenant_id, scope_id, item_id, kind, actor_subject, permission, path, at)
+SELECT i.tenant_id, i.scope_id, i.id, 'submit', s.author, 'worklist.item.update', 'interface', now()
   FROM seed_scope s
   JOIN worklist.item i ON i.tenant_id = s.tenant_id AND i.scope_id = s.scope_id AND i.number = 1;
 
@@ -92,6 +93,25 @@ SELECT i.tenant_id, i.scope_id, i.id, l.control_field_id, l.id, 0, 'text', 'seed
   FROM seed_scope s
   JOIN worklist.item i ON i.tenant_id = s.tenant_id AND i.scope_id = s.scope_id AND i.number = 1
   JOIN worklist.item_field_list l ON l.tenant_id = i.tenant_id AND l.scope_id = i.scope_id;
+
+-- An act on the schema of the type bugfix, which the bootstrap script declared
+-- without one: the first place of its sequence, a define of a version 2 that a
+-- call would have written, its draft beside it.
+INSERT INTO worklist.type_schema_version (tenant_id, scope_id, item_type_id, version, state, created_at)
+SELECT t.tenant_id, t.scope_id, t.id, 2, 'draft', now()
+  FROM seed_scope s
+  JOIN worklist.item_type t
+    ON t.tenant_id = s.tenant_id AND t.scope_id = s.scope_id AND t.name = 'bugfix';
+
+INSERT INTO worklist.item_type_act (tenant_id, scope_id, item_type_id, definition_version_id, sequence,
+                                    kind, actor_subject, permission, path, at)
+SELECT v.tenant_id, v.scope_id, v.item_type_id, v.id, 1, 'define', s.author, 'worklist.schema.manage',
+       'interface', v.created_at
+  FROM seed_scope s
+  JOIN worklist.item_type t
+    ON t.tenant_id = s.tenant_id AND t.scope_id = s.scope_id AND t.name = 'bugfix'
+  JOIN worklist.type_schema_version v
+    ON v.tenant_id = t.tenant_id AND v.item_type_id = t.id AND v.version = 2;
 
 -- The workspace of the draft, item 3.
 INSERT INTO worklist.item_draft_fields (tenant_id, scope_id, item_id, document)
