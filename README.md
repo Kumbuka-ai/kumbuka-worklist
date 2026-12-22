@@ -471,9 +471,14 @@ backend/
     platform/     system roles, scope directory
   src/main/resources/db/migration/   Flyway migrations of the worklist schema
   Dockerfile
-docs/             roles and permissions
+docs/             roles and permissions, the data model of the store line
 scripts/          SQL helpers (a read-only reporting view)
 ```
+
+Every table and column of the schema, with its type, its keys and the
+privileges of the runtime role, is described in
+[docs/data-model/store-line.md](docs/data-model/store-line.md); a test applies
+the migrations and holds the document to what the database then shows.
 
 ## Part of Kumbuka
 
