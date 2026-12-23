@@ -249,14 +249,15 @@ public final class DeclarationSpecification {
                 "VALUE_UNDECLARED", "TRANSITION_REFUSED"))),
         // The item types and the versions of their schemas (REA-0019 S2), at
         // the collection of the item view. define checks the version it
-        // writes and answers with the codes of the contract; activate refuses
-        // a version that is or was in force by state.
+        // writes and answers with the codes of the contract, and with
+        // INVALID_VALUE for a schema of more than 1,000 entries (REA-0019
+        // D17); activate refuses a version that is or was in force by state.
         new Verb("worklist_type_declare", "COLLECTION_COMPOUND", "OBJECT",
             List.of(SCOPE, Arg.req("name", "string")),
             reasons(WRITE, List.of("VERB_UNCARRIED", "INVALID_VALUE"))),
         new Verb("worklist_define", "COLLECTION_COMPOUND", "OBJECT",
             List.of(SCOPE, Arg.req("type", "string"), FIELDS),
-            reasons(WRITE, CONTRACT, List.of("VERB_UNCARRIED"))),
+            reasons(WRITE, CONTRACT, List.of("VERB_UNCARRIED", "INVALID_VALUE"))),
         new Verb("worklist_activate", "COLLECTION_COMPOUND", "OBJECT",
             List.of(SCOPE, Arg.req("type", "string"),
                 Arg.req("version", "integer").bounded(1, null)),
