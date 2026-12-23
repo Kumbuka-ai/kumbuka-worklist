@@ -24,7 +24,9 @@ import java.util.UUID;
  * The projection of one element of the list in force of a field marked many
  * of an item (REA-0026 D16), written in the transaction of every act that
  * writes the field: a later act deletes the rows of the field and writes its
- * own. An empty list in force has no row here.
+ * own. An empty list in force has no row here, and neither has a field with
+ * members or of a type outside {@link ControlField#PROJECTED_TYPES} (REA-0027
+ * D5, D24, D25).
  */
 @Entity
 @Immutable

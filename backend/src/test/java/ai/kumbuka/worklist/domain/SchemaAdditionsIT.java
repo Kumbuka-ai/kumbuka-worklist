@@ -183,6 +183,32 @@ class SchemaAdditionsIT {
             .as("the added member beside it still arrives")
             .flatExtracting(SchemaDraft::added)
             .contains(Map.of("origin", Map.of("from", "elsewhere")));
+
+        // In the case both the community default the double answers with
+        // refuses the entry itself, for its added member, with the same code
+        // at the same path. Armed to refuse only a later entry, the check
+        // refuses nothing at the first, so its refusal is the core's alone.
+        typeCheck.reset();
+        typeCheck.armDefinition(new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED,
+            1));
+        Map<String, Object> twoEntries = new LinkedHashMap<>();
+        twoEntries.put("schema", List.of(both,
+            ControlFields.field("later", "text", false, false, null)));
+        twoEntries.put("enumerations", List.of());
+        Response coreAlone = ControlFields.define(SLUG, TYPE, twoEntries);
+        assertThat(coreAlone.statusCode()).as(coreAlone.asString()).isEqualTo(400);
+        assertThat(coreAlone.jsonPath().getString("reason"))
+            .as("the core refuses the member nobody declares where the check refuses nothing")
+            .isEqualTo("CONTRACT_FIELD_UNDECLARED");
+        assertThat(coreAlone.jsonPath().getList("data.offenders", String.class))
+            .as("at the entry that carries it, before the check's refusal of the later entry")
+            .containsExactly("fields.schema[0]");
+        assertThat(coreAlone.asString()).as("no name sent").doesNotContain(STRAY);
+        assertThat(typeCheck.definitionCalls()).as("the check was asked")
+            .singleElement()
+            .extracting(SchemaDraft::added)
+            .isEqualTo(List.of(Map.of("origin", Map.of("from", "elsewhere")), Map.of()));
+        assertThat(StoreRows.counts()).as("nor did this one write anything").isEqualTo(before);
     }
 
     private static Map<String, Object> version(Map<String, Object> entry) {

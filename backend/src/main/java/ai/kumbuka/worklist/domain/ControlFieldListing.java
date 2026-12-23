@@ -56,13 +56,16 @@ import java.util.UUID;
  * ARGUMENT_INVALID} naming {@code filter.fields.<name>} -- a number the store's
  * NUMERIC cannot hold is read by no field of the type number -- and a field with
  * members declared under it reads none, since nothing of a record is
- * projected (REA-0027 D5); a sort by a field a version marks many is {@code
- * SORT_UNDECLARED} naming {@code sort} and the field, and a sort by a name
- * declared with more than one type, with a type that has no order, with
- * members, or not at all, is {@code SORT_UNDECLARED} naming {@code sort}. Between
- * the first of these and the rest stands the refusal of a field the read filter
- * does not let the caller list by: {@code ROLE_INSUFFICIENT}, below. None carries a value
- * (DEC-0056/C21); nothing here logs.
+ * projected (REA-0027 D5), nor does a field of a type outside {@link
+ * ControlField#PROJECTED_TYPES}, whose values are not projected either (D24,
+ * D25); a sort by a field a version marks many is {@code SORT_UNDECLARED}
+ * naming {@code sort} and the field, and a sort by a name declared with more
+ * than one type, with a type that has no order, with members, with a type
+ * outside the projected ones, or not at all, is {@code SORT_UNDECLARED}
+ * naming {@code sort}. Between the first of these and the rest stands the
+ * refusal of a field the read filter does not let the caller list by: {@code
+ * ROLE_INSUFFICIENT}, below. None carries a value (DEC-0056/C21); nothing
+ * here logs.
  *
  * <h2>Who may filter</h2>
  *
@@ -110,7 +113,8 @@ public class ControlFieldListing {
      * One declaration of a name: the field, and the version that declares it.
      *
      * @param projected whether the values of the field are projected, which a
-     *                  field with members declared under it never is
+     *                  field with members declared under it, or of a type outside
+     *                  {@link ControlField#PROJECTED_TYPES}, never is
      */
     private record Declared(ControlField field, DeclaredVersion version, boolean projected) {
     }
@@ -313,7 +317,8 @@ public class ControlFieldListing {
         for (DeclaredVersion version : types.versionsIn(scopeId)) {
             for (ControlField field : version.topFields()) {
                 declared.computeIfAbsent(field.name, name -> new ArrayList<>())
-                    .add(new Declared(field, version, !version.hasMembers(field)));
+                    .add(new Declared(field, version, !version.hasMembers(field)
+                        && ControlField.PROJECTED_TYPES.contains(field.type)));
             }
         }
         return declared;

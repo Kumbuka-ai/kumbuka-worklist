@@ -511,8 +511,10 @@ public class ControlFieldService {
     /**
      * Writes the list of a field held as a list: its tree as the elements of
      * the list ({@link FieldTree}), and, for a field without members, the
-     * projection of its values. No element of a record is projected
-     * (REA-0027 D5).
+     * projection of its values in place of the rows the field held there. No
+     * element of a record is projected (REA-0027 D5), and only the values of
+     * a field of a type in {@link ControlField#PROJECTED_TYPES} are (D24,
+     * D25): a field of any other type keeps no row in the projection.
      */
     private void writeList(Item item, ItemAct act, DeclaredVersion version, FieldTree tree,
                            CheckedField checked) {
@@ -529,6 +531,9 @@ public class ControlFieldService {
             return;
         }
         store.deleteMembers(item.id, field.id);
+        if (!ControlField.PROJECTED_TYPES.contains(field.type)) {
+            return;
+        }
         for (int i = 0; i < checked.values().size(); i++) {
             TypedValue typed = checked.values().get(i);
             ItemFieldMember member = new ItemFieldMember();
