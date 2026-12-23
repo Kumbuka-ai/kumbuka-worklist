@@ -7,7 +7,7 @@ repository root for the full licence text.
 -->
 # The data model of the store line
 
-The tables of the schema `worklist` as the migrations V1 to V6 under
+The tables of the schema `worklist` as the migrations V1 to V7 under
 `backend/src/main/resources/db/migration/` create them, and a proposal of how
 the attribute tables of the line before them map onto this schema.
 
@@ -850,10 +850,10 @@ Keys:
 - foreign key (`tenant_id`, `scope_id`, `field_list_id`, `control_field_id`) to `item_field_list` (`tenant_id`, `scope_id`, `id`, `control_field_id`);
 - foreign key (`tenant_id`, `scope_id`, `field_list_id`, `parent_element_id`) to `item_field_list_element` (`tenant_id`, `scope_id`, `field_list_id`, `id`);
 - unique index over (`tenant_id, scope_id, field_list_id, choice_value_id`) where `((value_type = 'choice'::text) AND (parent_element_id IS NULL))`;
-- unique index over (`tenant_id, scope_id, field_list_id, parent_element_id, choice_value_id`) where `((value_type = 'choice'::text) AND (parent_element_id IS NOT NULL))`;
+- unique index over (`tenant_id, scope_id, field_list_id, parent_element_id, member_field_id, choice_value_id`) where `((value_type = 'choice'::text) AND (parent_element_id IS NOT NULL))`;
 - unique index over (`tenant_id, scope_id, field_list_id, ordinal, COALESCE(parent_element_id, (0)::bigint)`);
 - unique index over (`tenant_id, scope_id, field_list_id, sha256((replace(text_value, '\'::text, '\\'::text))::bytea)`) where `((value_type = 'ref'::text) AND (parent_element_id IS NULL))`;
-- unique index over (`tenant_id, scope_id, field_list_id, parent_element_id, sha256((replace(text_value, '\'::text, '\\'::text))::bytea)`) where `((value_type = 'ref'::text) AND (parent_element_id IS NOT NULL))`.
+- unique index over (`tenant_id, scope_id, field_list_id, parent_element_id, member_field_id, sha256((replace(text_value, '\'::text, '\\'::text))::bytea)`) where `((value_type = 'ref'::text) AND (parent_element_id IS NOT NULL))`.
 
 | Grant to `kumbuka_worklist` | Privileges |
 |---|---|
@@ -1001,6 +1001,10 @@ Keys:
 | Grant to `kumbuka_worklist` | Privileges |
 |---|---|
 | table | `INSERT, SELECT` |
+
+### V7: A choice and a ref unique under a parent per member
+
+V7 drops the two partial unique indexes that hold a choice and a ref once among the children of one parent element, and creates them again under their names with `member_field_id` in the key, right after `parent_element_id` (the two keys of `item_field_list_element` above with `member_field_id`). Under an element of kind `list` every child carries the member of the list, so a repetition in a list stays refused; under an element of kind `record` the children are different members, and two members may now hold the same ref or the same choice. The new key is the old key with one column more and the same predicate and expression, so every row written before V7 satisfies it. V7 adds and changes no column, check, table, grant or policy; dropping and creating the two indexes again is an exception to the additive rule of the line, admitted for exactly this case, and the same change is V13 of the store line of the dispatch service.
 
 ## Part 2: the attribute tables of the previous line (a proposal)
 
