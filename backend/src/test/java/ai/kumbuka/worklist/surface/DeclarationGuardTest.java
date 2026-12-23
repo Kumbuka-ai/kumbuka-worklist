@@ -117,20 +117,21 @@ class DeclarationGuardTest {
     @Test
     void the_real_verbs_pass_with_texts_and_are_refused_with_one_text_missing() {
         assertThatCode(() -> SurfaceDeclaration.requireServable(
-                bundle(ToolDescriptions.class, null), bundle(ArgumentDescriptions.class, null)))
+                bundle(ToolDescriptions.class, null), bundle(ArgumentDescriptions.class, null),
+                new CommunitySchemaAdditions()))
             .as("every verb is declared once, with arguments, each argument with a text")
             .doesNotThrowAnyException();
 
         assertThatThrownBy(() -> SurfaceDeclaration.requireServable(
                 bundle(ToolDescriptions.class, "tagAttach"),
-                bundle(ArgumentDescriptions.class, null)))
+                bundle(ArgumentDescriptions.class, null), new CommunitySchemaAdditions()))
             .as("RED STATE, observed: the verb whose text is blank is refused by its call name")
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("worklist_tag_attach");
 
         assertThatThrownBy(() -> SurfaceDeclaration.requireServable(
                 bundle(ToolDescriptions.class, null),
-                bundle(ArgumentDescriptions.class, "tag")))
+                bundle(ArgumentDescriptions.class, "tag"), new CommunitySchemaAdditions()))
             .as("RED STATE, observed: the argument whose text is blank is refused by name")
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("worklist_tag_attach")
@@ -189,7 +190,8 @@ class DeclarationGuardTest {
     /** The document as the service builds it, worded by bundles that answer a text. */
     private static Map<String, Object> document() {
         return DeclarationDocument.content(bundle(ToolDescriptions.class, null),
-            bundle(ArgumentDescriptions.class, null), bundle(ValueDescriptions.class, null));
+            bundle(ArgumentDescriptions.class, null), bundle(ValueDescriptions.class, null),
+            new CommunitySchemaAdditions());
     }
 
     @SuppressWarnings("unchecked")

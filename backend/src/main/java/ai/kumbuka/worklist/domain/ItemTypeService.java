@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -147,6 +148,8 @@ public class ItemTypeService {
      *
      * @param fields     the version as the call sent it under {@code fields}: its
      *                   schema and its enumerations ({@link SchemaForm})
+     * @param added      the names of the members the build adds to an entry of the
+     *                   schema, as the surface declares them
      * @param provenance where the call comes from, as the surface derived it
      * @throws WorklistException a refusal of the form of the version; the first
      *                           refusal of the type check, by its contract refusal
@@ -157,9 +160,11 @@ public class ItemTypeService {
     @Transactional
     public Written<Map<String, Object>, DeclaredVersion> define(UUID scopeId, String typeName,
                                                                 Map<String, Object> fields,
+                                                                Set<String> added,
                                                                 Provenance provenance) {
-        SchemaDraft content = SchemaForm.read(fields);
-        List<DefinitionRefusal> refusals = typeCheck.definitionRefusals(content);
+        SchemaForm.Read read = SchemaForm.read(fields, added);
+        SchemaDraft content = read.draft();
+        List<DefinitionRefusal> refusals = read.refusals(typeCheck.definitionRefusals(content));
         if (!refusals.isEmpty()) {
             DefinitionRefusal first = refusals.get(0);
             throw new WorklistException(first.code().reason(), List.of(first.path()));

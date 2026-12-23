@@ -75,8 +75,9 @@ final class SchemaForm {
      *                           entry is read; {@code ARGUMENT_INVALID} for a
      *                           part of another form; {@code ARGUMENT_UNKNOWN} for a
      *                           member of {@code fields} the call does not declare
+     * @param added              the names of the members the build adds to an entry
      */
-    static SchemaDraft read(Map<String, Object> fields) {
+    static Read read(Map<String, Object> fields, Set<String> added) {
         for (String member : fields.keySet()) {
             if (!SCHEMA.equals(member) && !ENUMERATIONS.equals(member)) {
                 throw new WorklistException(WorklistException.Reason.ARGUMENT_UNKNOWN, List.of(),
@@ -99,7 +100,7 @@ final class SchemaForm {
         List<Map<?, ?>> entries = objects(FIELDS + SCHEMA, schema);
         Map<Integer, Set<String>> names = new HashMap<>();
         List<SchemaDraft.Entry> read = new ArrayList<>();
-        List<Map<String, Object>> added = new ArrayList<>();
+        List<Map<String, Object>> carried = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
             Map<?, ?> entry = entries.get(i);
             read.add(entry(i, entry, declared, names));
@@ -109,9 +110,28 @@ final class SchemaForm {
                     beyond.put(String.valueOf(member), value);
                 }
             });
-            added.add(beyond);
+            carried.add(beyond);
         }
-        return new SchemaDraft(read, enumerations, added);
+        return new Read(new SchemaDraft(read, enumerations, carried), List.of());
+    }
+
+    /**
+     * A version as the form check read it.
+     *
+     * @param draft      the version the type check is asked about
+     * @param undeclared the positions of the entries, in their order, that carried a
+     *                   member neither the core nor the build declares
+     */
+    record Read(SchemaDraft draft, List<Integer> undeclared) {
+
+        Read {
+            undeclared = List.copyOf(undeclared);
+        }
+
+        /** The refusals of the version, given the refusals the type check answered. */
+        List<DefinitionRefusal> refusals(List<DefinitionRefusal> checked) {
+            return checked;
+        }
     }
 
     /**

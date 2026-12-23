@@ -11,6 +11,7 @@ import io.quarkus.qute.i18n.MessageBundles;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
 
 import java.util.List;
 import java.util.Map;
@@ -26,7 +27,8 @@ import java.util.Map;
  * <p>Two stages. {@link SurfaceDeclaration#requireServable} checks the verbs
  * and the texts they are worded by; then the guard builds the document
  * {@code GET /api/declaration} serves, by the method the resource calls,
- * {@link DeclarationDocument#document()}, and {@link
+ * {@link DeclarationDocument#document(SchemaAdditions)}, with the bean the
+ * resource is handed, and {@link
  * DeclarationDocument#requireServable} checks that document: every call once,
  * each described within the budget, each argument described, every refusal a
  * call names among the document's reasons. The second stage is the one that
@@ -43,10 +45,13 @@ import java.util.Map;
 @ApplicationScoped
 public class DeclarationGuard {
 
+    /** What the build adds to the declaration of {@code define}, the bean the document is built with. */
+    @Inject SchemaAdditions added;
+
     void onStart(@Observes StartupEvent event) {
         SurfaceDeclaration.requireServable(MessageBundles.get(ToolDescriptions.class),
-            MessageBundles.get(ArgumentDescriptions.class));
-        Map<String, Object> document = DeclarationDocument.document();
+            MessageBundles.get(ArgumentDescriptions.class), added);
+        Map<String, Object> document = DeclarationDocument.document(added);
         DeclarationDocument.requireServable(document);
         PlatformLog.declarationServed(Count.of(SurfaceDeclaration.verbs()),
             Count.of(List.of(RefusalCode.values())));

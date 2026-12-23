@@ -28,6 +28,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
@@ -107,7 +108,8 @@ class AdministrationRowsIT {
         vocabulary.declareStatus(registryScope, "verified-done", 3, false, false, true, true,
             false, false, true);
         itemTypes.declare(registryScope, "task", Acting.managingSchemas());
-        itemTypes.define(registryScope, "task", TASK_VERSION, Acting.managingSchemas());
+        itemTypes.define(registryScope, "task", TASK_VERSION, Set.of(),
+            Acting.managingSchemas());
         vocabulary.declareRelationType(registryScope, "depends_on", true, 1);
         vocabulary.declareRelationType(registryScope, "duplicate_of", false, 2, "obsolete");
 

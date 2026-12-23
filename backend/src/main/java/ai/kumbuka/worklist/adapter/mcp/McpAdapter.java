@@ -32,6 +32,7 @@ import ai.kumbuka.worklist.surface.CallerActor;
 import ai.kumbuka.worklist.surface.PermissionRefusal;
 import ai.kumbuka.worklist.surface.PlatformLog;
 import ai.kumbuka.worklist.surface.ProtocolMessages;
+import ai.kumbuka.worklist.surface.SchemaAdditions;
 import ai.kumbuka.worklist.surface.SurfaceDeclaration;
 import ai.kumbuka.worklist.surface.SurfaceException;
 import ai.kumbuka.worklist.surface.UnexpectedFailures;
@@ -179,6 +180,9 @@ public class McpAdapter {
     @Inject ObjectMapper json;
     @Inject CurrentCallFacts facts;
 
+    /** What the build adds to the declaration of {@code define}, which the tool list carries. */
+    @Inject SchemaAdditions added;
+
     /** The service's version, from the build: the POM's version, never a literal (C4.5). */
     @Inject
     @ConfigProperty(name = "quarkus.application.version")
@@ -219,7 +223,7 @@ public class McpAdapter {
         return switch (method) {
             case "initialize" -> result(id, initialize());
             case "ping" -> result(id, new EmptyPayload());
-            case "tools/list" -> result(id, new ToolListPayload(McpTools.declared()));
+            case "tools/list" -> result(id, new ToolListPayload(McpTools.declared(added)));
             case "tools/call" -> call(id, arguments(request, "params"));
             // The method that arrived is the caller's and never comes back
             // (DEC-0043 R19); the answer names the methods this server speaks.

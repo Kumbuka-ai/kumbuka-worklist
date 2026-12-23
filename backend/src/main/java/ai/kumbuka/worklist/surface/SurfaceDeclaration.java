@@ -693,9 +693,12 @@ public final class SurfaceDeclaration {
      * can be worded is {@link RefusalCatalogueGuard}'s.
      *
      * <p>Takes the bundles, because the texts live there and not here: the
-     * guard at start-up hands in the bundles the service serves.
+     * guard at start-up hands in the bundles the service serves, and the
+     * additions of the build, which word the description of {@code fields} of
+     * {@code define} ({@link #describe}).
      */
-    public static void requireServable(ToolDescriptions tools, ArgumentDescriptions arguments) {
+    public static void requireServable(ToolDescriptions tools, ArgumentDescriptions arguments,
+                                       SchemaAdditions added) {
         requireDistinctNames(VERBS.stream().map(SurfaceDeclaration::call).toList());
         for (Verb verb : VERBS) {
             String call = call(verb);
@@ -705,7 +708,7 @@ public final class SurfaceDeclaration {
             requireDistinctArguments(call, verb.argumentNames());
             Map<String, @Nullable String> described = new LinkedHashMap<>();
             verb.arguments().forEach(a -> described.put(a.name().name(),
-                a.description().apply(arguments)));
+                describe(a, arguments, added)));
             requireDescribedArguments(call, described);
             requireCatalogued(call, verb.reasons().stream().map(RefusalCode::name).toList(),
                 java.util.Arrays.stream(RefusalCode.values()).map(RefusalCode::name).toList());
@@ -728,6 +731,15 @@ public final class SurfaceDeclaration {
                     + "does not declare. A caller reads the reasons of the declaration to "
                     + "know what a refusal means; one it cannot find there means nothing.");
         }
+    }
+
+    /**
+     * The text an argument is described by, worded by the bundle given, for
+     * the build whose additions are given.
+     */
+    public static String describe(Argument argument, ArgumentDescriptions texts,
+                                  SchemaAdditions added) {
+        return argument.description().apply(texts);
     }
 
     /** The name a verb is called under on every surface: {@code worklist_<verb>}. */

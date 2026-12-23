@@ -25,6 +25,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -74,8 +75,8 @@ class SchemaVersionLockIT {
     @Test
     void two_defines_of_one_type_at_once_take_consecutive_numbers() throws Exception {
         Overlap overlap = overlap(() -> number(types.define(scope, TYPE, version(),
-                Acting.managingSchemas()).answer()),
-            () -> number(types.define(scope, TYPE, version(), Acting.managingSchemas()).answer()));
+                Set.of(), Acting.managingSchemas()).answer()),
+            () -> number(types.define(scope, TYPE, version(), Set.of(), Acting.managingSchemas()).answer()));
 
         assertThat(overlap.waited())
             .as("the second define waited on the lock the first held")
@@ -100,8 +101,8 @@ class SchemaVersionLockIT {
     @Test
     void two_defines_of_one_type_at_once_append_acts_at_consecutive_places() throws Exception {
         Overlap overlap = overlap(
-            () -> number(types.define(scope, TYPE, version(), Acting.managingSchemas()).answer()),
-            () -> number(types.define(scope, TYPE, version(), Acting.managingSchemas()).answer()));
+            () -> number(types.define(scope, TYPE, version(), Set.of(), Acting.managingSchemas()).answer()),
+            () -> number(types.define(scope, TYPE, version(), Set.of(), Acting.managingSchemas()).answer()));
 
         assertThat(overlap.waited())
             .as("the second define waited on the lock the first held")
@@ -116,8 +117,8 @@ class SchemaVersionLockIT {
 
     @Test
     void two_activations_at_once_leave_exactly_one_version_in_force() throws Exception {
-        types.define(scope, TYPE, version(), Acting.managingSchemas());
-        types.define(scope, TYPE, version(), Acting.managingSchemas());
+        types.define(scope, TYPE, version(), Set.of(), Acting.managingSchemas());
+        types.define(scope, TYPE, version(), Set.of(), Acting.managingSchemas());
 
         Overlap overlap = overlap(() -> number(types.activate(scope, TYPE, 1, true,
                 Acting.managingSchemas()).answer()),
@@ -144,10 +145,10 @@ class SchemaVersionLockIT {
     @Test
     void a_define_and_an_activation_of_one_type_at_once_wait_on_the_row_of_the_type()
             throws Exception {
-        types.define(scope, TYPE, version(), Acting.managingSchemas());
+        types.define(scope, TYPE, version(), Set.of(), Acting.managingSchemas());
 
         Overlap overlap = overlap(() -> number(types.define(scope, TYPE, version(),
-                Acting.managingSchemas()).answer()),
+                Set.of(), Acting.managingSchemas()).answer()),
             () -> number(types.activate(scope, TYPE, 1, true, Acting.managingSchemas()).answer()));
 
         assertThat(overlap.waited())
@@ -171,7 +172,7 @@ class SchemaVersionLockIT {
     void the_lock_needs_update_of_one_column_of_a_type_and_the_service_writes_none()
             throws SQLException {
         String declared = typeRow();
-        types.define(scope, TYPE, version(), Acting.managingSchemas());
+        types.define(scope, TYPE, version(), Set.of(), Acting.managingSchemas());
         types.activate(scope, TYPE, 1, true, Acting.managingSchemas());
         assertThat(typeRow()).as("the row of the type is unchanged by define and activate")
             .isEqualTo(declared);
