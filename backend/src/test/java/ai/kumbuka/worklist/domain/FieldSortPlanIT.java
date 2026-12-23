@@ -98,6 +98,9 @@ class FieldSortPlanIT {
     private static final Pattern LISTED = Pattern.compile("\\.(\\w+)\\s+in\\s*\\(\\s*$");
     private static final Pattern BOUND = Pattern.compile("(fetch first|limit)\\s*$");
 
+    /** The comparison of a value in force by the name of its field. */
+    private static final Pattern NAMED = Pattern.compile("\\.field_name\\s*=\\s*\\?");
+
     /** The first table a statement reads. */
     private static final Pattern MAIN_TABLE = Pattern.compile("\\bfrom\\s+worklist\\.(\\w+)\\s");
 
@@ -105,6 +108,9 @@ class FieldSortPlanIT {
 
     /** The two statements and the fields of the type, once for the class. */
     private static @Nullable Staged staged;
+
+    /** Whether the staging was begun, so that a failed one is not begun again. */
+    private static boolean begun;
 
     @Inject TestIdentityAssociation identity;
     @Inject SelectorRegistry selectors;
@@ -120,7 +126,8 @@ class FieldSortPlanIT {
         SurfaceFixture.stage();
         SurfaceFixture.asMember(identity);
         SurfaceFixture.publishScope(SLUG, SCOPE, "project", false);
-        if (staged == null) {
+        if (!begun) {
+            begun = true;
             staged = staging();
         }
     }
@@ -298,10 +305,10 @@ class FieldSortPlanIT {
     // The plan
     // -----------------------------------------------------------------------
 
-    /** Whether a statement asks for the field by its name and orders: a part of the page. */
+    /** Whether a statement compares the field by its name and orders: a part of the page. */
     private static boolean sorted(String sql) {
         String lower = sql.toLowerCase(Locale.ROOT);
-        return lower.contains(".field_name") && lower.contains(" order by ");
+        return NAMED.matcher(lower).find() && lower.contains(" order by ");
     }
 
     private static @Nullable String mainTable(String sql) {

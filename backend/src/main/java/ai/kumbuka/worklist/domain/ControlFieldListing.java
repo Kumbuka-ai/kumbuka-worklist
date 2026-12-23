@@ -135,9 +135,10 @@ public class ControlFieldListing {
 
     /**
      * Asks the read filter whether the caller may list by each control field
-     * the call names (REA-0019 D15), before anything else of the listing is
-     * read: once per name, the names under {@code filter} in the order the
-     * surface hands them over -- the order of the call over MCP; over REST the
+     * the call names (REA-0019 D15), before a value, the filter of a cursor,
+     * the sort or a row of the items is read: once per name, the names under
+     * {@code filter} in the order the surface hands them over -- the order of
+     * the call over MCP; over REST the
      * order of the framework's map of query parameters -- then the name in
      * {@code sort}, a name at both places once, each
      * with every declaration of the name at the top of a schema and the facts
