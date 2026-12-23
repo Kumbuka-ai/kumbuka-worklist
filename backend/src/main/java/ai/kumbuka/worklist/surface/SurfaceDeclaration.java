@@ -13,6 +13,7 @@ import ai.kumbuka.worklist.domain.Field;
 import ai.kumbuka.worklist.domain.PageCursor;
 import ai.kumbuka.worklist.domain.QueryFilter;
 import ai.kumbuka.worklist.domain.QuerySpec;
+import ai.kumbuka.worklist.domain.SchemaDraft;
 import ai.kumbuka.worklist.domain.Selector;
 import ai.kumbuka.worklist.domain.SortKey;
 import org.jspecify.annotations.Nullable;
@@ -690,7 +691,9 @@ public final class SurfaceDeclaration {
      * is; an argument declared twice is one a caller can send once; and a
      * refusal a call names that the catalogue lacks is one the
      * declaration promises and cannot word. That every code of the catalogue
-     * can be worded is {@link RefusalCatalogueGuard}'s.
+     * can be worded is {@link RefusalCatalogueGuard}'s. Before them, the
+     * additions of the build are refused where they repeat a name ({@link
+     * #requireDistinctAdditions}).
      *
      * <p>Takes the bundles, because the texts live there and not here: the
      * guard at start-up hands in the bundles the service serves, and the
@@ -699,6 +702,7 @@ public final class SurfaceDeclaration {
      */
     public static void requireServable(ToolDescriptions tools, ArgumentDescriptions arguments,
                                        SchemaAdditions added) {
+        requireDistinctAdditions(added);
         requireDistinctNames(VERBS.stream().map(SurfaceDeclaration::call).toList());
         for (Verb verb : VERBS) {
             String call = call(verb);
@@ -734,12 +738,66 @@ public final class SurfaceDeclaration {
     }
 
     /**
-     * The text an argument is described by, worded by the bundle given, for
-     * the build whose additions are given.
+     * Refuses additions of a build that repeat a name (REA-0019 D18): an
+     * added member named as one of the members the core reads from an entry
+     * of {@code fields.schema} or as a member added before it, and an added
+     * type named as a type of the community catalogue or as a type added
+     * before it. Either would leave a caller with two meanings for one name,
+     * and the form check with a member it reads and hands on at once.
+     */
+    public static void requireDistinctAdditions(SchemaAdditions added) {
+        Set<String> members = new LinkedHashSet<>(SchemaDraft.ENTRY_MEMBERS);
+        for (SchemaAdditions.Member member : added.members()) {
+            if (!members.add(member.name())) {
+                throw new IllegalStateException("the build adds the member '" + member.name()
+                    + "' to an entry of fields.schema of define, which the core or an earlier "
+                    + "addition declares already. A caller reads one member under one name.");
+            }
+        }
+        Set<String> types = new LinkedHashSet<>(ControlField.COMMUNITY_TYPES);
+        for (SchemaAdditions.FieldType type : added.types()) {
+            if (!types.add(type.name())) {
+                throw new IllegalStateException("the build adds the field type '" + type.name()
+                    + "', which the community catalogue or an earlier addition carries "
+                    + "already. A caller reads one type under one name.");
+            }
+        }
+    }
+
+    /**
+     * The text an argument is described by, worded by the bundle given. That
+     * of {@code fields} of {@code define} is generated: the core's text, then
+     * the types the build adds and then the members, each in its order, a type
+     * by its name and description, a member by its name, its JSON type,
+     * whether it is required, and its description ({@link SchemaAdditions}).
+     * With nothing added it is the core's text alone, and every other
+     * argument's text is its own.
      */
     public static String describe(Argument argument, ArgumentDescriptions texts,
                                   SchemaAdditions added) {
-        return argument.description().apply(texts);
+        String own = argument.description().apply(texts);
+        // By identity: the one argument the additions describe, and no other.
+        return argument == VERSION_FIELDS ? withAdditions(own, texts, added) : own;
+    }
+
+    /** The core's text of {@code fields} of {@code define}, followed by the additions. */
+    private static String withAdditions(String core, ArgumentDescriptions texts,
+                                        SchemaAdditions added) {
+        StringBuilder text = new StringBuilder(core);
+        if (!added.types().isEmpty()) {
+            text.append(' ').append(texts.versionFieldsAddedTypes());
+            added.types().forEach(type -> text.append(' ').append(type.name()).append(": ")
+                .append(type.description()));
+        }
+        if (!added.members().isEmpty()) {
+            text.append(' ').append(texts.versionFieldsAddedMembers());
+            added.members().forEach(member -> text.append(' ').append(member.name())
+                .append(" (").append(member.type().json()).append(", ")
+                .append(member.required() ? texts.versionFieldsRequired()
+                    : texts.versionFieldsOptional())
+                .append("): ").append(member.description()));
+        }
+        return text.toString();
     }
 
     /** The name a verb is called under on every surface: {@code worklist_<verb>}. */

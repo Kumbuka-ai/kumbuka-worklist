@@ -368,7 +368,7 @@ The four codes answer with HTTP 400:
 
 | Code | When |
 |---|---|
-| `CONTRACT_FIELD_UNDECLARED` | The write names a field the item's version does not declare, or the item carries no version; `data.offenders` lists the fields the version declares. At `define`: an entry of `fields.schema` with a member beyond `name`, `type`, `enumeration`, `many`, `required` and `parent` whose value is not `null`, named by its position, `fields.schema[<i>]`; a member given as `null` counts as not sent. |
+| `CONTRACT_FIELD_UNDECLARED` | The write names a field the item's version does not declare, or the item carries no version; `data.offenders` lists the fields the version declares. At `define`: an entry of `fields.schema` with a member beyond `name`, `type`, `enumeration`, `many`, `required`, `parent` and the members the build adds (`SchemaAdditions`, below) whose value is not `null`, named by its position, `fields.schema[<i>]`; a member given as `null` counts as not sent. The core refuses such a member itself and hands it to no type check; the community type check refuses a member the build adds the same way. |
 | `CONTRACT_FIELD_MISSING` | A required field has no value at the first act, or a write gives a required field an empty list. |
 | `CONTRACT_FIELD_MISTYPED` | A value is not of its field's type; one value for a field marked `many`, or a list for one that is not; a list of more than 1,000 elements, with a `null` element, or with a `choice` or a `ref` given twice. At `define`: an entry of a type this edition does not carry, or one that carries `parent`, named `fields.schema[<i>]`. |
 | `CONTRACT_VALUE_UNENUMERATED` | The text given for a `choice` is no value of its enumeration. |
@@ -426,9 +426,29 @@ replaces with a CDI alternative with a priority:
 
 | Interface | Community default |
 |---|---|
-| `ControlFieldTypeCheck` | `CommunityControlFieldTypeCheck`: checks the values of every act that writes values -- the first act, an `update` of an open item or one in progress, a change of type -- and every `define` against the seven types above, lists of at most 1,000 elements, no `parent` on an entry, and no member beyond the six of a field whose value is not `null`. A write into a draft does not pass through it. |
+| `ControlFieldTypeCheck` | `CommunityControlFieldTypeCheck`: checks the values of every act that writes values -- the first act, an `update` of an open item or one in progress, a change of type -- and every `define` against the seven types above, lists of at most 1,000 elements, no `parent` on an entry, and no member a build adds to an entry (`SchemaAdditions`, below); a member nobody declares never reaches it, the core refuses it. A write into a draft does not pass through it. |
 | `ControlFieldAdditionalStorage` | `CommunityControlFieldAdditionalStorage`: keeps nothing beyond the rows the service writes. |
 | `ControlFieldReadFilter` | `CommunityControlFieldReadFilter`: answers every value as it stands and lets every field be listed by. Every question is told the facts of the call (`CallerFacts`: the subject and the names of the rights the caller holds in the scope addressed, as the service established them for the permission check). `answered` is asked for every value under the declaration of its field; `answeredUndeclared`, with the name and the whole value, for a value of a draft whose name the version in force of the item's type does not declare at its top, and for every value of a draft without a type or whose type has no version in force; it answers the value or an empty `Optional`, which leaves the name out of `fields.values`. `listable` is asked by `query` of items, once per control field the call names under `filter` or in `sort` that a version declares at the top of its schema, with every such declaration, before a value, the cursor's filter, the sort or a row of the items is read; a field it refuses is `ROLE_INSUFFICIENT`. The service's own read of a draft at a submit and at a write is unfiltered. |
+
+A fourth part belongs to the surface: `SchemaAdditions` in
+`ai.kumbuka.worklist.surface`, with the community default
+`CommunitySchemaAdditions`, which adds nothing, replaced the same way. It
+declares the members a build adds to an entry of `fields.schema` of `define`
+(each with its name, JSON type, whether it is required, and description, in
+their order) and the field types it carries beyond the seven above (each with
+its name and description). Every reader of the declaration is handed the one
+bean: the document of `GET /api/declaration` with its version, the start-up
+check of the declaration, the tool list of the MCP surface, and the form
+check of `define`. The description of `fields` of `define` is generated from
+the core's text followed by the added types and then the added members; the
+shape of the declaration does not change, and with the community default the
+document is the one of the community edition, byte for byte. An added member
+that arrives is handed to the type check unread, under its declared name, in
+`SchemaDraft.added`; whether it is required, which values it takes and
+whether a field of an added type is taken are the type check's to decide. An
+added member named as one of the six members of the core or declared twice,
+and an added type named as one of the seven community types or declared
+twice, refuse the start of the service.
 
 ## The administration surface
 

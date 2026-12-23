@@ -24,19 +24,22 @@ import java.util.Map;
  * deployed: a build that packaged an older class or a bundle that lost a text
  * differs exactly there.
  *
- * <p>Two stages. {@link SurfaceDeclaration#requireServable} checks the verbs
- * and the texts they are worded by; then the guard builds the document
- * {@code GET /api/declaration} serves, by the method the resource calls,
+ * <p>Two stages. {@link SurfaceDeclaration#requireServable} checks the
+ * additions of the build ({@link SchemaAdditions}: no added member named as a
+ * member of the core or twice, no added type named as a community type or
+ * twice), the verbs and the texts they are worded by; then the guard builds
+ * the document {@code GET /api/declaration} serves, by the method the resource calls,
  * {@link DeclarationDocument#document(SchemaAdditions)}, with the bean the
  * resource is handed, and {@link
  * DeclarationDocument#requireServable} checks that document: every call once,
  * each described within the budget, each argument described, every refusal a
- * call names among the document's reasons. The second stage is the one that
- * decides, since a fault in projecting the verbs into the document passes the
+ * call names among the document's reasons. For the verbs the second stage is
+ * the one that decides, since a fault in projecting the verbs into the document passes the
  * first. In this service the refusals and the catalogue are one enum, so the
  * last condition cannot fail for the real document; it holds the projection of
  * the two to each other. {@code DeclarationGuardTest} observes each
- * check refusing.
+ * check refusing, {@code SchemaAdditionsDeclarationTest} the refusal of the
+ * additions.
  *
  * <p>That every served verb has a route and every route a declared verb is a
  * statement about the REST adapter and is checked by the route test of that

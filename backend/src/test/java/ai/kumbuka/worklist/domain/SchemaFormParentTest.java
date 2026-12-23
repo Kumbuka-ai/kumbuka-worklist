@@ -125,17 +125,23 @@ class SchemaFormParentTest {
             .containsExactly("fields.schema[1].name");
     }
 
+    /**
+     * The parent is refused by the community check and the unknown member by
+     * the core, which hands it to no check (REA-0019 D18); the answers of the
+     * community build are the same, in the same order.
+     */
     @Test
-    void the_community_check_refuses_a_parent_as_mistyped_and_an_unknown_member_as_undeclared() {
+    void the_community_build_refuses_a_parent_as_mistyped_and_an_unknown_member_as_undeclared() {
         Map<String, Object> unknown = entry("loose", "text", null);
         unknown.put(SENT, true);
-        SchemaDraft read = SchemaForm.read(version(
+        SchemaForm.Read read = SchemaForm.read(version(
             entry("holder", "text", null),
             entry("member", "text", 0),
             unknown,
-            entry("box", "record", null)), NONE).draft();
+            entry("box", "record", null)), NONE);
 
-        assertThat(new CommunityControlFieldTypeCheck().definitionRefusals(read))
+        assertThat(read.refusals(new CommunityControlFieldTypeCheck()
+                .definitionRefusals(read.draft())))
             .as("in the order of the entries, each by its position and code")
             .extracting(refusal -> refusal.code() + " " + refusal.path())
             .containsExactly("CONTRACT_FIELD_MISTYPED fields.schema[1]",

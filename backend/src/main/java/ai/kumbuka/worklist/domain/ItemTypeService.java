@@ -45,7 +45,10 @@ import java.util.regex.Pattern;
  *
  * <p>The type check and the additional store, two of the replaceable parts,
  * are called at {@code define} as an act calls them (REA-0026 D26): the check
- * once, with the version as it was sent, before anything is read or written;
+ * once, with the version as it was sent and the form check read it, before
+ * anything is read or written, and never with a member of an entry that
+ * neither the core nor the build declares, which the core refuses itself
+ * (REA-0019 D18);
  * the store once, after the version and its rows are written, in the same
  * transaction. The read filter is called at no {@code define}.
  *
@@ -153,7 +156,10 @@ public class ItemTypeService {
      * @param provenance where the call comes from, as the surface derived it
      * @throws WorklistException a refusal of the form of the version; the first
      *                           refusal of the type check, by its contract refusal
-     *                           code and the path of its entry; {@code
+     *                           code and the path of its entry, or, at an earlier
+     *                           entry the check refuses nothing at, the core's {@code
+     *                           CONTRACT_FIELD_UNDECLARED} for a member of that entry
+     *                           neither the core nor the build declares; {@code
      *                           ITEM_TYPE_UNKNOWN} where the scope declares no type
      *                           of that name
      */

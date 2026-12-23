@@ -21,11 +21,22 @@ import java.util.Map;
  * @param schema       the control fields, in their order
  * @param enumerations the enumerations, each with its values in their order
  * @param added        for each entry of the schema, in its order, the members it
- *                     carried beyond the ones the community declares, by name and
- *                     unread; empty for an entry that carries none
+ *                     carried that the build adds to an entry beyond the ones the
+ *                     core reads, by their declared names and unread; empty for an
+ *                     entry that carries none, and for every entry in the community
+ *                     build, which adds none. A member neither the core nor the
+ *                     build declares is never among them: the core refuses it.
  */
 public record SchemaDraft(List<Entry> schema, List<NamedValues> enumerations,
                           List<Map<String, Object>> added) {
+
+    /**
+     * The members the core reads from an entry of {@code fields.schema}, and
+     * no build may add again: {@code name}, {@code type}, {@code enumeration},
+     * {@code many}, {@code required} and {@code parent}.
+     */
+    public static final List<String> ENTRY_MEMBERS = List.of(SchemaForm.NAME, SchemaForm.TYPE,
+        SchemaForm.ENUMERATION, SchemaForm.MANY, SchemaForm.REQUIRED, SchemaForm.PARENT);
 
     public SchemaDraft {
         schema = List.copyOf(schema);
