@@ -44,8 +44,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * entry.
  *
  * <p>Runs against a real PostgreSQL under the runtime role, through the REST
- * surface and the assistant surface. Every expectation is a literal written
- * here, from the order; the community side of the same questions is held by
+ * surface and the assistant surface. Every expectation of what the build adds
+ * is a literal written here, from the order; that the tool list describes
+ * {@code fields} as the document does is held beside them as their agreement,
+ * not in their place. The community side of the same questions is held by
  * {@link CommunitySchemaAdditionsIT}.
  */
 @QuarkusTest
@@ -117,9 +119,13 @@ class SchemaAdditionsIT {
             .isNotEqualTo(COMMUNITY_VERSION);
 
         Response tools = Mcp.rpc("tools/list", Map.of());
-        assertThat(tools.jsonPath().getString("result.tools.find { it.name == "
-                + "'worklist_define' }.inputSchema.properties.fields.description"))
-            .as("the tool list describes fields of define as the document does")
+        String listed = tools.jsonPath().getString("result.tools.find { it.name == "
+            + "'worklist_define' }.inputSchema.properties.fields.description");
+        assertThat(listed)
+            .as("RED STATE before the change: the tool list names neither addition")
+            .contains("tree: A field whose value is a tree of nodes.")
+            .contains("origin (object, optional): Where the field was taken from.");
+        assertThat(listed).as("the tool list describes fields of define as the document does")
             .isEqualTo(fields);
     }
 

@@ -36,8 +36,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * members of the core or one added before it, and an added type that repeats a
  * community type or one added before it, are refused by the start-up check.
  *
- * <p>The texts are the bundle files' own, read from {@code argument.properties};
- * every expectation is a literal written here from the order.
+ * <p>The texts are the bundle files' own, read from {@code argument.properties}.
+ * What the additions add to the description is expected as a literal written
+ * here from the order; the core's text is the file's text {@code
+ * versionFields}, since the order sets the description as that text followed
+ * by the additions, and the agreement of the tool list with the document is
+ * held beside the literals, not in their place.
  */
 class SchemaAdditionsDeclarationTest {
 
@@ -72,12 +76,19 @@ class SchemaAdditionsDeclarationTest {
 
     @Test
     void r1_the_tool_list_describes_fields_of_define_as_the_document_does() {
-        assertThat(fieldsOfDefine(McpTools.declared(bundle(ToolDescriptions.class),
-                bundle(ArgumentDescriptions.class), bundle(ValueDescriptions.class), ADDED)))
+        String listed = fieldsOfDefine(McpTools.declared(bundle(ToolDescriptions.class),
+            bundle(ArgumentDescriptions.class), bundle(ValueDescriptions.class), ADDED));
+        assertThat(listed)
             .as("RED STATE before the change: the tool list carries the core's text alone")
-            .isEqualTo(fieldsOfDefine(document(ADDED)))
-            .contains("tree: A field whose value is a tree of nodes.",
-                "origin (object, optional): Where the field was taken from.");
+            .isEqualTo(text("versionFields")
+                + " Beyond these types, this build carries:"
+                + " tree: A field whose value is a tree of nodes."
+                + " pair: A field of two values."
+                + " Beyond these members, an entry of the schema takes:"
+                + " origin (object, optional): Where the field was taken from."
+                + " weight (integer, required): How heavy the field is.");
+        assertThat(listed).as("as the document describes it")
+            .isEqualTo(fieldsOfDefine(document(ADDED)));
     }
 
     @Test
