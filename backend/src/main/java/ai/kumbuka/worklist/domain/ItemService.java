@@ -271,15 +271,29 @@ public class ItemService {
      * from the acts. A sort by a control field lists the items with a value
      * first, by the value and then the number, and those without one after
      * them, by their number, in either direction (REA-0026 D16).
+     *
+     * <p>Before any of it, the read filter is asked whether the caller may
+     * list by each control field the call names, under {@code filter} or in
+     * {@code sort} ({@link ControlFieldListing#requireListable}, REA-0019 D15):
+     * a field it refuses answers {@code ROLE_INSUFFICIENT} before a value, the
+     * filter of the cursor, the sort, the vocabulary or a row of the items is
+     * read, on every page of the listing.
+     *
+     * <p>The declarations of the scope are read once, by that question, and
+     * its answer is all the filter and the sort by a control field read them
+     * from: a version put in force while the listing runs adds no name to the
+     * sort, no alternative to a filter and no value to the sort.
      */
     @Transactional
     public Page<Map<String, Object>> query(UUID scopeId, PageRequest asked) {
-        List<ItemRepository.FieldMatch> fields = fieldListing.matches(scopeId, asked.fields());
+        ControlFieldListing.Admitted admitted = fieldListing.requireListable(scopeId,
+            asked.fields().keySet(), asked.sortField());
+        List<ItemRepository.FieldMatch> fields = fieldListing.matches(admitted, asked.fields());
         PageRequest request = fields.isEmpty() ? asked
             : PageCursor.bound(asked, ControlFieldListing.canonical(fields, asked.fields()));
         String sortField = request.sortField();
         ItemRepository.SortedBy sorted = sortField == null ? null
-            : fieldListing.sortedBy(scopeId, sortField);
+            : fieldListing.sortedBy(admitted, sortField);
         Map<String, Object> filter = new LinkedHashMap<>();
         request.value(QueryFilter.ITEM_STATUS).ifPresent(name ->
             filter.put(ItemRepository.BY_STATUS, statusFilter(scopeId, (String) name)));

@@ -80,6 +80,9 @@ public interface RefusalRemedies {
     String roleInsufficient();
 
     @Message
+    String listingRefused();
+
+    @Message
     String fieldRetracted();
 
     @Message

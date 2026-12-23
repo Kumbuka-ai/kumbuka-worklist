@@ -37,7 +37,8 @@ import java.util.Set;
  *
  * <h2>Where the words come from</h2>
  *
- * The message is the refusal catalogue's for the code ({@link RefusalCatalogue}),
+ * The message is the refusal catalogue's for the code ({@link RefusalCatalogue}), or
+ * for a domain reason the catalogue words apart from its code,
  * worded once in the message bundles; neither exception carries text. The
  * members of {@code data} are declared argument paths and verb names:
  * a spelling the declaration lacks can only be something a call sent, so it is
@@ -89,7 +90,7 @@ public record RefusalPayload(
                 data == null ? null : data.offenders(), data == null ? null : data.accepts(),
                 null, null, null, e.state().orElse(null), null, null);
         }
-        return new RefusalPayload(code.name(), message(code, null), data);
+        return new RefusalPayload(code.name(), message(e.reason()), data);
     }
 
     /**
@@ -205,6 +206,12 @@ public record RefusalPayload(
         return new RefusalPayload(code.name(), message(code, null),
             new RefusalDataPayload(attempted, null, null, null, null, null, null, reference,
                 null, null, null));
+    }
+
+    /** The words of a domain refusal: its own where its reason is worded apart, its code's otherwise. */
+    private static String message(WorklistException.Reason reason) {
+        return RefusalCatalogue.message(reason, new RefusalCatalogue.Context(null,
+            RefusalCatalogue.boundOf(RefusalCode.of(reason)).orElse(null)));
     }
 
     /** @param attempted the verb the text names; absent where it names none */

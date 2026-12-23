@@ -160,6 +160,22 @@ repository root for the full licence text.
   withholds it. The community filter answers every value as it is, so nothing
   changes in the community edition. A submit still writes the workspace as
   written.
+- **A listing by a control field asks the read filter first.** Before
+  `query` of items reads a value, the filter of its cursor, its sort or a row,
+  it asks the read filter whether the caller may list by each control field
+  the call names under `filter` or in `sort`, once per name, on every page. A
+  field the filter refuses is answered `ROLE_INSUFFICIENT` (403) with a message
+  and a remedy of its own, naming `filter.fields.<name>`, or `sort` and
+  `fields.<name>` for a field named in the sort alone, and nothing of the value.
+  The community filter lets every field be listed by, so no answer of the
+  community edition changes; every other `ROLE_INSUFFICIENT` keeps its words.
+  The declaration lists the new message beside the code's own under
+  `ROLE_INSUFFICIENT`. The declarations of the scope are read once per
+  listing, by that question, and the filter and the sort by a control field
+  take that read alone: a version put in force while a listing runs adds no
+  name to its sort, no alternative to its filter and no value to its sort; an
+  item whose value stands under such a version is listed among the items
+  without a value.
 
 ### Library
 
@@ -196,6 +212,17 @@ repository root for the full licence text.
   to show or an empty `Optional` to withhold the name. A build that replaces
   the filter implements it; `CommunityControlFieldReadFilter` answers every
   value as it is.
+- **The read filter is told the facts of the call, and asked about
+  listings. This breaks a build that replaces the filter.** `answered` and
+  `answeredUndeclared` take a `CallerFacts` in place of the subject as a
+  `String`: the subject and the names of the rights the caller holds in the
+  scope addressed, filled from the facts the service established for the
+  call and decided its permission check on, handed on without reading a name.
+  A new method, `listable(declarations, caller)`, answers whether the caller
+  may list items by a field, given every declaration of its name at the top
+  of a schema. A build that replaces `ControlFieldReadFilter` has to take the
+  new signatures and implement `listable`; `CommunityControlFieldReadFilter`
+  answers every value as it is and every listing with yes.
 
 ### Documentation
 

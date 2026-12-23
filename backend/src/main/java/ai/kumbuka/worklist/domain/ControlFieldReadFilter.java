@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.domain;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -15,16 +16,28 @@ import java.util.Optional;
  * {@link CommunityControlFieldReadFilter}, which an enterprise build replaces
  * by a CDI alternative with a priority.
  *
- * <p>Asked two questions. {@link #answered} is called for every control field
- * value the service answers under the declaration of its field, a single value
- * and a whole list. {@link #answeredUndeclared} is called for every value of a
- * draft whose name the version in force of the item's type does not declare
- * at the top of its schema, and for every value of a draft whose item has no
- * type or whose type has no version in force (REA-0019 D16): a value a
- * replaced filter hid under an earlier declaration must not come out
- * unasked after a change of the type or of the version in force. Neither is
- * called at a {@code define}, nor where the service reads a draft's workspace
- * for itself, at a submit and at a write of the workspace.
+ * <p>Every question is told the facts of the call ({@link CallerFacts}) in
+ * place of the subject alone (REA-0019 D15, D16).
+ *
+ * <p>{@link #answered} is called for every control field value the service
+ * answers under the declaration of its field, a single value and a whole list.
+ * {@link #answeredUndeclared} is called for every value of a draft whose name
+ * the version in force of the item's type does not declare at the top of its
+ * schema, and for every value of a draft whose item has no type or whose type
+ * has no version in force (REA-0019 D16): a value a replaced filter hid under
+ * an earlier declaration must not come out unasked after a change of the type
+ * or of the version in force. Neither is called at a {@code define}, nor where
+ * the service reads a draft's workspace for itself, at a submit and at a write
+ * of the workspace.
+ *
+ * <p>{@link #listable} is called by {@code query} of items, once for every
+ * control field the call names under {@code filter} or in {@code sort} that a
+ * version of an item type of the scope declares at the top of its schema,
+ * before the value is read, its type or the sort is checked, or a row of the
+ * items is read (REA-0019 D15): belonging to the answer then tells nothing of
+ * a value the caller may not list by. A field refused answers
+ * {@code ROLE_INSUFFICIENT}, naming the field by its path and nothing of the
+ * value or the reason.
  */
 public interface ControlFieldReadFilter {
 
@@ -33,22 +46,35 @@ public interface ControlFieldReadFilter {
      *
      * @param field  the control field of the value: its name, its type, and whether
      *               it is marked many
-     * @param caller the calling subject, as the service derived it from the token
+     * @param caller the facts of the call: its subject and the names of the rights it
+     *               holds in the scope addressed
      * @param value  the value as it would be answered: of a field marked many the
      *               whole list, in the order of its places
      * @return the value to answer; never {@code null}
      */
-    Object answered(ControlField field, String caller, Object value);
+    Object answered(ControlField field, CallerFacts caller, Object value);
 
     /**
      * Whether the caller sees a value of a draft that no field of the version
      * in force declares, and as what.
      *
-     * @param caller the calling subject, in the form {@link #answered} receives it
+     * @param caller the facts of the call, as {@link #answered} receives them
      * @param name   the name the value stands under in the workspace of the draft
      * @param value  the whole value, as written into the workspace
      * @return the value to answer, or empty to withhold it: the name is then left
      *         out of {@code fields.values}; never {@code null}
      */
-    Optional<Object> answeredUndeclared(String caller, String name, Object value);
+    Optional<Object> answeredUndeclared(CallerFacts caller, String name, Object value);
+
+    /**
+     * Whether the caller may list items by a control field: filter by its
+     * value or sort by it.
+     *
+     * @param declarations every declaration of the field's name at the top of a
+     *                     schema, one per version of an item type of the scope that
+     *                     declares it, never empty
+     * @param caller       the facts of the call, as {@link #answered} receives them
+     * @return whether the listing goes ahead
+     */
+    boolean listable(List<ControlField> declarations, CallerFacts caller);
 }

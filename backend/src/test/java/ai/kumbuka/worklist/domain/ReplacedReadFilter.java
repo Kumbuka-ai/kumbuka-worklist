@@ -40,14 +40,21 @@ public class ReplacedReadFilter implements ControlFieldReadFilter {
     private final List<Call> calls = new CopyOnWriteArrayList<>();
 
     @Override
-    public Object answered(ControlField field, String caller, Object value) {
-        calls.add(new Call(field.name, field.type, field.many, caller, value));
+    public Object answered(ControlField field, CallerFacts caller, Object value) {
+        calls.add(new Call(field.name, field.type, field.many, caller.subject(), value));
         return FIELD.equals(field.name) ? REPLACED : value;
     }
 
     @Override
-    public Optional<Object> answeredUndeclared(String caller, String name, Object value) {
+    public Optional<Object> answeredUndeclared(CallerFacts caller, String name,
+                                               Object value) {
         return Optional.of(value);
+    }
+
+    /** Every field may be listed by: this double is about the values answered. */
+    @Override
+    public boolean listable(List<ControlField> declarations, CallerFacts caller) {
+        return true;
     }
 
     /** Every value asked about since the last reset, in the order asked. */

@@ -45,17 +45,26 @@ public class RecordReadFilter implements ControlFieldReadFilter {
 
     private final List<Call> calls = new CopyOnWriteArrayList<>();
     private final List<Call> undeclared = new CopyOnWriteArrayList<>();
+    private final List<String> listed = new CopyOnWriteArrayList<>();
 
     @Override
-    public Object answered(ControlField field, String caller, Object value) {
+    public Object answered(ControlField field, CallerFacts caller, Object value) {
         calls.add(new Call(field.name, value));
         return FIELD.equals(field.name) ? HIDDEN : value;
     }
 
     @Override
-    public Optional<Object> answeredUndeclared(String caller, String name, Object value) {
+    public Optional<Object> answeredUndeclared(CallerFacts caller, String name,
+                                               Object value) {
         undeclared.add(new Call(name, value));
         return WITHHELD.equals(name) ? Optional.empty() : Optional.of(value);
+    }
+
+    /** Every field may be listed by; the name of each question is recorded. */
+    @Override
+    public boolean listable(List<ControlField> declarations, CallerFacts caller) {
+        listed.add(declarations.get(0).name);
+        return true;
     }
 
     /** Every value asked about since the last reset, in the order asked. */
@@ -68,8 +77,14 @@ public class RecordReadFilter implements ControlFieldReadFilter {
         return List.copyOf(undeclared);
     }
 
+    /** The name of every listing question asked since the last reset, in order. */
+    List<String> listingCalls() {
+        return List.copyOf(listed);
+    }
+
     void reset() {
         calls.clear();
         undeclared.clear();
+        listed.clear();
     }
 }

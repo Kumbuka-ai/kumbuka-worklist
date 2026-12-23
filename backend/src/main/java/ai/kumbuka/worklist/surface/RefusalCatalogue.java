@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.worklist.surface;
 
+import ai.kumbuka.worklist.domain.WorklistException;
 import io.quarkus.qute.i18n.MessageBundles;
 import org.jspecify.annotations.Nullable;
 
@@ -14,6 +15,9 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -38,6 +42,12 @@ import java.util.stream.Collectors;
  * nothing a call sent: the verb is a declared {@link VerbName}, the bound a
  * declared {@link Bound}.
  *
+ * <p><strong>A wording apart.</strong> A domain reason of {@link #WORDED_APART}
+ * reaches the caller under the code {@link RefusalCode#of} gives it with a
+ * message and a remedy of its own, the methods named after the reason in lower
+ * camel case; every other reason is worded as its code. {@link #requireDeclared}
+ * holds these names against the bundles as it holds the codes.
+ *
  * <p>On the wire a refusal's message is its message followed by its remedy,
  * so that the caller reads what was found and then the act to perform
  * (DEC-0042).
@@ -60,11 +70,40 @@ public final class RefusalCatalogue {
         public static final Context NONE = new Context(null, null);
     }
 
+    /**
+     * The domain reasons worded apart from their code: a listing by a control
+     * field the read filter refuses is {@code ROLE_INSUFFICIENT}, and its words
+     * say that listing by the field is closed to the identity of the call
+     * rather than that its roles grant other acts (REA-0019 D15).
+     */
+    public static final Set<WorklistException.Reason> WORDED_APART =
+        Collections.unmodifiableSet(EnumSet.of(WorklistException.Reason.LISTING_REFUSED));
+
     /** The message and the remedy of one code, joined as the wire carries them. */
     public static String message(RefusalCode code, Context context) {
-        String name = methodName(code);
+        return message(methodName(code), context);
+    }
+
+    /**
+     * The message and the remedy of a domain refusal, joined as the wire
+     * carries them: its own for a reason worded apart, its code's otherwise.
+     */
+    public static String message(WorklistException.Reason reason, Context context) {
+        return message(WORDED_APART.contains(reason) ? lowerCamel(reason.name())
+            : methodName(RefusalCode.of(reason)), context);
+    }
+
+    private static String message(String name, Context context) {
         return render(RefusalMessages.class, name, context) + " "
             + render(RefusalRemedies.class, name, context);
+    }
+
+    /** The bundle method names of the reasons worded apart under a code, in their order. */
+    public static List<String> wordedApart(RefusalCode code) {
+        return WORDED_APART.stream()
+            .filter(reason -> RefusalCode.of(reason) == code)
+            .map(reason -> lowerCamel(reason.name()))
+            .toList();
     }
 
     /** The bound a code's text names, read from the declaration, where it names one. */
@@ -79,18 +118,34 @@ public final class RefusalCatalogue {
     }
 
     /**
-     * Refuses a catalogue in which a code lacks a message or a remedy, or a
-     * bundle words a code the catalogue lacks.
+     * Refuses a catalogue in which a code or a reason worded apart lacks a
+     * message or a remedy, or a bundle words a name the catalogue lacks.
      *
      * <p>The codes are a parameter so that the probe can hand in a set with a
-     * planted code; the service hands in {@link RefusalCode}.
+     * planted code; the service hands in {@link RefusalCode}, with the
+     * reasons of {@link #WORDED_APART}.
      *
      * @throws IllegalStateException naming the codes and methods that differ
      */
     public static void requireDeclared(Class<? extends Enum<?>> codes) {
+        requireDeclared(codes, WORDED_APART.stream().map(reason -> lowerCamel(reason.name()))
+            .toList());
+    }
+
+    /**
+     * Refuses a catalogue in which a code or a name worded apart lacks a
+     * message or a remedy, or a bundle words a name neither holds.
+     *
+     * @param apart the bundle method names of the wordings apart, which the
+     *              probe can hand in planted or left out
+     * @throws IllegalStateException naming the codes and methods that differ
+     */
+    public static void requireDeclared(Class<? extends Enum<?>> codes,
+                                       Collection<String> apart) {
         Set<String> declared = Arrays.stream(codes.getEnumConstants())
             .map(code -> lowerCamel(code.name()))
             .collect(Collectors.toCollection(LinkedHashSet::new));
+        declared.addAll(apart);
         List<String> faults = new ArrayList<>();
         faults.addAll(faults(RefusalMessages.class, declared));
         faults.addAll(faults(RefusalRemedies.class, declared));

@@ -15,6 +15,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -229,21 +230,31 @@ public final class DeclarationDocument {
 
     /**
      * One reason in the reference's form: the code, its message as a pattern
-     * and as the one keyed template the bundle holds for it, and its remedy.
+     * and as the keyed template the bundle holds for it, followed by the
+     * template of every domain reason worded apart under the code, and its
+     * remedy.
      */
     private static Map<String, Object> reason(RefusalCode code, Properties messages,
                                               Properties remedies) {
         String key = RefusalCatalogue.methodName(code);
         String template = messages.getProperty(key);
-        Map<String, Object> message = new LinkedHashMap<>();
-        message.put("key", key);
-        message.put("template", template);
+        List<Map<String, Object>> worded = new ArrayList<>();
+        worded.add(message(key, template));
+        RefusalCatalogue.wordedApart(code)
+            .forEach(apart -> worded.add(message(apart, messages.getProperty(apart))));
         Map<String, Object> reason = new LinkedHashMap<>();
         reason.put(REASON, code.name());
         reason.put("message_pattern", template);
-        reason.put("messages", List.of(message));
+        reason.put("messages", List.copyOf(worded));
         reason.put(REMEDY, remedies.getProperty(key));
         return reason;
+    }
+
+    private static Map<String, Object> message(String key, String template) {
+        Map<String, Object> message = new LinkedHashMap<>();
+        message.put("key", key);
+        message.put("template", template);
+        return message;
     }
 
     private static Map<String, Object> call(SurfaceDeclaration.Verb verb, ToolDescriptions tools,

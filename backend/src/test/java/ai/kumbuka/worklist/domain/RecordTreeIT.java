@@ -574,6 +574,32 @@ class RecordTreeIT {
         });
     }
 
+    /**
+     * The listing question (REA-0019 D15) is asked for a field with members at
+     * the top of a schema, before its refusal, and for no name declared only
+     * as a member, which stays the refusal it is.
+     */
+    @Test
+    void k5_the_listing_question_is_asked_for_a_record_at_the_top_and_for_no_member() {
+        readFilter.reset();
+        Response member = given().queryParam("filter.fields." + CITY, "Berlin")
+            .get(collection());
+        assertThat(member.jsonPath().getString("reason")).as(member.asString())
+            .isEqualTo("PREDICATE_UNKNOWN");
+        Response sortedByMember = given().queryParam("sort", "fields." + CITY).get(collection());
+        assertThat(sortedByMember.jsonPath().getString("reason")).as(sortedByMember.asString())
+            .isEqualTo("SORT_UNDECLARED");
+        assertThat(readFilter.listingCalls()).as("a member is asked nothing").isEmpty();
+
+        Response atTheTop = given().queryParam("filter.fields." + CONTACTS, "Ada")
+            .get(collection());
+        assertThat(atTheTop.jsonPath().getString("reason")).as(atTheTop.asString())
+            .isEqualTo("ARGUMENT_INVALID");
+        assertThat(readFilter.listingCalls())
+            .as("RED STATE, observed: the record at the top is asked, then refused as before")
+            .containsExactly(CONTACTS);
+    }
+
     /** A name declared only as a member is PREDICATE_UNKNOWN, and no member is accepted. */
     @Test
     void k5_a_name_declared_only_as_a_member_is_predicate_unknown() {

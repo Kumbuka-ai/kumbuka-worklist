@@ -105,6 +105,16 @@ public class WorklistException extends RuntimeException {
          */
         ROLE_INSUFFICIENT,
 
+        /**
+         * A listing of items named a control field the read filter does not
+         * let this caller list by (REA-0019 D15): answered under the code of
+         * {@link #ROLE_INSUFFICIENT} with a message of its own, because the
+         * caller holds the permission to list and may still not list by this
+         * field. Names the field by its path, beside {@code sort} where the
+         * sort named it, and nothing of the value or the reason.
+         */
+        LISTING_REFUSED,
+
 
         /**
          * An argument named a field the addressed object USED to carry, and
@@ -533,6 +543,17 @@ public class WorklistException extends RuntimeException {
     public static WorklistException versionActivated(String state) {
         return new WorklistException(Reason.VERSION_ACTIVATED, List.of(), List.of(), null,
             List.of(), null, state);
+    }
+
+    /**
+     * A listing by a control field the read filter does not let the caller
+     * list by, {@link Reason#LISTING_REFUSED}.
+     *
+     * @param offenders the path of the field: {@code filter.fields.<name>}, or
+     *                  {@code sort} and {@code fields.<name>}
+     */
+    public static WorklistException listingRefused(List<String> offenders) {
+        return new WorklistException(Reason.LISTING_REFUSED, offenders);
     }
 
     /** The address of the object the refusal concerns, where it names one. */

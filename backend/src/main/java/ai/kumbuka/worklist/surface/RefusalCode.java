@@ -18,7 +18,8 @@ import ai.kumbuka.worklist.domain.WorklistException;
  * {@link RefusalMessages} and {@link RefusalRemedies}, under the constant's
  * name in lower camel case, and {@link RefusalCatalogue#requireDeclared} refuses
  * to let the service start when a code lacks either or a bundle names a code
- * this enum lacks. The texts themselves live in
+ * this enum lacks; a domain reason worded apart from its code
+ * ({@link RefusalCatalogue#WORDED_APART}) is held alike. The texts themselves live in
  * {@code src/main/resources/messages/}, never here.
  *
  * <p>The domain's reasons are mapped onto these in {@link #of}, one switch
@@ -183,7 +184,7 @@ public enum RefusalCode {
             case SCOPE_KIND_UNSUPPORTED -> SCOPE_KIND_UNSUPPORTED;
             case SCOPE_LOCKED -> SCOPE_LOCKED;
             case SCOPE_READ_ONLY -> SCOPE_READ_ONLY;
-            case ROLE_INSUFFICIENT -> ROLE_INSUFFICIENT;
+            case ROLE_INSUFFICIENT, LISTING_REFUSED -> ROLE_INSUFFICIENT;
             case FIELD_RETRACTED -> FIELD_RETRACTED;
             case FIELD_NOT_SETTABLE -> FIELD_NOT_SETTABLE;
             case INVALID_VALUE -> INVALID_VALUE;

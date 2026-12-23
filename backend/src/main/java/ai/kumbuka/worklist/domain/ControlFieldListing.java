@@ -19,6 +19,7 @@ import java.math.BigInteger;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,15 +59,36 @@ import java.util.UUID;
  * projected (REA-0027 D5); a sort by a field a version marks many is {@code
  * SORT_UNDECLARED} naming {@code sort} and the field, and a sort by a name
  * declared with more than one type, with a type that has no order, with
- * members, or not at all, is {@code SORT_UNDECLARED} naming {@code sort}. None carries a value
+ * members, or not at all, is {@code SORT_UNDECLARED} naming {@code sort}. Between
+ * the first of these and the rest stands the refusal of a field the read filter
+ * does not let the caller list by: {@code ROLE_INSUFFICIENT}, below. None carries a value
  * (DEC-0056/C21); nothing here logs.
  *
  * <h2>Who may filter</h2>
  *
  * The permission to read the control fields of an item is its read permission
  * (REA-0019 D7), which the door of {@code query} has decided for the whole
- * scope before this is reached: in the community build every item a caller may
- * list is one whose fields it may read (DEC-0056/C23).
+ * scope before this is reached. Whether the caller may list by a field is then
+ * the read filter's to answer ({@link #requireListable}, REA-0019 D15), asked
+ * with the facts of the call before a value is read, its type or the sort is
+ * checked, the filter of a cursor is bound or a row of the items is read, so
+ * that belonging to the answer tells nothing of a value the caller may not
+ * list by (REA-0027 D14). A field it refuses is {@code ROLE_INSUFFICIENT},
+ * naming the field by its path and nothing of the value or the reason. The
+ * community filter lets every field be listed by: in the community build every
+ * item a caller may list is one whose fields it may read (DEC-0056/C23).
+ *
+ * <h2>One read of the declarations per listing</h2>
+ *
+ * The declarations are read once per listing, by {@link #requireListable},
+ * and what it read and asked about is the {@link Admitted} it answers. {@link
+ * #matches} and {@link #sortedBy} take that value and read nothing themselves:
+ * the refusal of a name, the question, the alternatives of a filter and the
+ * check of a sort come from the one read, and a version put in force while
+ * the listing runs adds no name and no alternative to it. The fields a sort
+ * walks are the declarations of its name in that read ({@link
+ * ItemRepository.SortedBy#fieldIds}), so a value under a declaration made
+ * later counts as no value.
  */
 @ApplicationScoped
 @TenantBound
@@ -81,6 +103,8 @@ public class ControlFieldListing {
     private static final String SORT = QuerySpec.SORT_ARGUMENT;
 
     @Inject ItemTypeService types;
+    @Inject ControlFieldReadFilter readFilter;
+    @Inject ControlFieldService controlFields;
 
     /**
      * One declaration of a name: the field, and the version that declares it.
@@ -92,30 +116,91 @@ public class ControlFieldListing {
     }
 
     /**
+     * The declarations of a scope as one listing read them, before the read
+     * filter was asked about the names the listing gives: the only source of
+     * {@link #matches} and {@link #sortedBy}. Made by {@link #requireListable}
+     * alone.
+     */
+    public static final class Admitted {
+
+        /** What a listing that names no control field admits: nothing was read. */
+        private static final Admitted NONE = new Admitted(Map.of());
+
+        private final Map<String, List<Declared>> declared;
+
+        private Admitted(Map<String, List<Declared>> declared) {
+            this.declared = declared;
+        }
+    }
+
+    /**
+     * Asks the read filter whether the caller may list by each control field
+     * the call names (REA-0019 D15), before a value, the filter of a cursor,
+     * the sort or a row of the items is read: once per name, the names under
+     * {@code filter} in the order the surface hands them over -- the order of
+     * the call over MCP; over REST the
+     * order of the framework's map of query parameters -- then the name in
+     * {@code sort}, a name at both places once, each
+     * with every declaration of the name at the top of a schema and the facts
+     * of the call. A name under {@code filter} no version declares there is
+     * refused first, as {@link #matches} refuses it, and nothing is asked; a
+     * name in {@code sort} no version declares there is asked nothing and
+     * left to {@link #sortedBy}. The declarations read here are the answer,
+     * for the rest of the listing.
+     *
+     * @param fields    the names under {@code filter}, in the order the surface hands
+     *                  them over
+     * @param sortField the name in {@code sort}; absent where the sort names no field
+     * @return the declarations read, which the filter was asked about
+     * @throws WorklistException {@code PREDICATE_UNKNOWN} for a name under
+     *         {@code filter} no version declares; {@code LISTING_REFUSED} for the
+     *         first name the filter refuses, naming {@code filter.fields.<name>},
+     *         or {@code sort} and {@code fields.<name>} for a name in the sort alone
+     */
+    @Transactional
+    public Admitted requireListable(UUID scopeId, Collection<String> fields,
+                                    @Nullable String sortField) {
+        if (fields.isEmpty() && sortField == null) {
+            return Admitted.NONE;
+        }
+        Map<String, List<Declared>> declared = declared(scopeId);
+        refuseUndeclared(declared, fields);
+        Map<String, List<String>> asked = new LinkedHashMap<>();
+        fields.forEach(name -> asked.put(name, List.of(QueryFilter.FILTER_ARGUMENT + "."
+            + PageCursor.FIELD_SORT + name)));
+        if (sortField != null && declared.containsKey(sortField)) {
+            asked.putIfAbsent(sortField, List.of(SORT, PageCursor.FIELD_SORT + sortField));
+        }
+        if (asked.isEmpty()) {
+            return new Admitted(declared);
+        }
+        CallerFacts caller = controlFields.callerFacts(scopeId);
+        asked.forEach((name, path) -> {
+            List<ControlField> declarations = declared.getOrDefault(name, List.of()).stream()
+                .map(Declared::field).toList();
+            if (!readFilter.listable(declarations, caller)) {
+                throw WorklistException.listingRefused(path);
+            }
+        });
+        return new Admitted(declared);
+    }
+
+    /**
      * The filters a listing of items narrows by its control fields: one
      * match per name, each with an alternative per declaring field that reads
-     * the value.
+     * the value, of the declarations the listing read and asked about.
      *
-     * @param fields the names and the values as the caller sent them
+     * @param admitted the declarations {@link #requireListable} read for this listing
+     * @param fields   the names and the values as the caller sent them
      * @throws WorklistException {@code PREDICATE_UNKNOWN} for a name no version
      *         declares; {@code ARGUMENT_INVALID} for a value no declaring field reads
      */
-    @Transactional
-    public List<ItemRepository.FieldMatch> matches(UUID scopeId, Map<String, Object> fields) {
+    public List<ItemRepository.FieldMatch> matches(Admitted admitted, Map<String, Object> fields) {
         if (fields.isEmpty()) {
             return List.of();
         }
-        Map<String, List<Declared>> declared = declared(scopeId);
-        for (String name : fields.keySet()) {
-            if (!declared.containsKey(name)) {
-                List<String> accepts = new ArrayList<>(QueryFilter.of(Selector.ITEM).stream()
-                    .map(QueryFilter::offenderName).toList());
-                declared.keySet().forEach(known -> accepts.add(QueryFilter.FILTER_ARGUMENT + "."
-                    + PageCursor.FIELD_SORT + known));
-                throw new WorklistException(WorklistException.Reason.PREDICATE_UNKNOWN,
-                    List.of(QueryFilter.FILTER_ARGUMENT), accepts);
-            }
-        }
+        Map<String, List<Declared>> declared = admitted.declared;
+        refuseUndeclared(declared, fields.keySet());
         List<ItemRepository.FieldMatch> matches = new ArrayList<>();
         fields.forEach((name, value) -> {
             List<ItemRepository.Alternative> alternatives = new ArrayList<>();
@@ -171,18 +256,19 @@ public class ControlFieldListing {
     }
 
     /**
-     * The column a listing of items sorted by the field named walks: admitted
-     * only where every field of that name in every version of every item type
-     * of the scope holds one value and all are of one type that has an order.
+     * The column a listing of items sorted by the field named walks, and the
+     * fields of that name it walks: admitted only where every field of that
+     * name in every version of every item type of the scope, as the listing
+     * read them, holds one value and all are of one type that has an order.
      *
+     * @param admitted the declarations {@link #requireListable} read for this listing
      * @throws WorklistException {@code SORT_UNDECLARED} naming {@code sort} and
      *         the field where a version marks it many (DEC-0060/C9), naming
      *         {@code sort} alone for a name declared with two types, with a type
      *         without an order, or not at all
      */
-    @Transactional
-    public ItemRepository.SortedBy sortedBy(UUID scopeId, String name) {
-        List<Declared> declared = declared(scopeId).getOrDefault(name, List.of());
+    public ItemRepository.SortedBy sortedBy(Admitted admitted, String name) {
+        List<Declared> declared = admitted.declared.getOrDefault(name, List.of());
         if (declared.stream().anyMatch(one -> one.field().many)) {
             throw new WorklistException(WorklistException.Reason.SORT_UNDECLARED,
                 List.of(SORT, PageCursor.FIELD_SORT + name));
@@ -193,7 +279,28 @@ public class ControlFieldListing {
             throw new WorklistException(WorklistException.Reason.SORT_UNDECLARED,
                 List.of(SORT));
         }
-        return new ItemRepository.SortedBy(name, SORTED_BY.get(typed.get(0)));
+        return new ItemRepository.SortedBy(name, SORTED_BY.get(typed.get(0)),
+            declared.stream().map(one -> one.field().id).toList());
+    }
+
+    /**
+     * Refuses a name under {@code filter} no version of an item type of the
+     * scope declares at the top of its schema, naming the argument and the
+     * filters the view accepts, the declared fields among them, never the name
+     * sent.
+     */
+    private static void refuseUndeclared(Map<String, List<Declared>> declared,
+                                         Collection<String> names) {
+        for (String name : names) {
+            if (!declared.containsKey(name)) {
+                List<String> accepts = new ArrayList<>(QueryFilter.of(Selector.ITEM).stream()
+                    .map(QueryFilter::offenderName).toList());
+                declared.keySet().forEach(known -> accepts.add(QueryFilter.FILTER_ARGUMENT + "."
+                    + PageCursor.FIELD_SORT + known));
+                throw new WorklistException(WorklistException.Reason.PREDICATE_UNKNOWN,
+                    List.of(QueryFilter.FILTER_ARGUMENT), accepts);
+            }
+        }
     }
 
     /**

@@ -327,7 +327,12 @@ match. A name no version of an item type of the scope declares is
 `PREDICATE_UNKNOWN`; a value no declaring field can read is `ARGUMENT_INVALID`
 naming `filter.fields.<name>`. A number with more digits before or after the
 point than a `number` holds is read by no field of that type, and is refused
-before it is written out in its digits.
+before it is written out in its digits. Before a value is read, the read
+filter is asked whether the caller may list by each declared field the call
+names under `filter` or in `sort` (see the replaceable parts below); a field
+it refuses is `ROLE_INSUFFICIENT` naming `filter.fields.<name>`, or `sort` and
+`fields.<name>` for a field named in the sort alone, on every page. The
+community filter lets every field be listed by.
 
 **Sorting.** `sort=fields.<name>` orders a listing of items by a control
 field, admitted only where every field of that name, in every version of
@@ -421,7 +426,7 @@ replaces with a CDI alternative with a priority:
 |---|---|
 | `ControlFieldTypeCheck` | `CommunityControlFieldTypeCheck`: checks the values of every act that writes values -- the first act, an `update` of an open item or one in progress, a change of type -- and every `define` against the seven types above, lists of at most 1,000 elements, no `parent` on an entry, and no member beyond the six of a field whose value is not `null`. A write into a draft does not pass through it. |
 | `ControlFieldAdditionalStorage` | `CommunityControlFieldAdditionalStorage`: keeps nothing beyond the rows the service writes. |
-| `ControlFieldReadFilter` | `CommunityControlFieldReadFilter`: answers both questions the service asks with every value as it stands. `answered` is asked for every value under the declaration of its field; `answeredUndeclared`, with the caller, the name and the whole value, for a value of a draft whose name the version in force of the item's type does not declare at its top, and for every value of a draft without a type or whose type has no version in force; it answers the value or an empty `Optional`, which leaves the name out of `fields.values`. The service's own read of a draft at a submit and at a write is unfiltered. |
+| `ControlFieldReadFilter` | `CommunityControlFieldReadFilter`: answers every value as it stands and lets every field be listed by. Every question is told the facts of the call (`CallerFacts`: the subject and the names of the rights the caller holds in the scope addressed, as the service established them for the permission check). `answered` is asked for every value under the declaration of its field; `answeredUndeclared`, with the name and the whole value, for a value of a draft whose name the version in force of the item's type does not declare at its top, and for every value of a draft without a type or whose type has no version in force; it answers the value or an empty `Optional`, which leaves the name out of `fields.values`. `listable` is asked by `query` of items, once per control field the call names under `filter` or in `sort` that a version declares at the top of its schema, with every such declaration, before a value, the cursor's filter, the sort or a row of the items is read; a field it refuses is `ROLE_INSUFFICIENT`. The service's own read of a draft at a submit and at a write is unfiltered. |
 
 ## The administration surface
 
