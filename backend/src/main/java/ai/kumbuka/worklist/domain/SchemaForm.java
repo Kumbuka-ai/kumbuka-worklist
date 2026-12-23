@@ -107,25 +107,34 @@ final class SchemaForm {
         for (int i = 0; i < entries.size(); i++) {
             Map<?, ?> entry = entries.get(i);
             read.add(entry(i, entry, declared, names));
-            Map<String, Object> beyond = new LinkedHashMap<>();
-            boolean stray = false;
-            for (Map.Entry<?, ?> member : entry.entrySet()) {
-                String name = String.valueOf(member.getKey());
-                if (member.getValue() == null || FIELD_MEMBERS.contains(name)) {
-                    continue;
-                }
-                if (added.contains(name)) {
-                    beyond.put(name, member.getValue());
-                } else {
-                    stray = true;
-                }
-            }
-            carried.add(beyond);
-            if (stray) {
+            carried.add(addedMembers(entry, added));
+            if (carriesUndeclared(entry, added)) {
                 undeclared.add(i);
             }
         }
         return new Read(new SchemaDraft(read, enumerations, carried), undeclared);
+    }
+
+    /** The members of an entry the build adds, sent with a value, by name and unread. */
+    private static Map<String, Object> addedMembers(Map<?, ?> entry, Set<String> added) {
+        Map<String, Object> members = new LinkedHashMap<>();
+        entry.forEach((member, value) -> {
+            if (value != null && added.contains(String.valueOf(member))) {
+                members.put(String.valueOf(member), value);
+            }
+        });
+        return members;
+    }
+
+    /**
+     * Whether an entry carries a member with a value that neither the core
+     * nor the build declares; a member given as {@code null} counts as not
+     * sent.
+     */
+    private static boolean carriesUndeclared(Map<?, ?> entry, Set<String> added) {
+        return entry.entrySet().stream().anyMatch(member -> member.getValue() != null
+            && !FIELD_MEMBERS.contains(String.valueOf(member.getKey()))
+            && !added.contains(String.valueOf(member.getKey())));
     }
 
     /**
