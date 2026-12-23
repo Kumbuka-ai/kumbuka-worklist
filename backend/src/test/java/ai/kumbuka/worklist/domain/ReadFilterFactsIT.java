@@ -654,7 +654,7 @@ class ReadFilterFactsIT {
         assertThat(filtered.jsonPath().getList("objects.fields.title", String.class))
             .containsExactly("q one", "q two", "q none");
         assertThat(filter.listingCalls()).extracting(ListingReadFilter.Listing::name)
-            .as("the filter, the filter and the sort, the filter")
+            .as("the filter over REST, the filter over MCP, the filter and the sort, the filter")
             .containsExactly("q_key", "q_key", "q_key", "q_rank", "q_key");
         assertThat(filter.acted()).as("no action was armed").isNull();
     }
