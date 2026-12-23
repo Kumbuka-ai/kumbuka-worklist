@@ -141,8 +141,12 @@ class FieldTreeReadCheckTest {
             () -> new FieldTree(version).read(field, rows));
         assertThat(thrown).as("the read of %s stops", lines(rows)).isNotNull();
         assertThat(thrown.getMessage()).as("no value and no name in %s", thrown.getMessage())
-            .doesNotContain(UNFIT).doesNotContain("first").doesNotContain("city")
-            .doesNotContain("phones").doesNotContain("tags");
+            .doesNotContain(UNFIT).doesNotContain("first");
+        for (String declared : List.of("contacts", "name", "phones", "address", "city",
+                "visits", "day", "tags")) {
+            assertThat(thrown.getMessage()).as("no declared name in %s", thrown.getMessage())
+                .doesNotContain(declared);
+        }
     }
 
     private static List<String> lines(List<ItemFieldListElement> rows) {
