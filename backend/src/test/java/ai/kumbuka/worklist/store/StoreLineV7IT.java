@@ -128,10 +128,10 @@ class StoreLineV7IT {
     void r1_a_record_with_two_ref_members_of_the_same_address_is_taken() throws SQLException {
         Tree t = tree();
         try (Connection c = asService()) {
-            long record = record(c, t);
-            value(c, t, record, t.reporter(), 0, "ref", ADDRESS, null);
-            value(c, t, record, t.owner(), 1, "ref", ADDRESS, null);
-            assertThat(children(c, record))
+            long top = topRecord(c, t);
+            value(c, t, top, t.reporter(), 0, "ref", ADDRESS, null);
+            value(c, t, top, t.owner(), 1, "ref", ADDRESS, null);
+            assertThat(children(c, top))
                 .as("both members of the record hold the same address")
                 .containsExactly(
                     "reporter value ref https://example.org/people/ada",
@@ -143,10 +143,10 @@ class StoreLineV7IT {
     void r2_a_record_with_two_choice_members_of_the_same_value_is_taken() throws SQLException {
         Tree t = tree();
         try (Connection c = asService()) {
-            long record = record(c, t);
-            value(c, t, record, t.levelA(), 0, "choice", null, t.low());
-            value(c, t, record, t.levelB(), 1, "choice", null, t.low());
-            assertThat(children(c, record))
+            long top = topRecord(c, t);
+            value(c, t, top, t.levelA(), 0, "choice", null, t.low());
+            value(c, t, top, t.levelB(), 1, "choice", null, t.low());
+            assertThat(children(c, top))
                 .as("both members of the record hold the same value of the one enumeration")
                 .containsExactly("level_a value choice low", "level_b value choice low");
         }
@@ -160,8 +160,8 @@ class StoreLineV7IT {
     void r3_the_same_ref_twice_in_a_list_is_refused() throws SQLException {
         Tree t = tree();
         try (Connection c = asService()) {
-            long record = record(c, t);
-            long links = list(c, t, record, t.links(), 0, "ref", null);
+            long top = topRecord(c, t);
+            long links = list(c, t, top, t.links(), 0, "ref", null);
             value(c, t, links, t.links(), 0, "ref", ADDRESS, null);
             assertRefused(() -> value(c, t, links, t.links(), 1, "ref", ADDRESS, null),
                 REF_PARENT);
@@ -174,8 +174,8 @@ class StoreLineV7IT {
     void r3_the_same_choice_twice_in_a_list_is_refused() throws SQLException {
         Tree t = tree();
         try (Connection c = asService()) {
-            long record = record(c, t);
-            long levels = list(c, t, record, t.levels(), 0, "choice", t.enumeration());
+            long top = topRecord(c, t);
+            long levels = list(c, t, top, t.levels(), 0, "choice", t.enumeration());
             value(c, t, levels, t.levels(), 0, "choice", null, t.low());
             assertRefused(() -> value(c, t, levels, t.levels(), 1, "choice", null, t.low()),
                 CHOICE_PARENT);
@@ -188,9 +188,9 @@ class StoreLineV7IT {
     void r3_the_same_ref_twice_under_one_member_of_one_parent_is_refused() throws SQLException {
         Tree t = tree();
         try (Connection c = asService()) {
-            long record = record(c, t);
-            value(c, t, record, t.reporter(), 0, "ref", ADDRESS, null);
-            assertRefused(() -> value(c, t, record, t.reporter(), 1, "ref", ADDRESS, null),
+            long top = topRecord(c, t);
+            value(c, t, top, t.reporter(), 0, "ref", ADDRESS, null);
+            assertRefused(() -> value(c, t, top, t.reporter(), 1, "ref", ADDRESS, null),
                 REF_PARENT);
         }
     }
@@ -200,9 +200,9 @@ class StoreLineV7IT {
             throws SQLException {
         Tree t = tree();
         try (Connection c = asService()) {
-            long record = record(c, t);
-            value(c, t, record, t.levelA(), 0, "choice", null, t.low());
-            assertRefused(() -> value(c, t, record, t.levelA(), 1, "choice", null, t.low()),
+            long top = topRecord(c, t);
+            value(c, t, top, t.levelA(), 0, "choice", null, t.low());
+            assertRefused(() -> value(c, t, top, t.levelA(), 1, "choice", null, t.low()),
                 CHOICE_PARENT);
         }
     }
@@ -347,21 +347,21 @@ class StoreLineV7IT {
      * members with different values, and both lists with two different items.
      */
     private static void plantBeforeV7(Connection c, Tree t) throws SQLException {
-        long record = record(c, t);
-        value(c, t, record, t.reporter(), 0, "ref", ADDRESS, null);
-        value(c, t, record, t.owner(), 1, "ref", OTHER_ADDRESS, null);
-        value(c, t, record, t.levelA(), 2, "choice", null, t.low());
-        value(c, t, record, t.levelB(), 3, "choice", null, t.high());
-        long links = list(c, t, record, t.links(), 4, "ref", null);
+        long top = topRecord(c, t);
+        value(c, t, top, t.reporter(), 0, "ref", ADDRESS, null);
+        value(c, t, top, t.owner(), 1, "ref", OTHER_ADDRESS, null);
+        value(c, t, top, t.levelA(), 2, "choice", null, t.low());
+        value(c, t, top, t.levelB(), 3, "choice", null, t.high());
+        long links = list(c, t, top, t.links(), 4, "ref", null);
         value(c, t, links, t.links(), 0, "ref", ADDRESS, null);
         value(c, t, links, t.links(), 1, "ref", OTHER_ADDRESS, null);
-        long levels = list(c, t, record, t.levels(), 5, "choice", t.enumeration());
+        long levels = list(c, t, top, t.levels(), 5, "choice", t.enumeration());
         value(c, t, levels, t.levels(), 0, "choice", null, t.low());
         value(c, t, levels, t.levels(), 1, "choice", null, t.high());
     }
 
     /** The record at the top of the list; its id. */
-    private static long record(Connection c, Tree t) throws SQLException {
+    private static long topRecord(Connection c, Tree t) throws SQLException {
         return element(c, t, null, null, 0, "record", "record", null, null, null);
     }
 
