@@ -50,6 +50,15 @@ public class ControlField extends TenantScoped {
         "text", CHOICE, "ref", "secret_ref");
 
     /**
+     * The types whose values the core projects for a listing to compare
+     * (REA-0027 D5, D24, D25): an element of a list is projected only where
+     * it has no parent and its declaration is of one of these, and a listing
+     * compares the values of a declaration only where it is of one of these.
+     * The core decides by this set and by no list of the types it leaves out.
+     */
+    public static final Set<String> PROJECTED_TYPES = COMMUNITY_TYPES;
+
+    /**
      * The grammar of the name of a control field and of an enumeration, as the
      * store's checks hold it ({@code ck_control_field_name},
      * {@code ck_enumeration_name}).

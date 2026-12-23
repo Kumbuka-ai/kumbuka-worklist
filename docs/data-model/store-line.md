@@ -907,7 +907,7 @@ Keys:
 
 #### `item_field_member`
 
-An element of the list in force of a field of an item marked many, one row per element without a parent.
+An element of the list in force of a field of an item marked many, one row per element without a parent, for a field without members whose type is one the core projects for a listing: `boolean`, `number`, `date`, `text`, `choice`, `ref` or `secret_ref` (`ControlField.PROJECTED_TYPES`). A field of any other type has no row here; its list and its elements stand in `item_field_list` and `item_field_list_element` alone.
 
 | Column | Type | Required | Meaning |
 |---|---|---|---|
@@ -922,7 +922,7 @@ An element of the list in force of a field of an item marked many, one row per e
 | `boolean_value` | `boolean` | no | A copy of the element of a field of the type `boolean`. |
 | `number_value` | `numeric` | no | A copy of the element of a field of the type `number`. |
 | `date_value` | `date` | no | A copy of the element of a field of the type `date`. |
-| `text_value` | `text` | no | A copy of the element of a field of the type `text`, `ref`, `secret_ref` or `versioned_ref`, at most 4,096 characters. |
+| `text_value` | `text` | no | A copy of the element of a field of the type `text`, `ref` or `secret_ref`, at most 4,096 characters. |
 | `choice_value_id` | `bigint` | no | The enumeration value of a field of the type `choice`. |
 | `item_type_id` | `bigint` | yes | A copy of the item type of the item, for the listing keys. |
 | `item_number` | `bigint` | yes | A copy of the number of the item, for the listing keys. |

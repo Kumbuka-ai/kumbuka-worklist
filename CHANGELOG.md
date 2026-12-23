@@ -249,6 +249,17 @@ repository root for the full licence text.
   tree that does not fit the declaration stops the act as an internal error
   and writes nothing. `DeclaredVersion` answers `membersOf`, `hasMembers` and
   `heldAsList`. No migration: the columns stand since V3 and V5.
+- **Only the projected types are projected.** `ControlField.PROJECTED_TYPES`
+  names the types whose values the core projects for a listing to compare:
+  `boolean`, `number`, `date`, `text`, `choice`, `ref` and `secret_ref`, the
+  set of `COMMUNITY_TYPES`. The core writes rows of `item_field_member` only
+  for a field without members whose type is in the set; a field of any other
+  type that a build's type check admits keeps no row there, and its list and
+  its elements are written and read as before. A filter by such a field is
+  `ARGUMENT_INVALID` at `filter.fields.<name>` and a sort by it
+  `SORT_UNDECLARED`, the answers a filter and a sort by a field without a
+  projection gave already. For the seven types no row and no answer changes.
+  No migration.
 - **The read filter is asked about undeclared draft values.**
   `ControlFieldReadFilter` has a second method, `answeredUndeclared(caller,
   name, value)`, asked for every value of a draft whose name the version in
