@@ -211,7 +211,8 @@ final class FieldTree {
         /** An element at the top of the list of the field. */
         CheckedNode top(ControlField field, ItemFieldListElement element) {
             if (element.memberFieldId != null) {
-                throw unfit("an element at the top of its list holds a member");
+                throw new IllegalStateException("a stored tree does not fit its declaration: "
+                    + "an element at the top of its list holds a member");
             }
             return element(field, element);
         }
@@ -225,21 +226,25 @@ final class FieldTree {
             List<ControlField> declared = version.membersOf(declaration);
             if (declared.isEmpty()) {
                 if (element.kind != ElementKind.VALUE) {
-                    throw unfit("a value is declared where it holds a record or a list");
+                    throw new IllegalStateException("a stored tree does not fit its declaration: "
+                        + "a value is declared where it holds a record or a list");
                 }
                 return new CheckedNode.Value(element.typed());
             }
             if (element.kind != ElementKind.RECORD) {
-                throw unfit("members are declared where it holds a value or a list");
+                throw new IllegalStateException("a stored tree does not fit its declaration: "
+                    + "members are declared where it holds a value or a list");
             }
             Map<String, CheckedNode> members = new LinkedHashMap<>();
             for (ItemFieldListElement child : under(element)) {
                 ControlField member = held(child);
                 if (!declaration.id.equals(member.parentFieldId)) {
-                    throw unfit("a child of a record holds a member not declared under it");
+                    throw new IllegalStateException("a stored tree does not fit its declaration: "
+                        + "a child of a record holds a member not declared under it");
                 }
                 if (members.put(member.name, member(member, child)) != null) {
-                    throw unfit("a record holds one member twice");
+                    throw new IllegalStateException("a stored tree does not fit its declaration: "
+                        + "a record holds one member twice");
                 }
             }
             return new CheckedNode.Members(members);
@@ -252,12 +257,14 @@ final class FieldTree {
             }
             reached++;
             if (element.kind != ElementKind.LIST) {
-                throw unfit("a list is declared where it holds a value or a record");
+                throw new IllegalStateException("a stored tree does not fit its declaration: "
+                    + "a list is declared where it holds a value or a record");
             }
             List<CheckedNode> items = new ArrayList<>();
             for (ItemFieldListElement child : under(element)) {
                 if (!member.id.equals(held(child).id)) {
-                    throw unfit("a child of a list holds another member than the list");
+                    throw new IllegalStateException("a stored tree does not fit its declaration: "
+                        + "a child of a list holds another member than the list");
                 }
                 items.add(element(member, child));
             }
@@ -271,22 +278,16 @@ final class FieldTree {
         /** The member a nested element holds, one the version declares. */
         private ControlField held(ItemFieldListElement child) {
             if (child.memberFieldId == null) {
-                throw unfit("a nested element holds no member");
+                throw new IllegalStateException("a stored tree does not fit its declaration: "
+                    + "a nested element holds no member");
             }
             ControlField member = byId.get(child.memberFieldId);
             if (member == null) {
-                throw unfit("a member belongs to another version than its list");
+                throw new IllegalStateException("a stored tree does not fit its declaration: "
+                    + "a member belongs to another version than its list");
             }
             return member;
         }
-    }
-
-    /**
-     * The failure of a read of a stored tree that does not fit its
-     * declaration, naming no value and no name.
-     */
-    private static IllegalStateException unfit(String what) {
-        return new IllegalStateException("a stored tree does not fit its declaration: " + what);
     }
 
     /** The items of a list node; any other node where a list is declared does not fit. */
