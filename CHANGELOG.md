@@ -262,6 +262,14 @@ repository root for the full licence text.
   field marked many was refused by the store's check of the projection and
   answered as an internal failure. For the seven types no row and no answer
   changes. No migration.
+- **A sort by a field no version projects names the field.** A sort by a
+  field without `many` that every version of the scope declares with members
+  or with a type outside `ControlField.PROJECTED_TYPES` is still
+  `SORT_UNDECLARED`, and now names `sort` and `fields.<name>` instead of
+  `sort` alone (REA-0027 D5), as the sort by a field marked `many` does. A
+  name one version projects and another does not, a name declared with two
+  types, a type without an order and an undeclared name still name `sort`
+  alone. No other answer changes. No migration.
 - **The read filter is asked about undeclared draft values.**
   `ControlFieldReadFilter` has a second method, `answeredUndeclared(caller,
   name, value)`, asked for every value of a draft whose name the version in
