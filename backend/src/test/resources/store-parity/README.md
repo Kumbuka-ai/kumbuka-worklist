@@ -7,11 +7,11 @@ repository root for the full licence text.
 -->
 # The template store line
 
-`dispatch-store/` holds the eleven migrations V1 to V11 of the store line of
+`dispatch-store/` holds the thirteen migrations V1 to V13 of the store line of
 the dispatch service, byte for byte as they lie in
 
 - repository: `Kumbuka-ai/kumbuka-dispatch`
-- commit: `5d46ad476c07309e742517a0f3456540653cdc27`
+- commit: `e0788ffeffb013953e7708c1d8a28a22c3c86751`
 - path: `backend/src/main/resources/db/store/`
 
 `StoreLineParityIT` applies them to an empty database and compares the

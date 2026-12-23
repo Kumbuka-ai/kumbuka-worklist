@@ -74,6 +74,8 @@ class StoreLineParityIT {
         + "the copies item_type_id and item_number";
     private static final String DRAFT_OWNER = "REA-0026 A2, draft workspace of fields | draft: "
         + "the owner of a draft";
+    private static final String TAKE_UP_REFUSED = "REA-0029 D12 (2), V12 of the dispatch line: "
+        + "the act that records a refused take-up of a task";
     private static final String STRICTER = "REA-0019 D13";
     private static final String SCHEMA_ACTS = "REA-0019 D12";
 
@@ -306,9 +308,26 @@ class StoreLineParityIT {
                     + "'fail'::text, 'withdraw'::text, 'conclude'::text, "
                     + "'annotate'::text, 'tag'::text, 'untag'::text, 'refer'::text, "
                     + "'unrefer'::text, 'relate'::text, 'unrelate'::text, "
-                    + "'import'::text, 'appendix_attach'::text]))"),
+                    + "'import'::text, 'appendix_attach'::text, 'take_up_refused'::text]))"),
             ITEM_ACTS,
             "An act of an item is submit, intake, update or retype."),
+        new Allowed("item_act", "column refusal_reason",
+            ABSENT,
+            textColumn(NULLABLE),
+            TAKE_UP_REFUSED,
+            "The reason of a refused take-up; the worklist has no take-up to refuse."),
+        new Allowed("item_act", "constraint ck_act_refusal_reason",
+            ABSENT,
+            check(
+                "((refusal_reason IS NULL) OR ((char_length(refusal_reason) >= 1) AND "
+                    + "(char_length(refusal_reason) <= 500)))"),
+            TAKE_UP_REFUSED,
+            "The bound of the reason of a refused take-up, which no act of an item carries."),
+        new Allowed("item_act", "constraint ck_act_refusal_reason_kind",
+            ABSENT,
+            check("((kind = 'take_up_refused'::text) = (refusal_reason IS NOT NULL))"),
+            TAKE_UP_REFUSED,
+            "The reason belongs to the act take_up_refused, which no act of an item is."),
         new Allowed("item_act", "column to_state",
             ABSENT,
             textColumn(NOT_NULL),
