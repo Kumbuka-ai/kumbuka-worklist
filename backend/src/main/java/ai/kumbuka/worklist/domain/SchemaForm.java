@@ -34,8 +34,10 @@ import java.util.Set;
  * enumeration a choice names one the version declares. The type is read as
  * text: which types the build carries is the type check's (REA-0026 D26), and
  * so is whether a field may have a parent, and a member of a field beyond these
- * six, which the community build refuses. A version declares no activities,
- * contracts or outcome labels, and {@code fields} carries no other member.
+ * six, which the community build refuses. The schema holds at most {@link
+ * ItemTypeService#DECLARATION_BOUND} entries in every build, refused before
+ * any entry is read. A version declares no activities, contracts or outcome
+ * labels, and {@code fields} carries no other member.
  *
  * <p>Every refusal names a path built from a member's declared name or a
  * position alone -- {@code fields.schema[2].name} -- never a name or a value
@@ -67,7 +69,10 @@ final class SchemaForm {
      * The version a caller sent, read.
      *
      * @throws WorklistException {@code ARGUMENT_MISSING} for a part the version
-     *                           needs and left out; {@code ARGUMENT_INVALID} for a
+     *                           needs and left out; {@code INVALID_VALUE} at {@code
+     *                           fields.schema} for a schema of more entries than
+     *                           {@link ItemTypeService#DECLARATION_BOUND}, before any
+     *                           entry is read; {@code ARGUMENT_INVALID} for a
      *                           part of another form; {@code ARGUMENT_UNKNOWN} for a
      *                           member of {@code fields} the call does not declare
      */
@@ -81,6 +86,10 @@ final class SchemaForm {
         Object schema = fields.get(SCHEMA);
         if (schema == null) {
             throw new WorklistException(WorklistException.Reason.ARGUMENT_MISSING,
+                List.of(FIELDS + SCHEMA));
+        }
+        if (schema instanceof List<?> list && list.size() > ItemTypeService.DECLARATION_BOUND) {
+            throw new WorklistException(WorklistException.Reason.INVALID_VALUE,
                 List.of(FIELDS + SCHEMA));
         }
         List<SchemaDraft.NamedValues> enumerations = enumerations(fields.get(ENUMERATIONS));

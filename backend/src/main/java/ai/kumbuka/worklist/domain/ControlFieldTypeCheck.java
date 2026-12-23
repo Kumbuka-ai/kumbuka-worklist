@@ -31,7 +31,10 @@ import java.util.Map;
  * caller sent it and the form check read it, before anything is written; it
  * raises the first refusal answered as the refusal of {@code define} and
  * writes the version when the list is empty. Writing the version stays with
- * the service.
+ * the service. A version with more entries than {@link
+ * ItemTypeService#DECLARATION_BOUND} is refused by the core before the check
+ * is asked, and never reaches it: a check may refuse a version below that
+ * bound, and no check can admit one beyond it (REA-0019 D17).
  */
 public interface ControlFieldTypeCheck {
 

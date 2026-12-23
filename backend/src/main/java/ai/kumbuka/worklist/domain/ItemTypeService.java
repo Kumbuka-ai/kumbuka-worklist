@@ -78,6 +78,19 @@ public class ItemTypeService {
     /** The longest name of an item type. */
     static final int NAME_MAX = 200;
 
+    /**
+     * The most entries {@code fields.schema} of one version may hold (REA-0019
+     * D17). {@code define}, the one call that writes the declaration of a
+     * version, refuses a version with more as {@code INVALID_VALUE} at {@code
+     * fields.schema}, naming no value, when it reads the form of the version:
+     * before anything is written and before the type check is asked about any
+     * entry. The bound protects the resources of the core and holds in every
+     * build: an enterprise build may set a lower one through its type check,
+     * and can never raise this one, since replacing the type check does not
+     * reach it.
+     */
+    public static final int DECLARATION_BOUND = 1_000;
+
     private static final String TYPE = "type";
     private static final String VERSION = "version";
     private static final String STATE = "state";
