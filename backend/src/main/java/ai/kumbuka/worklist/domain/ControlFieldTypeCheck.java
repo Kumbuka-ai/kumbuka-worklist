@@ -25,7 +25,9 @@ import java.util.Map;
  * check for the tree of each value sent ({@link #checked}); turning that tree
  * into stored rows stays with the service, which places it against the
  * declaration of the version and stops the act where it does not fit
- * (REA-0027 D7).
+ * (REA-0027 D7), and so does reading the rows back: the service reads a
+ * stored tree against the declaration and fails loud on a row that does not
+ * fit it, whatever a check admitted (REA-0019 D17).
  *
  * <p>It asks the check once for every {@code define}, with the version as the
  * caller sent it and the form check read it, before anything is written; it
