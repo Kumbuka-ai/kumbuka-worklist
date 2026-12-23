@@ -79,7 +79,7 @@ class DeclarationBoundIT {
         Map<String, Long> before = StoreRows.counts();
 
         Response overRest = ControlFields.define(slug, TYPE, version);
-        assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(400);
+        assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(422);
         assertThat(overRest.jsonPath().getString("reason")).isEqualTo("INVALID_VALUE");
         assertThat(overRest.jsonPath().getList("data.offenders", String.class))
             .containsExactly("fields.schema");
