@@ -193,6 +193,13 @@ repository root for the full licence text.
   name to its sort, no alternative to its filter and no value to its sort; an
   item whose value stands under such a version is listed among the items
   without a value.
+- **A schema declaration holds at most 1,000 entries.** `define` refuses a
+  version with more than 1,000 entries in `fields.schema` as `INVALID_VALUE`
+  at `fields.schema`, naming no value, before anything is written and before
+  the type check is asked about any entry; a version of exactly 1,000 is
+  taken. The bound is `ItemTypeService.DECLARATION_BOUND`, a constant of the
+  core that holds in every build: a build's type check may refuse smaller
+  versions, and replacing the check does not raise the bound.
 
 ### Library
 
@@ -240,6 +247,14 @@ repository root for the full licence text.
   of a schema. A build that replaces `ControlFieldReadFilter` has to take the
   new signatures and implement `listable`; `CommunityControlFieldReadFilter`
   answers every value as it is and every listing with yes.
+- **A stored tree is read against its declaration.** Reading the elements of
+  a field held as a list checks every element against the declaration of the
+  version: a child of a record holds a member declared under that record, a
+  child of a list the member of the list, an element at the top no member,
+  each of the kind the writer gives its declaration, and every element is
+  reached from the top. Any other element stops the read as an internal
+  error that names no value; nothing is skipped or repaired. Trees the core
+  wrote read as before.
 
 ### Documentation
 

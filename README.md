@@ -240,7 +240,7 @@ alone holds:
 | Verb | Arguments | What it does |
 |---|---|---|
 | `type_declare` | `name` | Declares an item type by its name: lowercase words joined by a hyphen, at most 200 characters. An item type comes into being by this call alone, never by `define` or by use; a name the scope declares already is answered with the type as it stands, and nothing is written. Withdrawing an item type is not built. |
-| `define` | `type`, `fields` | Writes a complete version of the schema as a draft, at the next number of the type. `fields.schema` lists the control fields, each with `name` (a lowercase letter, then up to 62 lowercase letters, digits and underscores; once among the fields of one parent in a version, the top included), `type` (one of the table below), `enumeration` (for a `choice`, and only there, the name of an enumeration of the version), the marks `many` and `required`, both `false` where left out, and `parent`, the position from 0 of an earlier entry of the same list whose member the field is, which the community edition refuses (see *What the community edition does not carry*). `fields.enumerations` lists the enumerations, each with `name` and `values`, texts of 1 to 200 characters, each once. A version is never changed; a newer version takes its place. |
+| `define` | `type`, `fields` | Writes a complete version of the schema as a draft, at the next number of the type. `fields.schema` lists the control fields, each with `name` (a lowercase letter, then up to 62 lowercase letters, digits and underscores; once among the fields of one parent in a version, the top included), `type` (one of the table below), `enumeration` (for a `choice`, and only there, the name of an enumeration of the version), the marks `many` and `required`, both `false` where left out, and `parent`, the position from 0 of an earlier entry of the same list whose member the field is, which the community edition refuses (see *What the community edition does not carry*). `fields.schema` holds at most 1,000 entries. `fields.enumerations` lists the enumerations, each with `name` and `values`, texts of 1 to 200 characters, each once. A version is never changed; a newer version takes its place. |
 | `activate` | `type`, `version` | Puts a draft in force and takes the version in force before it out of force, at one instant. It is the act of a person: a caller whose token does not name a human identity (claim `identity_kind`) is refused with `ROLE_INSUFFICIENT`. A version that is or was in force is refused with `TRANSITION_REFUSED`, its state (`active` or `retired`) under `data.state`. |
 
 A type or a version the scope does not hold is `NOT_FOUND`, and a call at
@@ -377,7 +377,9 @@ A field `define` refuses in its form -- a name outside the grammar or given
 twice, an `enumeration` on a type other than `choice` or one the version does
 not declare, a mark that is no boolean, a `parent` that is no position of an
 earlier entry -- is `ARGUMENT_INVALID` naming its path, such as
-`fields.schema[2].name` or `fields.schema[2].parent`.
+`fields.schema[2].name` or `fields.schema[2].parent`. A version with more
+than 1,000 entries in `fields.schema` is `INVALID_VALUE` naming
+`fields.schema`, in every edition, before any entry is checked.
 
 </details>
 
