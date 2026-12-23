@@ -570,7 +570,7 @@ public final class SurfaceDeclaration {
             reasons(WRITE, codes(RefusalCode.VERB_UNCARRIED, RefusalCode.INVALID_VALUE)),
             SCOPE, TYPE_NAME),
         verb("define", ToolDescriptions::define, EffectClass.COLLECTION_COMPOUND, Answer.OBJECT,
-            reasons(WRITE, CONTRACT, codes(RefusalCode.VERB_UNCARRIED)),
+            reasons(WRITE, CONTRACT, codes(RefusalCode.VERB_UNCARRIED, RefusalCode.INVALID_VALUE)),
             SCOPE, ITEM_TYPE, VERSION_FIELDS),
         verb("activate", ToolDescriptions::activate, EffectClass.COLLECTION_COMPOUND,
             Answer.OBJECT,

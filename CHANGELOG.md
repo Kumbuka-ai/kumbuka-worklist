@@ -199,7 +199,8 @@ repository root for the full licence text.
   the type check is asked about any entry; a version of exactly 1,000 is
   taken. The bound is `ItemTypeService.DECLARATION_BOUND`, a constant of the
   core that holds in every build: a build's type check may refuse smaller
-  versions, and replacing the check does not raise the bound.
+  versions, and replacing the check does not raise the bound. The wire
+  declaration of `define` names `INVALID_VALUE` among its refusal codes.
 
 ### Library
 
