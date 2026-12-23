@@ -92,9 +92,9 @@ class FieldSortPlanIT {
     private static final String PLANTED_AT =
         "timestamptz '2026-01-01 00:00:00+00' + g * interval '1 minute'";
 
-    /** The binding of the sort to its declarations, as Hibernate writes it. */
+    /** The binding of the sort to its declarations, as Hibernate writes it: one space apart. */
     private static final Pattern BINDING = Pattern.compile(
-        "\\s+and\\s+\\w+\\.control_field_id\\s+in\\s*\\(\\s*\\?\\s*\\)", Pattern.CASE_INSENSITIVE);
+        " and \\w++\\.control_field_id in \\(\\?\\)", Pattern.CASE_INSENSITIVE);
 
     /** The column a parameter is compared with: the text before it. */
     private static final Pattern COMPARED = Pattern.compile("\\.(\\w+)\\s*=\\s*$");
