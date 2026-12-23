@@ -141,7 +141,9 @@ class DeclarationBoundTest {
                 case ControlField field -> field.id = id;
                 case Enumeration enumeration -> enumeration.id = id;
                 case EnumerationValue value -> value.id = id;
-                default -> { }
+                default -> {
+                    // The act of the type: no read of this double needs its identity.
+                }
             }
             return row;
         }
