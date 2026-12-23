@@ -37,9 +37,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * written, one control field per entry.
  *
  * <p>Against the real database under the runtime role, with the community
- * defaults of the three replaceable parts; every expectation is a literal
- * written here, and the refused calls are held to write nothing by the rows
- * of every table of the schema, counted before and after them.
+ * defaults of the three replaceable parts. Every expectation is a literal
+ * written here or, for the rows, the count read before the call: the refused
+ * calls are held to write nothing by the rows of every table {@link
+ * StoreRows} counts, before and after them.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)

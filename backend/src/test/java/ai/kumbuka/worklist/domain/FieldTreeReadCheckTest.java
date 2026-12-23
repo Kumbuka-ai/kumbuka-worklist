@@ -40,7 +40,8 @@ class FieldTreeReadCheckTest {
      * The declaration: {@code contacts} marked many, whose members are {@code
      * name}, {@code phones} marked many and {@code address}, whose member is
      * {@code city}; {@code visits}, a member of {@code contacts} marked many
-     * whose member is {@code day}; and {@code tags} marked many at the top.
+     * whose member is {@code day}; {@code tags} marked many at the top; and
+     * {@code site}, not marked many, whose member is {@code label}.
      */
     private final ControlField contacts = field(1, "contacts", "text", true, null);
     private final ControlField name = field(2, "name", "text", false, 1L);
@@ -50,8 +51,10 @@ class FieldTreeReadCheckTest {
     private final ControlField visits = field(6, "visits", "text", true, 1L);
     private final ControlField day = field(7, "day", "text", false, 6L);
     private final ControlField tags = field(8, "tags", "text", true, null);
+    private final ControlField site = field(9, "site", "text", false, null);
+    private final ControlField label = field(10, "label", "text", false, 9L);
     private final DeclaredVersion version =
-        version(contacts, name, phones, address, city, visits, day, tags);
+        version(contacts, name, phones, address, city, visits, day, tags, site, label);
 
     @Test
     void a_tree_the_writer_wrote_reads_back_as_it_was_written() {
@@ -65,6 +68,15 @@ class FieldTreeReadCheckTest {
         List<ItemFieldListElement> written = write(contacts, tree);
 
         assertThat(new FieldTree(version).read(contacts, written)).isEqualTo(tree);
+    }
+
+    @Test
+    void a_record_of_a_field_not_marked_many_the_writer_wrote_reads_back_as_it_was_written() {
+        CheckedNode tree = members("label", value("north"));
+        List<ItemFieldListElement> written = write(site, tree);
+
+        assertThat(written).as("one record and its member").hasSize(2);
+        assertThat(new FieldTree(version).read(site, written)).isEqualTo(tree);
     }
 
     @Test
@@ -143,7 +155,7 @@ class FieldTreeReadCheckTest {
         assertThat(thrown.getMessage()).as("no value and no name in %s", thrown.getMessage())
             .doesNotContain(UNFIT).doesNotContain("first");
         for (String declared : List.of("contacts", "name", "phones", "address", "city",
-                "visits", "day", "tags")) {
+                "visits", "day", "tags", "site", "label")) {
             assertThat(thrown.getMessage()).as("no declared name in %s", thrown.getMessage())
                 .doesNotContain(declared);
         }
