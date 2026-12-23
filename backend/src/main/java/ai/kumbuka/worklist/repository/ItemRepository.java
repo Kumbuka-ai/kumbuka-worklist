@@ -65,6 +65,7 @@ public class ItemRepository {
     private static final String P_STATUS = "status";
 
     private static final String P_SORTED = "sorted";
+    private static final String P_SORTED_FIELDS = "sortedFields";
 
     /** The filter keys {@link #inScope(UUID, java.util.Map, Item, int)} narrows on. */
     public static final String BY_STATUS = "status_pk";
@@ -301,14 +302,20 @@ public class ItemRepository {
     /**
      * The control field a listing of items is sorted by.
      *
-     * @param field  the name of the field, as its value in force copies it
-     * @param column the column of the projection its type sorts by
+     * @param field    the name of the field, as its value in force copies it
+     * @param column   the column of the projection its type sorts by
+     * @param fieldIds the declarations of the name the listing read and asked
+     *                 about: a value of a field outside them is no value of the sort
      */
-    public record SortedBy(String field, String column) {
+    public record SortedBy(String field, String column, List<Long> fieldIds) {
 
         public SortedBy {
             if (!List.of(BOOLEAN, NUMBER, DATE, CHOICE_ORDINAL).contains(column)) {
                 throw new IllegalArgumentException("no sorted column " + column);
+            }
+            fieldIds = List.copyOf(fieldIds);
+            if (fieldIds.isEmpty()) {
+                throw new IllegalArgumentException("a sort walks at least one field");
             }
         }
     }
@@ -331,7 +338,10 @@ public class ItemRepository {
      * One page's rows of the first part of a listing of items sorted by a
      * control field: the items with a value in force of the field under the
      * version they are of, by the value and then the number, in the direction
-     * of the request, after the position given.
+     * of the request, after the position given. A value counts only where its
+     * field is one of the declarations the sort was admitted with ({@link
+     * SortedBy#fieldIds}); the condition on the name stays beside it as it
+     * was.
      *
      * @param rows  how many rows to read at most
      * @param after the position the rows continue after; absent for the first rows
@@ -344,11 +354,13 @@ public class ItemRepository {
         StringBuilder jpql = new StringBuilder("SELECT i, " + value
             + " FROM ItemFieldValue v, Item i, ControlField c"
             + " WHERE v.scopeId = :scope AND v.fieldName = :sorted AND " + value + " IS NOT NULL"
+            + " AND v.controlFieldId IN :sortedFields"
             + " AND i.scopeId = :scope AND i.id = v.itemId"
             + " AND c.id = v.controlFieldId AND c.definitionVersionId = i.typeSchemaVersionId");
         java.util.Map<String, Object> params = new java.util.LinkedHashMap<>();
         params.put(P_SCOPE, scopeId);
         params.put(P_SORTED, sorted.field());
+        params.put(P_SORTED_FIELDS, sorted.fieldIds());
         narrow(jpql, params, filter, fields);
         boolean ascending = request.direction() == SortKey.Direction.ASC;
         String beyond = ascending ? " > " : " < ";
@@ -372,7 +384,10 @@ public class ItemRepository {
      * One page's rows of the second part of a listing of items sorted by a
      * control field: the items without a value in force of the field under the
      * version they are of, by their number in the direction of the request,
-     * after the number given; so that each item is listed once.
+     * after the number given; so that each item is listed once. A value of a
+     * field outside the declarations the sort was admitted with is no value
+     * here either, as in {@link #valued}: an item that holds only such a value
+     * is listed here.
      *
      * @param rows  how many rows to read at most
      * @param after the number the rows continue after; absent for the first rows
@@ -384,11 +399,12 @@ public class ItemRepository {
         StringBuilder jpql = new StringBuilder("SELECT i FROM Item i WHERE i.scopeId = :scope"
             + " AND NOT EXISTS (SELECT w FROM ItemFieldValue w, ControlField c"
             + " WHERE w.scopeId = :scope AND w.itemId = i.id AND w.fieldName = :sorted"
-            + " AND w." + sorted.column() + " IS NOT NULL"
+            + " AND w." + sorted.column() + " IS NOT NULL AND w.controlFieldId IN :sortedFields"
             + " AND c.id = w.controlFieldId AND c.definitionVersionId = i.typeSchemaVersionId)");
         java.util.Map<String, Object> params = new java.util.LinkedHashMap<>();
         params.put(P_SCOPE, scopeId);
         params.put(P_SORTED, sorted.field());
+        params.put(P_SORTED_FIELDS, sorted.fieldIds());
         narrow(jpql, params, filter, fields);
         boolean ascending = request.direction() == SortKey.Direction.ASC;
         if (after != null) {

@@ -170,7 +170,12 @@ repository root for the full licence text.
   The community filter lets every field be listed by, so no answer of the
   community edition changes; every other `ROLE_INSUFFICIENT` keeps its words.
   The declaration lists the new message beside the code's own under
-  `ROLE_INSUFFICIENT`.
+  `ROLE_INSUFFICIENT`. The declarations of the scope are read once per
+  listing, by that question, and the filter and the sort by a control field
+  take that read alone: a version put in force while a listing runs adds no
+  name to its sort, no alternative to its filter and no value to its sort; an
+  item whose value stands under such a version is listed among the items
+  without a value.
 
 ### Library
 
