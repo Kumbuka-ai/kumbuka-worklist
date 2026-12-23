@@ -9,19 +9,24 @@ package ai.kumbuka.worklist.domain;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * A read filter that records every question it is asked with the facts of the
  * call it was told, for the build test of the facts and of the listing
  * question ({@link ReadFilterFactsIT}; REA-0019 D15, D16). It answers every
  * value unchanged, and lets every field be listed by except those it is told
- * to refuse.
+ * to refuse. Armed with an action, it carries it out once, during the next
+ * listing question and before it answers, in a thread and a transaction of
+ * its own: the action is committed when the question answers, so that what
+ * the listing reads after the question is decided and hangs on no wait.
  *
  * <p>Test code only, and enabled by a test profile alone: an {@link
  * Alternative} without a priority (REA-0026 D26).
@@ -45,6 +50,8 @@ public class ListingReadFilter implements ControlFieldReadFilter {
     private final List<Asked> undeclared = new CopyOnWriteArrayList<>();
     private final List<Listing> listings = new CopyOnWriteArrayList<>();
     private final Set<String> refused = new CopyOnWriteArraySet<>();
+    private final AtomicReference<Runnable> during = new AtomicReference<>();
+    private final AtomicReference<String> acted = new AtomicReference<>();
 
     @Override
     public Object answered(ControlField field, CallerFacts caller, Object value) {
@@ -63,7 +70,51 @@ public class ListingReadFilter implements ControlFieldReadFilter {
         String name = declarations.get(0).name;
         listings.add(new Listing(name, declarations.stream().map(field -> field.type).toList(),
             caller));
+        Runnable action = during.getAndSet(null);
+        if (action != null) {
+            carryOut(action);
+        }
         return !refused.contains(name);
+    }
+
+    /**
+     * Carries out the action in a thread of its own and waits for its end,
+     * keeping how it ended for {@link #acted}.
+     */
+    private void carryOut(Runnable action) {
+        Thread thread = new Thread(() -> {
+            try {
+                action.run();
+                acted.set("committed");
+            } catch (Throwable failed) {
+                acted.set("failed: " + failed);
+            }
+        }, "listing-question-action");
+        thread.start();
+        try {
+            thread.join();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            acted.set("interrupted");
+        }
+    }
+
+    /**
+     * Arms an action the next listing question carries out once, before it
+     * answers, in a thread of its own; each call of the action commits its own
+     * transaction.
+     */
+    void during(Runnable action) {
+        acted.set("armed, not carried out");
+        during.set(action);
+    }
+
+    /**
+     * How the action armed last ended: {@code committed}, or why not; absent
+     * where none was armed since the last reset.
+     */
+    @Nullable String acted() {
+        return acted.get();
     }
 
     /** Refuses a listing by each of these names from now on, and admits every other. */
@@ -93,5 +144,7 @@ public class ListingReadFilter implements ControlFieldReadFilter {
         undeclared.clear();
         listings.clear();
         refused.clear();
+        during.set(null);
+        acted.set(null);
     }
 }

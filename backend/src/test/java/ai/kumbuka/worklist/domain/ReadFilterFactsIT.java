@@ -26,6 +26,10 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -63,6 +67,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>R4: the question is asked by no listing without a field, by no other
  *       view, for no name no version declares, and by no other call of the
  *       declaration.</li>
+ *   <li>R5: a listing answers from the declarations the filter was asked
+ *       about alone: a version put in force, and an item written under it,
+ *       while the question is answered -- committed before it answers -- add
+ *       no name to the sort, no alternative to the filter and no value to the
+ *       sort, the cursor among it; without that the same calls answer as
+ *       before.</li>
  * </ul>
  *
  * <p>Runs against a real PostgreSQL under the runtime role. Every expectation
@@ -100,6 +110,12 @@ class ReadFilterFactsIT {
         "item_criterion", "item_draft_fields", "item_field_list", "item_field_list_element",
         "item_field_member", "item_field_value", "item_fulfilment", "item_reference",
         "item_relation", "item_tag", "field_value");
+
+    /**
+     * The value an item written while the filter is asked holds: in a sort
+     * downwards it would lead every other value of its field.
+     */
+    private static final BigDecimal LATE_RANK = new BigDecimal("7319.5");
 
     private static final Pattern TABLE = Pattern.compile("worklist\\.([a-z_]+)");
 
@@ -497,6 +513,169 @@ class ReadFilterFactsIT {
     }
 
     // ====================================================================
+    // R5: one read of the declarations per listing
+    // ====================================================================
+
+    @Test
+    void r5_a_sort_by_a_name_declared_while_the_filter_is_asked_is_undeclared() {
+        String type = "race-unsorted";
+        ControlFields.inForce(SLUG, type, Schemas.version(Schemas.optional("p1_key", "text")));
+        intake(type, "p1 keyed", values("p1_key", "k"));
+
+        filter.reset();
+        filter.during(() -> nextVersion(type, 2, "p1 rest", "p1_rest",
+            Schemas.optional("p1_key", "text"), Schemas.optional("p1_rest", "number")));
+        Response rest = given().queryParam("filter.fields.p1_key", "k")
+            .queryParam("sort", "fields.p1_rest").get(collection());
+        assertThat(filter.acted()).as("the version was put in force during the question")
+            .isEqualTo("committed");
+        assertThat(rest.jsonPath().getString("reason"))
+            .as("RED STATE expected: the sort reads the declarations the filter was asked "
+                + "about, which did not know the name: %s", rest.asString())
+            .isEqualTo("SORT_UNDECLARED");
+        assertThat(rest.jsonPath().getList("data.offenders", String.class))
+            .containsExactly("sort");
+
+        filter.reset();
+        filter.during(() -> nextVersion(type, 3, "p1 mcp", "p1_mcp",
+            Schemas.optional("p1_key", "text"), Schemas.optional("p1_rest", "number"),
+            Schemas.optional("p1_mcp", "number")));
+        Response mcp = Mcp.call("worklist_query", Map.of("scope", SLUG,
+            "selector", Selector.ITEM, "filter", Map.of("fields.p1_key", "k"),
+            "sort", "fields.p1_mcp"));
+        assertThat(filter.acted()).isEqualTo("committed");
+        assertThat(Mcp.reason(mcp)).as("RED STATE expected, over MCP: %s", mcp.asString())
+            .isEqualTo("SORT_UNDECLARED");
+        assertThat(mcpOffenders(mcp)).containsExactly("sort");
+
+        filter.reset();
+        Response after = given().queryParam("filter.fields.p1_key", "k")
+            .queryParam("sort", "fields.p1_mcp").get(collection());
+        assertThat(after.statusCode()).as(after.asString()).isEqualTo(200);
+        assertThat(filter.listingCalls())
+            .as("a call after it asks about the name; the key with each of the three versions")
+            .containsExactly(new ListingReadFilter.Listing("p1_key",
+                    List.of("text", "text", "text"), told()),
+                new ListingReadFilter.Listing("p1_mcp", List.of("number"), told()));
+    }
+
+    @Test
+    void r5_a_value_under_a_declaration_made_while_the_filter_is_asked_does_not_sort() {
+        String type = "race-sorted";
+        ControlFields.inForce(SLUG, type, Schemas.version(Schemas.optional("p2_rank", "number")));
+        intake(type, "p2 ten", values("p2_rank", 10));
+        intake(type, "p2 twenty", values("p2_rank", 20));
+
+        filter.reset();
+        filter.during(() -> nextVersion(type, 2, "p2 late", "p2_rank",
+            Schemas.optional("p2_rank", "number")));
+        Response first = given().queryParam("sort", "fields.p2_rank")
+            .queryParam("direction", "desc").queryParam("page_size", 3).get(collection());
+        assertThat(filter.acted()).as("the version was put in force during the question")
+            .isEqualTo("committed");
+        assertThat(first.statusCode()).as(first.asString()).isEqualTo(200);
+        assertThat(first.jsonPath().getList("objects.fields.title", String.class))
+            .as("RED STATE expected: the value %s under the new declaration would lead the "
+                + "list; the item stands first among the items without a value", LATE_RANK)
+            .containsExactly("p2 twenty", "p2 ten", "p2 late");
+        String cursor = first.jsonPath().getString("next_cursor");
+        assertThat(cursor).as("the items without a value of the other types follow")
+            .isNotNull();
+        assertThat(new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8))
+            .as("the cursor that ends with the item carries no value of it")
+            .doesNotContain(LATE_RANK.toPlainString());
+
+        List<String> walked = new ArrayList<>(
+            first.jsonPath().getList("objects.fields.title", String.class));
+        while (cursor != null) {
+            Response next = given().queryParam("sort", "fields.p2_rank")
+                .queryParam("direction", "desc").queryParam("page_size", 3)
+                .queryParam("after", cursor).get(collection());
+            assertThat(next.statusCode()).as(next.asString()).isEqualTo(200);
+            walked.addAll(next.jsonPath().getList("objects.fields.title", String.class));
+            cursor = next.jsonPath().getString("next_cursor");
+        }
+        assertThat(walked).as("each item of the type once over the walk")
+            .filteredOn(title -> title.startsWith("p2 "))
+            .containsExactly("p2 twenty", "p2 ten", "p2 late");
+    }
+
+    @Test
+    void r5_a_value_under_a_declaration_made_while_the_filter_is_asked_does_not_match() {
+        String type = "race-filtered";
+        ControlFields.inForce(SLUG, type, Schemas.version(Schemas.optional("p3_code", "text")));
+        intake(type, "p3 old", values("p3_code", "old"));
+
+        filter.reset();
+        filter.during(() -> nextVersion(type, 2, "p3 new", "p3_code",
+            Schemas.optional("p3_code", "text")));
+        Response listed = given().queryParam("filter.fields.p3_code", "only-new")
+            .get(collection());
+        assertThat(filter.acted()).as("the version was put in force during the question")
+            .isEqualTo("committed");
+        assertThat(listed.statusCode()).as(listed.asString()).isEqualTo(200);
+        assertThat(listed.jsonPath().getList("objects.fields.title", String.class))
+            .as("RED STATE expected: the filter has no alternative under a declaration "
+                + "it was not asked about")
+            .isEmpty();
+    }
+
+    @Test
+    void r5_without_an_action_the_same_calls_answer_as_before() {
+        String type = "race-quiet";
+        ControlFields.inForce(SLUG, type, Schemas.version(Schemas.optional("q_key", "text"),
+            Schemas.optional("q_rank", "number")));
+        intake(type, "q one", values("q_key", "k", "q_rank", 1));
+        intake(type, "q two", values("q_key", "k", "q_rank", 2));
+        intake(type, "q other", values("q_key", "other"));
+        intake(type, "q none", values("q_key", "k"));
+        filter.reset();
+
+        Response unsorted = given().queryParam("filter.fields.q_key", "k")
+            .queryParam("sort", "fields.q_undeclared").get(collection());
+        assertThat(unsorted.jsonPath().getString("reason")).as(unsorted.asString())
+            .isEqualTo("SORT_UNDECLARED");
+        assertThat(unsorted.jsonPath().getList("data.offenders", String.class))
+            .containsExactly("sort");
+        Response overMcp = Mcp.call("worklist_query", Map.of("scope", SLUG,
+            "selector", Selector.ITEM, "filter", Map.of("fields.q_key", "k"),
+            "sort", "fields.q_undeclared"));
+        assertThat(Mcp.reason(overMcp)).as(overMcp.asString()).isEqualTo("SORT_UNDECLARED");
+
+        Response sorted = given().queryParam("filter.fields.q_key", "k")
+            .queryParam("sort", "fields.q_rank").queryParam("direction", "desc")
+            .get(collection());
+        assertThat(sorted.statusCode()).as(sorted.asString()).isEqualTo(200);
+        assertThat(sorted.jsonPath().getList("objects.fields.title", String.class))
+            .as("by the value, then the item without one")
+            .containsExactly("q two", "q one", "q none");
+
+        Response filtered = given().queryParam("filter.fields.q_key", "k").get(collection());
+        assertThat(filtered.jsonPath().getList("objects.fields.title", String.class))
+            .containsExactly("q one", "q two", "q none");
+        assertThat(filter.listingCalls()).extracting(ListingReadFilter.Listing::name)
+            .as("the filter, the filter and the sort, the filter")
+            .containsExactly("q_key", "q_key", "q_key", "q_rank", "q_key");
+        assertThat(filter.acted()).as("no action was armed").isNull();
+    }
+
+    /**
+     * Defines and puts in force the version of the number given, then takes
+     * in an item of the title given under it with the value 7319.5 of the
+     * field named, each a call of its own that commits.
+     */
+    @SafeVarargs
+    private static void nextVersion(String type, int version, String title, String valued,
+                                    Map<String, Object>... fields) {
+        Response defined = ControlFields.define(SLUG, type, Schemas.version(fields));
+        assertThat(defined.statusCode()).as("define: %s", defined.asString()).isEqualTo(200);
+        Response activated = ControlFields.activate(SLUG, type, version);
+        assertThat(activated.statusCode()).as("activate: %s", activated.asString())
+            .isEqualTo(200);
+        intake(type, title, values(valued, LATE_RANK));
+    }
+
+    // ====================================================================
 
     /** The facts every question of this class is told: the fixture's subject, the named rights. */
     private static CallerFacts told() {
@@ -578,8 +757,12 @@ class ReadFilterFactsIT {
     }
 
     private static Response intake(String type, Map<String, Object> values) {
+        return intake(type, "an intake", values);
+    }
+
+    private static Response intake(String type, String title, Map<String, Object> values) {
         Response created = given().contentType(ContentType.JSON)
-            .body(Map.of("title", "an intake", "status", "open", "type", type, "values", values))
+            .body(Map.of("title", title, "status", "open", "type", type, "values", values))
             .post(collection() + "?submit=true");
         assertThat(created.statusCode()).as(created.asString()).isEqualTo(201);
         return created;
