@@ -523,7 +523,7 @@ class ReadFilterFactsIT {
         intake(type, "p1 keyed", values("p1_key", "k"));
 
         filter.reset();
-        filter.during(() -> nextVersion(type, 2, "p1 rest", "p1_rest",
+        filter.during(() -> nextVersion(type, 2, "p1 rest", values("p1_rest", LATE_RANK),
             Schemas.optional("p1_key", "text"), Schemas.optional("p1_rest", "number")));
         Response rest = given().queryParam("filter.fields.p1_key", "k")
             .queryParam("sort", "fields.p1_rest").get(collection());
@@ -537,7 +537,7 @@ class ReadFilterFactsIT {
             .containsExactly("sort");
 
         filter.reset();
-        filter.during(() -> nextVersion(type, 3, "p1 mcp", "p1_mcp",
+        filter.during(() -> nextVersion(type, 3, "p1 mcp", values("p1_mcp", LATE_RANK),
             Schemas.optional("p1_key", "text"), Schemas.optional("p1_rest", "number"),
             Schemas.optional("p1_mcp", "number")));
         Response mcp = Mcp.call("worklist_query", Map.of("scope", SLUG,
@@ -567,7 +567,7 @@ class ReadFilterFactsIT {
         intake(type, "p2 twenty", values("p2_rank", 20));
 
         filter.reset();
-        filter.during(() -> nextVersion(type, 2, "p2 late", "p2_rank",
+        filter.during(() -> nextVersion(type, 2, "p2 late", values("p2_rank", LATE_RANK),
             Schemas.optional("p2_rank", "number")));
         Response first = given().queryParam("sort", "fields.p2_rank")
             .queryParam("direction", "desc").queryParam("page_size", 3).get(collection());
@@ -607,7 +607,7 @@ class ReadFilterFactsIT {
         intake(type, "p3 old", values("p3_code", "old"));
 
         filter.reset();
-        filter.during(() -> nextVersion(type, 2, "p3 new", "p3_code",
+        filter.during(() -> nextVersion(type, 2, "p3 new", values("p3_code", "only-new"),
             Schemas.optional("p3_code", "text")));
         Response listed = given().queryParam("filter.fields.p3_code", "only-new")
             .get(collection());
@@ -661,18 +661,18 @@ class ReadFilterFactsIT {
 
     /**
      * Defines and puts in force the version of the number given, then takes
-     * in an item of the title given under it with the value 7319.5 of the
-     * field named, each a call of its own that commits.
+     * in an item of the title and the values given under it, each a call of
+     * its own that commits.
      */
     @SafeVarargs
-    private static void nextVersion(String type, int version, String title, String valued,
-                                    Map<String, Object>... fields) {
+    private static void nextVersion(String type, int version, String title,
+                                    Map<String, Object> written, Map<String, Object>... fields) {
         Response defined = ControlFields.define(SLUG, type, Schemas.version(fields));
         assertThat(defined.statusCode()).as("define: %s", defined.asString()).isEqualTo(200);
         Response activated = ControlFields.activate(SLUG, type, version);
         assertThat(activated.statusCode()).as("activate: %s", activated.asString())
             .isEqualTo(200);
-        intake(type, title, values(valued, LATE_RANK));
+        intake(type, title, written);
     }
 
     // ====================================================================
