@@ -14,7 +14,9 @@
 --
 -- MEASURED BEFORE: the parent of an element is an element of kind list or of
 -- kind record. Under a list the writer of a tree gives every child the member
--- of the list, so a key without the member already held the rule there.
+-- of the list, so for such a list a key without the member already held the
+-- rule there; that a child fits its parent is kept by the writer before the
+-- write, not by the store.
 -- Under a record the children are different members, and V5 keyed the
 -- uniqueness on the parent alone: two members of type ref with the same
 -- address, or two members of type choice of one enumeration with the same
@@ -37,7 +39,7 @@
 -- one column more and its predicate and its expression are the old ones, so
 -- two rows that differ in the old key differ in the new one, and every row
 -- the store holds satisfies the new index as it satisfied the old. For a list
--- the rule is unchanged. No column, no check, no table, no grant, no policy,
+-- whose children carry its member the rule is unchanged. No column, no check, no table, no grant, no policy,
 -- no trigger, and nothing of V1 to V6 changed. N-1 compatible as held by the
 -- author: the image before this one names neither index in a statement, and
 -- its community type check refuses every declaration with a parent, so it

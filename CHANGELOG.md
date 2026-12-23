@@ -56,9 +56,10 @@ repository root for the full licence text.
   `parent_element_id`; predicates and the SHA-256 digest of the ref are
   unchanged. A record can now hold two members with the same ref or the same
   choice, where the write ended as a database error before; the community
-  edition takes no record, so none of its answers changes. In a list every
-  child carries the member of the list, so a repetition in a list stays
-  refused. The new key is the old key with one column more, so every existing
+  edition takes no record, so none of its answers changes. The writer of a
+  tree gives every child of a list the member of the list, so a repetition
+  in a list stays refused; that a child fits its parent is kept by the writer,
+  not by the store. The new key is the old key with one column more, so every existing
   row satisfies the new index. Dropping and creating the two indexes again is
   an exception to the additive rule of the line, admitted for exactly this
   case. The copy of the dispatch store line that the parity test compares

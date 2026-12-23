@@ -310,7 +310,9 @@ class StoreLineParityIT {
                     + "'unrefer'::text, 'relate'::text, 'unrelate'::text, "
                     + "'import'::text, 'appendix_attach'::text, 'take_up_refused'::text]))"),
             ITEM_ACTS,
-            "An act of an item is submit, intake, update or retype."),
+            "An act of an item is submit, intake, update or retype; take_up_refused, the kind "
+                + "V12 of the dispatch line adds, records a refused take-up of a task, and the "
+                + "worklist has no take-up to refuse."),
         new Allowed("item_act", "column refusal_reason",
             ABSENT,
             textColumn(NULLABLE),
