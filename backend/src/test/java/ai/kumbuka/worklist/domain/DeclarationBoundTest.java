@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,7 +53,7 @@ class DeclarationBoundTest {
     @Test
     void a_declaration_of_1001_entries_is_refused_before_anything_is_written() {
         WorklistException thrown = catchThrowableOfType(WorklistException.class, () ->
-            service.define(SCOPE, TYPE, version(1001), Acting.managingSchemas()));
+            service.define(SCOPE, TYPE, version(1001), Set.of(), Acting.managingSchemas()));
 
         assertThat(thrown).as("1,001 flat text fields are refused").isNotNull();
         assertThat(thrown.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
@@ -64,7 +65,7 @@ class DeclarationBoundTest {
     @Test
     void a_declaration_of_exactly_1000_entries_is_written() {
         Written<Map<String, Object>, DeclaredVersion> written =
-            service.define(SCOPE, TYPE, version(1000), Acting.managingSchemas());
+            service.define(SCOPE, TYPE, version(1000), Set.of(), Acting.managingSchemas());
 
         assertThat(java.util.Objects.requireNonNull(written.stored()).fields()).hasSize(1000);
         assertThat(store.inserted.stream().filter(ControlField.class::isInstance).count())

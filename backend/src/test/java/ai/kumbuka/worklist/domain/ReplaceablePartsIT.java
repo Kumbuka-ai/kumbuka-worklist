@@ -45,9 +45,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * items, also one filtered by a control field) and at no {@code define}.
  *
  * <p>The doubles are alternatives without a priority, enabled by the profile
- * of this class alone, as an enterprise build enables its own parts by an
- * alternative with a priority; every other test of the suite meets the
- * community defaults, which {@link CommunityDefaultsIT} holds.
+ * of this class, as an enterprise build enables its own parts by an
+ * alternative with a priority; the type check double, {@link
+ * ReplacedTypeCheck}, is enabled by the profile of {@link SchemaAdditionsIT}
+ * as well. A test whose profile enables no alternative of these parts meets
+ * the community defaults, which {@link CommunityDefaultsIT} holds; the
+ * profiles of {@link RecordTreeIT} and {@link ReadFilterFactsIT} enable parts
+ * of their own.
  *
  * <p>Runs against a real PostgreSQL under the runtime role, through the REST
  * surface and, for the read, the assistant surface. The acts are an intake

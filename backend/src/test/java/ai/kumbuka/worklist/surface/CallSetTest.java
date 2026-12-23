@@ -67,7 +67,7 @@ class CallSetTest {
     void the_declaration_carries_exactly_the_calls_of_the_target_cut() {
         List<Map<String, Object>> calls = calls(DeclarationDocument.content(
             bundle(ToolDescriptions.class), bundle(ArgumentDescriptions.class),
-            bundle(ValueDescriptions.class)));
+            bundle(ValueDescriptions.class), new CommunitySchemaAdditions()));
         assertThat(offences(TOOLS, calls.stream().map(c -> String.valueOf(c.get("call")))
                 .toList()))
             .as("the declaration's calls are the calls of the target cut")

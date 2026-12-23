@@ -96,12 +96,16 @@ public final class DeclarationDocument {
     private DeclarationDocument() {
     }
 
-    /** The document, its version first. */
-    public static Map<String, Object> document() {
+    /**
+     * The document, its version first, with the additions of the build, the
+     * one bean every reader of the declaration is handed ({@link
+     * SchemaAdditions}).
+     */
+    public static Map<String, Object> document(SchemaAdditions added) {
         Map<String, Object> content = content(
             MessageBundles.get(ToolDescriptions.class),
             MessageBundles.get(ArgumentDescriptions.class),
-            MessageBundles.get(ValueDescriptions.class));
+            MessageBundles.get(ValueDescriptions.class), added);
         Map<String, Object> document = new LinkedHashMap<>();
         document.put(VERSION, CanonicalJson.version(content));
         document.putAll(content);
@@ -111,10 +115,10 @@ public final class DeclarationDocument {
     /**
      * The content the version is taken over: everything but the version
      * itself, the shape version and the scheme included, worded by the bundles
-     * given.
+     * given, with the additions given.
      */
     static Map<String, Object> content(ToolDescriptions tools, ArgumentDescriptions arguments,
-                                       ValueDescriptions values) {
+                                       ValueDescriptions values, SchemaAdditions added) {
         Map<String, Object> content = new LinkedHashMap<>();
         content.put("shape_version", SHAPE_VERSION);
         content.put("service", SCHEME);
@@ -124,7 +128,7 @@ public final class DeclarationDocument {
             .map(Enum::name).toList());
         content.put("rule_carrying", RULE_CARRYING);
         content.put(CALLS, SurfaceDeclaration.verbs().stream()
-            .map(verb -> call(verb, tools, arguments, values))
+            .map(verb -> call(verb, tools, arguments, values, added))
             .toList());
         Properties messages = patterns(MESSAGE_BUNDLE);
         Properties remedies = patterns(REMEDY_BUNDLE);
@@ -259,7 +263,7 @@ public final class DeclarationDocument {
 
     private static Map<String, Object> call(SurfaceDeclaration.Verb verb, ToolDescriptions tools,
                                             ArgumentDescriptions arguments,
-                                            ValueDescriptions values) {
+                                            ValueDescriptions values, SchemaAdditions added) {
         Map<String, Object> call = new LinkedHashMap<>();
         call.put("identity", SurfaceDeclaration.call(verb));
         call.put(CALL, SurfaceDeclaration.call(verb));
@@ -267,7 +271,7 @@ public final class DeclarationDocument {
         call.put("effect_class", verb.effectClass().name());
         call.put(DESCRIPTION, verb.description().apply(tools));
         call.put(ARGUMENTS, verb.arguments().stream()
-            .map(argument -> argument(argument, arguments, values))
+            .map(argument -> argument(argument, arguments, values, added))
             .toList());
         Map<String, Object> answer = new LinkedHashMap<>();
         answer.put("shape", verb.answer().name());
@@ -279,7 +283,7 @@ public final class DeclarationDocument {
 
     private static Map<String, Object> argument(SurfaceDeclaration.Argument argument,
                                                 ArgumentDescriptions arguments,
-                                                ValueDescriptions values) {
+                                                ValueDescriptions values, SchemaAdditions added) {
         Map<String, Object> declared = new LinkedHashMap<>();
         declared.put("name", argument.name().name());
         declared.put("type", argument.type().json());
@@ -291,7 +295,7 @@ public final class DeclarationDocument {
             // "unset" declares none.
             declared.put("default", typed(argument.type(), fallback));
         }
-        declared.put(DESCRIPTION, argument.description().apply(arguments));
+        declared.put(DESCRIPTION, SurfaceDeclaration.describe(argument, arguments, added));
         // In this file's spelling (C5.4); the tool schema keeps JSON Schema's.
         if (argument.minimum() != null) {
             declared.put("minimum", argument.minimum());

@@ -270,7 +270,8 @@ class VerbSurfaceVocabularyTest {
     private static java.util.List<ToolPayload> tools() {
         return McpTools.declared(named(ai.kumbuka.worklist.surface.ToolDescriptions.class),
             named(ai.kumbuka.worklist.surface.ArgumentDescriptions.class),
-            named(ai.kumbuka.worklist.surface.ValueDescriptions.class));
+            named(ai.kumbuka.worklist.surface.ValueDescriptions.class),
+            new CommunitySchemaAdditions());
     }
 
     private static <T> T named(Class<T> bundle) {

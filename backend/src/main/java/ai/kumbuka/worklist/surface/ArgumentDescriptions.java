@@ -88,6 +88,22 @@ public interface ArgumentDescriptions {
     @Message
     String versionFields();
 
+    /** What leads the types a build adds into the description of {@code fields} of {@code define}. */
+    @Message
+    String versionFieldsAddedTypes();
+
+    /** What leads the members a build adds into the description of {@code fields} of {@code define}. */
+    @Message
+    String versionFieldsAddedMembers();
+
+    /** The word for an added member the description calls required. */
+    @Message
+    String versionFieldsRequired();
+
+    /** The word for an added member the description calls optional. */
+    @Message
+    String versionFieldsOptional();
+
     @Message
     String idempotencyKey();
 

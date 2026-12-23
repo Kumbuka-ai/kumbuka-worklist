@@ -8,7 +8,9 @@
 package ai.kumbuka.worklist.adapter.rest;
 
 import ai.kumbuka.worklist.surface.DeclarationDocument;
+import ai.kumbuka.worklist.surface.SchemaAdditions;
 import io.quarkus.security.Authenticated;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
@@ -45,6 +47,9 @@ import java.util.Map;
 @Produces(MediaType.APPLICATION_JSON)
 public class DeclarationResource {
 
+    /** What the build adds to the declaration of {@code define} ({@link SchemaAdditions}). */
+    @Inject SchemaAdditions added;
+
     /**
      * The document as every answer is written. It carries no member without a
      * value, so the mapper, which leaves such a member out (C7.2), writes the
@@ -52,7 +57,7 @@ public class DeclarationResource {
      */
     @GET
     public Response declaration() {
-        Map<String, Object> document = DeclarationDocument.document();
+        Map<String, Object> document = DeclarationDocument.document(added);
         return Response.ok(document)
             .tag(new EntityTag(String.valueOf(document.get(DeclarationDocument.VERSION))))
             .build();

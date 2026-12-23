@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -171,7 +172,7 @@ class BootstrapScopeScriptIT {
         assertThat(run.getExitCode()).as("psql said:%n%s", run.getStderr()).isZero();
 
         types.define(scope, "feature", Schemas.version(Schemas.optional("note", "text")),
-            Acting.managingSchemas());
+            Set.of(), Acting.managingSchemas());
 
         Map<String, List<String>> declared = snapshot(scope);
         assertThat(declared.get("type_acts"))

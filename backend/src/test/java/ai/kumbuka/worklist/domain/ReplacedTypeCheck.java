@@ -22,9 +22,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * the refusal a test arms it with, or the community default's answer where
  * none is armed.
  *
- * <p>An alternative without a priority, enabled only by the profile of
- * {@link ReplaceablePartsIT}, so every other test of the suite meets the
- * community default (REA-0026 D26), as {@link CommunityDefaultsIT} holds.
+ * <p>An alternative without a priority, enabled by the profiles of {@link
+ * ReplaceablePartsIT} and {@link SchemaAdditionsIT}. A test whose profile
+ * enables no alternative of the type check meets the community default
+ * (REA-0026 D26), as {@link CommunityDefaultsIT} holds; the profile of
+ * {@link RecordTreeIT} enables a type check of its own, {@link
+ * RecordTypeCheck}.
  */
 @Alternative
 @ApplicationScoped

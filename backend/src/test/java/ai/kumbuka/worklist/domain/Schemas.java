@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -36,7 +37,7 @@ public final class Schemas {
                               Map<String, Object> version) {
         types.declare(scope, type, Acting.managingSchemas());
         int number = ((Number) types.define(scope, type, version,
-                Acting.managingSchemas()).answer().get("version"))
+                Set.of(), Acting.managingSchemas()).answer().get("version"))
             .intValue();
         types.activate(scope, type, number, true, Acting.managingSchemas());
         return number;

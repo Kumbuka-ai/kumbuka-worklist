@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
@@ -35,6 +36,9 @@ class SchemaFormParentTest {
 
     private static final String SENT = "zz_sent_name_4417";
 
+    /** The members the community build adds to an entry: none. */
+    private static final Set<String> NONE = Set.of();
+
     @Test
     void a_parent_is_read_as_the_position_of_an_earlier_entry() {
         SchemaDraft read = SchemaForm.read(version(
@@ -42,7 +46,7 @@ class SchemaFormParentTest {
             entry("label", "text", 0),
             entry("visits", "record", BigInteger.ONE),
             entry("day", "date", new BigDecimal("2")),
-            entry("note", "text", 0L)));
+            entry("note", "text", 0L)), NONE).draft();
 
         assertThat(read.schema()).extracting(SchemaDraft.Entry::parent)
             .containsExactly(null, 0, 1, 2, 0);
@@ -57,7 +61,7 @@ class SchemaFormParentTest {
         for (Object parent : refused) {
             WorklistException thrown = catchThrowableOfType(WorklistException.class, () ->
                 SchemaForm.read(version(entry("holder", "text", null), entry(SENT, "text",
-                    parent))));
+                    parent)), NONE));
             assertThat(thrown).as("parent %s", parent).isNotNull();
             assertThat(thrown.reason()).as("parent %s", parent)
                 .isEqualTo(WorklistException.Reason.ARGUMENT_INVALID);
@@ -80,7 +84,7 @@ class SchemaFormParentTest {
             WorklistException thrown = assertTimeoutPreemptively(Duration.ofSeconds(1), () ->
                 catchThrowableOfType(WorklistException.class, () ->
                     SchemaForm.read(version(entry("holder", "text", null), entry(SENT, "text",
-                        new BigDecimal(parent))))), "parent " + parent + " is read at once");
+                        new BigDecimal(parent))), NONE)), "parent " + parent + " is read at once");
             assertThat(thrown).as("parent %s", parent).isNotNull();
             assertThat(thrown.reason()).as("parent %s", parent)
                 .isEqualTo(WorklistException.Reason.ARGUMENT_INVALID);
@@ -89,7 +93,8 @@ class SchemaFormParentTest {
         }
 
         SchemaDraft read = SchemaForm.read(version(entry("site", "record", null),
-            entry("visits", "record", 0), entry("day", "date", new BigDecimal("1E+0"))));
+            entry("visits", "record", 0), entry("day", "date", new BigDecimal("1E+0"))), NONE)
+            .draft();
         assertThat(read.schema()).extracting(SchemaDraft.Entry::parent)
             .as("1E+0 at position 2 is the position 1").containsExactly(null, 0, 1);
     }
@@ -101,35 +106,42 @@ class SchemaFormParentTest {
             entry("contacts", "record", null),
             entry("name", "text", 1),
             entry("address", "record", 1),
-            entry("name", "text", 3)));
+            entry("name", "text", 3)), NONE).draft();
         assertThat(read.schema()).extracting(SchemaDraft.Entry::name)
             .as("one name under three parents, the top included")
             .containsExactly("name", "contacts", "name", "address", "name");
 
         WorklistException twice = catchThrowableOfType(WorklistException.class, () ->
             SchemaForm.read(version(entry("contacts", "record", null), entry("name", "text", 0),
-                entry("name", "text", 0))));
+                entry("name", "text", 0)), NONE));
         assertThat(twice.reason()).isEqualTo(WorklistException.Reason.ARGUMENT_INVALID);
         assertThat(twice.offenders()).as("the second name under the same parent")
             .containsExactly("fields.schema[2].name");
 
         WorklistException atTheTop = catchThrowableOfType(WorklistException.class, () ->
-            SchemaForm.read(version(entry("name", "text", null), entry("name", "text", null))));
+            SchemaForm.read(version(entry("name", "text", null), entry("name", "text", null)),
+                NONE));
         assertThat(atTheTop.offenders()).as("and at the top, as before")
             .containsExactly("fields.schema[1].name");
     }
 
+    /**
+     * The parent is refused by the community check and the unknown member by
+     * the core, which hands it to no check (REA-0019 D18); the answers of the
+     * community build are the same, in the same order.
+     */
     @Test
-    void the_community_check_refuses_a_parent_as_mistyped_and_an_unknown_member_as_undeclared() {
+    void the_community_build_refuses_a_parent_as_mistyped_and_an_unknown_member_as_undeclared() {
         Map<String, Object> unknown = entry("loose", "text", null);
         unknown.put(SENT, true);
-        SchemaDraft read = SchemaForm.read(version(
+        SchemaForm.Read read = SchemaForm.read(version(
             entry("holder", "text", null),
             entry("member", "text", 0),
             unknown,
-            entry("box", "record", null)));
+            entry("box", "record", null)), NONE);
 
-        assertThat(new CommunityControlFieldTypeCheck().definitionRefusals(read))
+        assertThat(read.refusals(new CommunityControlFieldTypeCheck()
+                .definitionRefusals(read.draft())))
             .as("in the order of the entries, each by its position and code")
             .extracting(refusal -> refusal.code() + " " + refusal.path())
             .containsExactly("CONTRACT_FIELD_MISTYPED fields.schema[1]",

@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -1325,7 +1326,7 @@ class ItemDomainIT {
         itemTypes.declare(SCOPE, type, Acting.managingSchemas());
 
         WorklistException refusal = catchWorklistException(() -> itemTypes.define(SCOPE, type,
-            Schemas.version(Schemas.optional("urgency", "colour")), Acting.managingSchemas()));
+            Schemas.version(Schemas.optional("urgency", "colour")), Set.of(), Acting.managingSchemas()));
 
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.CONTRACT_FIELD_MISTYPED);
         assertThat(refusal.offenders()).containsExactly("fields.schema[0]");
@@ -1517,7 +1518,7 @@ class ItemDomainIT {
         itemTypes.declare(SCOPE, type, Acting.managingSchemas());
         for (String name : List.of("two words", "  ", "1st")) {
             WorklistException refusal = catchWorklistException(() -> itemTypes.define(SCOPE, type,
-                Schemas.version(Schemas.optional(name, "text")), Acting.managingSchemas()));
+                Schemas.version(Schemas.optional(name, "text")), Set.of(), Acting.managingSchemas()));
             assertThat(refusal.reason()).as("'%s'", name)
                 .isEqualTo(WorklistException.Reason.ARGUMENT_INVALID);
             assertThat(refusal.offenders()).containsExactly("fields.schema[0].name");
@@ -1540,7 +1541,7 @@ class ItemDomainIT {
 
         int second = ((Number) itemTypes.define(SCOPE, type,
             Schemas.version(Schemas.optional("other", "text")),
-                    Acting.managingSchemas()).answer().get("version")).intValue();
+                    Set.of(), Acting.managingSchemas()).answer().get("version")).intValue();
         itemTypes.activate(SCOPE, type, second, true, Acting.managingSchemas());
 
         Map<String, Object> read = items.read(SCOPE, id);
@@ -1589,7 +1590,7 @@ class ItemDomainIT {
 
         WorklistException refusal = catchWorklistException(() -> itemTypes.define(SCOPE, type,
             Schemas.version(List.of(Schemas.field("size", "choice", false, false, "size")),
-                List.of(Schemas.enumeration("size", "M", "M"))), Acting.managingSchemas()));
+                List.of(Schemas.enumeration("size", "M", "M"))), Set.of(), Acting.managingSchemas()));
 
         assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.ARGUMENT_INVALID);
         assertThat(refusal.offenders()).containsExactly("fields.enumerations[0].values");
@@ -1603,7 +1604,7 @@ class ItemDomainIT {
 
         WorklistException refusal = catchWorklistException(() -> itemTypes.define(SCOPE, type,
             Schemas.version(List.of(Schemas.field("free", "text", false, false, "size")),
-                List.of(Schemas.enumeration("size", "S"))), Acting.managingSchemas()));
+                List.of(Schemas.enumeration("size", "S"))), Set.of(), Acting.managingSchemas()));
 
         assertThat(refusal.reason())
             .as("a free text draws its values from no declared set, so an enumeration "

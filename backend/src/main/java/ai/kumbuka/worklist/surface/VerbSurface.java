@@ -55,6 +55,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * The verbs, once.
@@ -174,6 +175,8 @@ public class VerbSurface {
     @Inject AddressRegistry addresses;
     @Inject ScopeEntrance entrance;
     @Inject ItemTypeService itemTypes;
+    /** What the build adds to an entry of {@code fields.schema}, which the form check takes. */
+    @Inject SchemaAdditions added;
 
     // ======================================================================
     // create — the collection form
@@ -1254,9 +1257,16 @@ public class VerbSurface {
         String named = requireText(TYPE, type);
         VerbInput.Fields version = required(fields, FIELDS);
         return schemaAnswer(logged(itemTypes.define(in.scopeId(), named, version.values(),
-                in.provenance()),
+                addedMembers(), in.provenance()),
             PlatformLog.TechnicalAddress::of,
             address -> PlatformLog.versionDefined(address, in.scope())));
+    }
+
+    /** The names of the members the build adds to an entry of {@code fields.schema}. */
+    private Set<String> addedMembers() {
+        return added.members().stream()
+            .map(SchemaAdditions.Member::name)
+            .collect(Collectors.toUnmodifiableSet());
     }
 
     /**

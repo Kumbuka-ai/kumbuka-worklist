@@ -33,8 +33,11 @@ import java.util.Set;
  * one parent, the top included, and in the grammar of the store, every
  * enumeration a choice names one the version declares. The type is read as
  * text: which types the build carries is the type check's (REA-0026 D26), and
- * so is whether a field may have a parent, and a member of a field beyond these
- * six, which the community build refuses. The schema holds at most {@link
+ * so is whether a field may have a parent. A member of a field beyond these
+ * six that the build adds is handed to the type check unread, under its
+ * declared name; one the build does not add is handed to none, and the core
+ * refuses its entry as {@code CONTRACT_FIELD_UNDECLARED} (REA-0019 D18,
+ * {@link Read#refusals}). The schema holds at most {@link
  * ItemTypeService#DECLARATION_BOUND} entries in every build, refused before
  * any entry is read. A version declares no activities, contracts or outcome
  * labels, and {@code fields} carries no other member.
@@ -56,8 +59,7 @@ final class SchemaForm {
     static final String VALUES = "values";
 
     private static final String FIELDS = Field.FIELDS_ARGUMENT + ".";
-    private static final Set<String> FIELD_MEMBERS = Set.of(NAME, TYPE, ENUMERATION, MANY,
-        REQUIRED, PARENT);
+    private static final Set<String> FIELD_MEMBERS = Set.copyOf(SchemaDraft.ENTRY_MEMBERS);
 
     /** The parent of a field at the top, for the names taken under it; no position takes it. */
     private static final int TOP = -1;
@@ -75,8 +77,9 @@ final class SchemaForm {
      *                           entry is read; {@code ARGUMENT_INVALID} for a
      *                           part of another form; {@code ARGUMENT_UNKNOWN} for a
      *                           member of {@code fields} the call does not declare
+     * @param added              the names of the members the build adds to an entry
      */
-    static SchemaDraft read(Map<String, Object> fields) {
+    static Read read(Map<String, Object> fields, Set<String> added) {
         for (String member : fields.keySet()) {
             if (!SCHEMA.equals(member) && !ENUMERATIONS.equals(member)) {
                 throw new WorklistException(WorklistException.Reason.ARGUMENT_UNKNOWN, List.of(),
@@ -99,19 +102,82 @@ final class SchemaForm {
         List<Map<?, ?>> entries = objects(FIELDS + SCHEMA, schema);
         Map<Integer, Set<String>> names = new HashMap<>();
         List<SchemaDraft.Entry> read = new ArrayList<>();
-        List<Map<String, Object>> added = new ArrayList<>();
+        List<Map<String, Object>> carried = new ArrayList<>();
+        List<Integer> undeclared = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
             Map<?, ?> entry = entries.get(i);
             read.add(entry(i, entry, declared, names));
-            Map<String, Object> beyond = new LinkedHashMap<>();
-            entry.forEach((member, value) -> {
-                if (value != null && !FIELD_MEMBERS.contains(String.valueOf(member))) {
-                    beyond.put(String.valueOf(member), value);
-                }
-            });
-            added.add(beyond);
+            carried.add(addedMembers(entry, added));
+            if (carriesUndeclared(entry, added)) {
+                undeclared.add(i);
+            }
         }
-        return new SchemaDraft(read, enumerations, added);
+        return new Read(new SchemaDraft(read, enumerations, carried), undeclared);
+    }
+
+    /** The members of an entry the build adds, sent with a value, by name and unread. */
+    private static Map<String, Object> addedMembers(Map<?, ?> entry, Set<String> added) {
+        Map<String, Object> members = new LinkedHashMap<>();
+        entry.forEach((member, value) -> {
+            if (value != null && added.contains(String.valueOf(member))) {
+                members.put(String.valueOf(member), value);
+            }
+        });
+        return members;
+    }
+
+    /**
+     * Whether an entry carries a member with a value that neither the core
+     * nor the build declares; a member given as {@code null} counts as not
+     * sent.
+     */
+    private static boolean carriesUndeclared(Map<?, ?> entry, Set<String> added) {
+        return entry.entrySet().stream().anyMatch(member -> member.getValue() != null
+            && !FIELD_MEMBERS.contains(String.valueOf(member.getKey()))
+            && !added.contains(String.valueOf(member.getKey())));
+    }
+
+    /**
+     * A version as the form check read it.
+     *
+     * @param draft      the version the type check is asked about
+     * @param undeclared the positions of the entries, in their order, that carried a
+     *                   member neither the core nor the build declares
+     */
+    record Read(SchemaDraft draft, List<Integer> undeclared) {
+
+        Read {
+            undeclared = List.copyOf(undeclared);
+        }
+
+        /**
+         * The refusals of the version: those the type check answered, in their
+         * order, and the core's {@code CONTRACT_FIELD_UNDECLARED} at each entry
+         * that carried a member nobody declares and that the check refuses
+         * nothing at, placed before the first refusal of the check at a later
+         * entry. The check's answer for an entry stands, so an entry refused
+         * for its type or its parent answers that refusal; and with the
+         * entries in their order, as the community check answers them, the
+         * first refusal is the one of the first entry refused, as the community
+         * check answered it when the member still reached it (REA-0019 D18).
+         */
+        List<DefinitionRefusal> refusals(List<DefinitionRefusal> checked) {
+            Set<Integer> refusedByTheCheck = new HashSet<>();
+            checked.forEach(refusal -> refusedByTheCheck.add(refusal.entry()));
+            List<DefinitionRefusal> refusals = new ArrayList<>(checked);
+            for (int entry : undeclared) {
+                if (refusedByTheCheck.contains(entry)) {
+                    continue;
+                }
+                int at = 0;
+                while (at < refusals.size() && refusals.get(at).entry() < entry) {
+                    at++;
+                }
+                refusals.add(at, new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_UNDECLARED,
+                    entry));
+            }
+            return List.copyOf(refusals);
+        }
     }
 
     /**

@@ -12,6 +12,7 @@ import ai.kumbuka.worklist.adapter.payload.SchemaValuePayload;
 import ai.kumbuka.worklist.adapter.payload.ToolPayload;
 import ai.kumbuka.worklist.surface.ArgumentDescriptions;
 import ai.kumbuka.worklist.surface.DeclarationDocument;
+import ai.kumbuka.worklist.surface.SchemaAdditions;
 import ai.kumbuka.worklist.surface.SurfaceDeclaration;
 import ai.kumbuka.worklist.surface.ToolDescriptions;
 import ai.kumbuka.worklist.surface.ValueDescriptions;
@@ -51,21 +52,24 @@ public final class McpTools {
     private McpTools() {
     }
 
-    /** The tools, in the order of the declaration. */
-    public static List<ToolPayload> declared() {
+    /**
+     * The tools, in the order of the declaration, with what the build adds to
+     * the declaration of {@code define} ({@link SchemaAdditions}).
+     */
+    public static List<ToolPayload> declared(SchemaAdditions added) {
         return declared(MessageBundles.get(ToolDescriptions.class),
             MessageBundles.get(ArgumentDescriptions.class),
-            MessageBundles.get(ValueDescriptions.class));
+            MessageBundles.get(ValueDescriptions.class), added);
     }
 
-    /** The tools, worded by the bundles given. */
+    /** The tools, worded by the bundles given, with the additions given. */
     public static List<ToolPayload> declared(ToolDescriptions tools,
                                              ArgumentDescriptions arguments,
-                                             ValueDescriptions values) {
+                                             ValueDescriptions values, SchemaAdditions added) {
         return SurfaceDeclaration.verbs().stream()
             .map(verb -> new ToolPayload(SurfaceDeclaration.call(verb),
                 verb.description().apply(tools),
-                schema(verb, arguments, values)))
+                schema(verb, arguments, values, added)))
             .toList();
     }
 
@@ -111,14 +115,14 @@ public final class McpTools {
      */
     private static SchemaPayload schema(SurfaceDeclaration.Verb verb,
                                         ArgumentDescriptions arguments,
-                                        ValueDescriptions values) {
+                                        ValueDescriptions values, SchemaAdditions added) {
         Map<String, SchemaPayload> properties = new LinkedHashMap<>();
         List<String> mandatory = new ArrayList<>();
         for (SurfaceDeclaration.Argument argument : verb.assistantArguments()) {
             String pattern = argument.pattern();
             if (pattern != null) {
-                properties.put(argument.name().name(), SchemaPayload.patterned(
-                    argument.type().json(), argument.description().apply(arguments), pattern));
+                properties.put(argument.name().name(), SchemaPayload.patterned(argument.type().json(),
+                    SurfaceDeclaration.describe(argument, arguments, added), pattern));
                 if (argument.required()) {
                     mandatory.add(argument.name().name());
                 }
@@ -129,7 +133,8 @@ public final class McpTools {
                     .map(v -> new SchemaValuePayload(v.name(), v.description().apply(values)))
                     .toList();
             properties.put(argument.name().name(), SchemaPayload.property(
-                argument.type().json(), argument.description().apply(arguments), closed,
+                argument.type().json(), SurfaceDeclaration.describe(argument, arguments, added),
+                closed,
                 argument.minimum(), argument.maximum()));
             if (argument.required()) {
                 mandatory.add(argument.name().name());

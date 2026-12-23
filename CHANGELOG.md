@@ -215,6 +215,26 @@ repository root for the full licence text.
   `FieldContract`, `FieldRefusal`, `ItemAct`, `SchemaDraft` and
   `TypedValue`. `WorklistPermission.SCHEMA_MANAGE` names the new permission.
 - **`AttributeDefinition` and `AttributeOption` are removed.**
+- **A build declares what it adds to `define`.** `SchemaAdditions` in
+  `ai.kumbuka.worklist.surface` is a public interface with the community
+  default `CommunitySchemaAdditions`, which adds nothing, and a build
+  replaces it with a CDI alternative with a priority. It declares the members
+  a build adds to an entry of `fields.schema` (name, JSON type, required or
+  not, description) and the field types it carries beyond the community
+  catalogue (name, description). The document of `GET /api/declaration`, the
+  start-up check, the MCP tool list and the form check of `define` all read
+  the one bean; the description of `fields` of `define` is the core's text
+  followed by the added types and members. An added member reaches the type
+  check unread under its name in `SchemaDraft.added`; a member neither the
+  core nor the build declares no longer reaches it, the core refuses its entry
+  as `CONTRACT_FIELD_UNDECLARED` at `fields.schema[<i>]`, the answer the
+  community type check gave, and the check's own refusal of an entry still
+  stands at that entry. Additions that repeat a core member, a community type
+  or themselves refuse the start. With the community default the version of
+  the declaration, and with it its canonical content, are the ones of the
+  community edition, and `define` answers an entry with a member nobody
+  declares as it did. `ItemTypeService.define` takes the names of the added
+  members.
 - **The type check hands over a tree.** `CheckedField` holds the value of a
   field as a `CheckedNode` -- a value, the members of a record by their
   declared names, or a list of nodes -- in place of a list of typed values;
