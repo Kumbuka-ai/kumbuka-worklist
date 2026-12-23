@@ -38,8 +38,10 @@ import java.util.Map;
  * first. In this service the refusals and the catalogue are one enum, so the
  * last condition cannot fail for the real document; it holds the projection of
  * the two to each other. {@code DeclarationGuardTest} observes each
- * check refusing, {@code SchemaAdditionsDeclarationTest} the refusal of the
- * additions.
+ * check refusing, {@code SchemaAdditionsDeclarationTest} the first stage
+ * refusing the additions it is handed. That the guard hands it the bean the
+ * build resolved, and so refuses the start, is held by the code of {@code
+ * onStart}; no test starts the service with refused additions.
  *
  * <p>That every served verb has a route and every route a declared verb is a
  * statement about the REST adapter and is checked by the route test of that
