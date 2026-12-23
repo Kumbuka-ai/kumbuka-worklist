@@ -11,9 +11,9 @@ repository root for the full licence text.
 
 ### Deployment
 
-- **A new store line, V1 to V6, in place of V1 to V37.** The migrations of
+- **A new store line, V1 to V7, in place of V1 to V37.** The migrations of
   the schema `worklist` start again on an empty schema:
-  `V1__schema_and_roles.sql` to `V6__schema_acts_and_act_provenance.sql`
+  `V1__schema_and_roles.sql` to `V7__member_keyed_parent_uniqueness.sql`
   replace the line `V1` to `V37` of 0.17.0, and nothing bridges the two. The
   new line carries every table, column, check, key, index, policy and grant
   of the old line in its end state, except the attribute declarations
@@ -49,6 +49,23 @@ repository root for the full licence text.
   writes no act. Additive: no column, table or check is dropped, renamed or
   narrowed, and every earlier row satisfies the new checks. No answer of the
   service changes.
+- **Store line V7.** `V7__member_keyed_parent_uniqueness.sql` drops the
+  two partial unique indexes `uq_item_field_list_element_choice_parent` and
+  `uq_item_field_list_element_ref_parent` and creates them again under the
+  same names with `member_field_id` in the key, right after
+  `parent_element_id`; predicates and the SHA-256 digest of the ref are
+  unchanged. A record can now hold two members with the same ref or the same
+  choice, where the write ended as a database error before; the community
+  edition takes no record, so none of its answers changes. The writer of a
+  tree gives every child of a list the member of the list, so a repetition
+  in a list stays refused; that a child fits its parent is kept by the writer,
+  not by the store. The new key is the old key with one column more, so every existing
+  row satisfies the new index. Dropping and creating the two indexes again is
+  an exception to the additive rule of the line, admitted for exactly this
+  case. The copy of the dispatch store line that the parity test compares
+  against stands at Kumbuka-ai/kumbuka-dispatch
+  e0788ffeffb013953e7708c1d8a28a22c3c86751 (V1 to V13), where V13 makes the
+  same change.
 - **The bootstrap script declares item types, not attributes.**
   `bootstrap-scope.sql` declares the item types `feature`, `bugfix`,
   `chore`, `test` and `doc`, each with version 1 of its schema in force and

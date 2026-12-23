@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The question is what the migration does to a store that holds rows, so the
  * store is built by the real migration chain with Flyway against a database of
  * this class's own, to V5, the rows are planted as the image before V6 writes
- * them, and the chain is then run to its end.
+ * them, and the chain is then run to V6.
  *
  * <p>The red probe: a V6 that drops or renames a column of {@code item_act} or
  * {@code type_schema_version}, or adds a NOT NULL column without a default,
@@ -83,7 +83,7 @@ class SchemaActMigrationIT {
         assertThat(actsBefore).as("the store of V5 holds an act").hasSize(1);
         assertThat(versionsBefore).as("and a version").hasSize(1);
 
-        migrate(url, "latest");
+        migrate(url, "6");
 
         assertThat(rows(url, "SELECT max(version::int)::text FROM "
             + "worklist.flyway_schema_history WHERE success AND version IS NOT NULL", null))

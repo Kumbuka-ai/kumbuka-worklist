@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *
  * <ul>
  *   <li>The store line {@code backend/src/main/resources/db/store} of
- *       Kumbuka-ai/kumbuka-dispatch at 5d46ad476c07309e742517a0f3456540653cdc27,
+ *       Kumbuka-ai/kumbuka-dispatch at e0788ffeffb013953e7708c1d8a28a22c3c86751,
  *       read by {@link StoreLineParityIT};</li>
  *   <li>V4 and V14 of {@code backend/src/main/resources/db/migration} of this
  *       repository at 7928de6cf7df59c33b970c89e103a127cdd2e9a5, the previous
@@ -72,6 +72,9 @@ class TemplateLinePinTest {
         DISPATCH_STORE.put("V10__lists_secret_ref_and_activation.sql",
             "d30d06badd3d4f0c9d5ea8680ed2681eb1013fa5");
         DISPATCH_STORE.put("V11__records_structure.sql", "3d6126e78b444aa03cafc6d4d57227b4a5ec99e8");
+        DISPATCH_STORE.put("V12__take_up_refused.sql", "f0c90e6292d0e90c8d3ba0bc8297a60339b32feb");
+        DISPATCH_STORE.put("V13__member_keyed_parent_uniqueness.sql",
+            "38e1307af9af07e2c8266cefd7793acd0a9f0c2f");
 
         PREVIOUS_LINE.put("V4__item_domain.sql", "acc6fea74d13085f5ee46fcc6da0670c2ae3d3e1");
         PREVIOUS_LINE.put("V14__attribute_type_text_list.sql",
