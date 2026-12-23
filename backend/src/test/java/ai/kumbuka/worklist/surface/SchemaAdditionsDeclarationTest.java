@@ -212,9 +212,11 @@ class SchemaAdditionsDeclarationTest {
     }
 
     /**
-     * A bundle that answers the text its file holds for a method without a
-     * placeholder, and the method's name for one with: the words of the
-     * additions are the file's, and the rest is shape.
+     * A bundle that answers, for the argument texts, the text {@code
+     * argument.properties} holds for a method without a placeholder, and the
+     * method's name for every other method, of this bundle and of the others:
+     * the words of the description of {@code fields} are the file's, and the
+     * rest is shape.
      */
     private static <T> T bundle(Class<T> type) {
         return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
