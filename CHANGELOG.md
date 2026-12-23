@@ -258,8 +258,10 @@ repository root for the full licence text.
   its elements are written and read as before. A filter by such a field is
   `ARGUMENT_INVALID` at `filter.fields.<name>` and a sort by it
   `SORT_UNDECLARED`, the answers a filter and a sort by a field without a
-  projection gave already. For the seven types no row and no answer changes.
-  No migration.
+  projection gave already. Before, the act that wrote the list of such a
+  field marked many was refused by the store's check of the projection and
+  answered as an internal failure. For the seven types no row and no answer
+  changes. No migration.
 - **The read filter is asked about undeclared draft values.**
   `ControlFieldReadFilter` has a second method, `answeredUndeclared(caller,
   name, value)`, asked for every value of a draft whose name the version in
