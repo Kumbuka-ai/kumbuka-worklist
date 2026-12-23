@@ -945,9 +945,16 @@ public final class SurfaceDeclaration {
      * by the name its version declares; {@code fields.<field>} and {@code
      * filter.fields.<field>}, the field a listing sorts or filters by
      * (REA-0019 D9); {@code fields.schema[<i>]} and
-     * {@code fields.enumerations[<i>]}, an entry by its position, with one of
-     * the members the entry declares. A refusal builds them from a declared
-     * name or a position alone, never from a name the caller sent.
+     * {@code fields.enumerations[<i>]}, an entry by its position, with at most
+     * one of the members of the core ({@code name}, {@code type}, {@code
+     * enumeration}, {@code many}, {@code required} and {@code parent} for an
+     * entry of the schema, {@code name} and {@code values} for an
+     * enumeration). A member a build adds to an entry ({@link SchemaAdditions})
+     * gets no path of its own: the form check hands it on unread, and a
+     * refusal of it is a refusal of the definition, which names the entry
+     * alone ({@link ai.kumbuka.worklist.domain.DefinitionRefusal}). A refusal
+     * builds them from a declared name or a position alone, never from a
+     * name the caller sent.
      */
     private static final List<java.util.regex.Pattern> ENTRY_PATHS = List.of(
             "fields\\.values\\.[a-z][a-z0-9_]{0,62}",

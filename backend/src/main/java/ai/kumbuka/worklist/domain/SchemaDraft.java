@@ -25,7 +25,9 @@ import java.util.Map;
  *                     core reads, by their declared names and unread; empty for an
  *                     entry that carries none, and for every entry in the community
  *                     build, which adds none. A member neither the core nor the
- *                     build declares is never among them: the core refuses it.
+ *                     build declares is never among them: its entry is refused,
+ *                     by the core or by the type check's own refusal of that
+ *                     entry.
  */
 public record SchemaDraft(List<Entry> schema, List<NamedValues> enumerations,
                           List<Map<String, Object>> added) {

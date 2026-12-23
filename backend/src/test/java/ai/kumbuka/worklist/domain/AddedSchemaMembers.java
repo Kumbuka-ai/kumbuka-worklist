@@ -19,9 +19,10 @@ import java.util.List;
  * the optional member {@code origin}, an object, and the type {@code tree},
  * neutral names no build carries.
  *
- * <p>An alternative without a priority, enabled only by the profile of
- * {@link SchemaAdditionsIT}, so every other test of the suite meets the
- * community default, which adds nothing.
+ * <p>An alternative without a priority, enabled by the profile of {@link
+ * SchemaAdditionsIT}. A test whose profile does not enable it meets the
+ * community default, which adds nothing, as {@link
+ * CommunitySchemaAdditionsIT} holds.
  */
 @Alternative
 @ApplicationScoped

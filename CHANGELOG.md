@@ -230,9 +230,11 @@ repository root for the full licence text.
   as `CONTRACT_FIELD_UNDECLARED` at `fields.schema[<i>]`, the answer the
   community type check gave, and the check's own refusal of an entry still
   stands at that entry. Additions that repeat a core member, a community type
-  or themselves refuse the start. With the community default the declaration
-  is unchanged, byte for byte, and so is every answer. `ItemTypeService.define`
-  takes the names of the added members.
+  or themselves refuse the start. With the community default the version of
+  the declaration, and with it its canonical content, are the ones of the
+  community edition, and `define` answers an entry with a member nobody
+  declares as it did. `ItemTypeService.define` takes the names of the added
+  members.
 - **The type check hands over a tree.** `CheckedField` holds the value of a
   field as a `CheckedNode` -- a value, the members of a record by their
   declared names, or a list of nodes -- in place of a list of typed values;

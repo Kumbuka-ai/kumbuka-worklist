@@ -36,8 +36,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * answers as it did before the build could (REA-0019 D18): the bean every
  * reader of the declaration is handed is {@link CommunitySchemaAdditions};
  * the document {@code GET /api/declaration} serves carries the version the
- * released document of the base, 0.20.0, carries, so not a byte of it moved;
- * the tool list describes {@code fields} of {@code define} as the document
+ * released document of the base, 0.20.0, carries, and as the version is the
+ * hash over the whole canonical content but the version itself ({@link
+ * ai.kumbuka.worklist.surface.DeclarationDocument}), the canonical content is
+ * unchanged; the tool list describes {@code fields} of {@code define} as the document
  * does; and {@code define} answers an entry with a member nobody declares as
  * it did -- {@code CONTRACT_FIELD_UNDECLARED} at the entry, and {@code
  * CONTRACT_FIELD_MISTYPED} where the entry is of the type record, in the order

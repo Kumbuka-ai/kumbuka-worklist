@@ -426,7 +426,7 @@ replaces with a CDI alternative with a priority:
 
 | Interface | Community default |
 |---|---|
-| `ControlFieldTypeCheck` | `CommunityControlFieldTypeCheck`: checks the values of every act that writes values -- the first act, an `update` of an open item or one in progress, a change of type -- and every `define` against the seven types above, lists of at most 1,000 elements, no `parent` on an entry, and no member a build adds to an entry (`SchemaAdditions`, below); a member nobody declares never reaches it, the core refuses it. A write into a draft does not pass through it. |
+| `ControlFieldTypeCheck` | `CommunityControlFieldTypeCheck`: checks the values of every act that writes values -- the first act, an `update` of an open item or one in progress, a change of type -- and every `define` against the seven types above, lists of at most 1,000 elements, no `parent` on an entry, and no member a build adds to an entry (`SchemaAdditions`, below); a member nobody declares never reaches it, and its entry is refused, by the core or by the check's own refusal of that entry. A write into a draft does not pass through it. |
 | `ControlFieldAdditionalStorage` | `CommunityControlFieldAdditionalStorage`: keeps nothing beyond the rows the service writes. |
 | `ControlFieldReadFilter` | `CommunityControlFieldReadFilter`: answers every value as it stands and lets every field be listed by. Every question is told the facts of the call (`CallerFacts`: the subject and the names of the rights the caller holds in the scope addressed, as the service established them for the permission check). `answered` is asked for every value under the declaration of its field; `answeredUndeclared`, with the name and the whole value, for a value of a draft whose name the version in force of the item's type does not declare at its top, and for every value of a draft without a type or whose type has no version in force; it answers the value or an empty `Optional`, which leaves the name out of `fields.values`. `listable` is asked by `query` of items, once per control field the call names under `filter` or in `sort` that a version declares at the top of its schema, with every such declaration, before a value, the cursor's filter, the sort or a row of the items is read; a field it refuses is `ROLE_INSUFFICIENT`. The service's own read of a draft at a submit and at a write is unfiltered. |
 
@@ -442,7 +442,8 @@ check of the declaration, the tool list of the MCP surface, and the form
 check of `define`. The description of `fields` of `define` is generated from
 the core's text followed by the added types and then the added members; the
 shape of the declaration does not change, and with the community default the
-document is the one of the community edition, byte for byte. An added member
+version of the document, and with it its canonical content, are the ones of
+the community edition. An added member
 that arrives is handed to the type check unread, under its declared name, in
 `SchemaDraft.added`; whether it is required, which values it takes and
 whether a field of an added type is taken are the type check's to decide. An

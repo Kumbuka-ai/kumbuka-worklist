@@ -47,8 +47,8 @@ import java.util.regex.Pattern;
  * are called at {@code define} as an act calls them (REA-0026 D26): the check
  * once, with the version as it was sent and the form check read it, before
  * anything is read or written, and never with a member of an entry that
- * neither the core nor the build declares, which the core refuses itself
- * (REA-0019 D18);
+ * neither the core nor the build declares: the core refuses that entry
+ * where the check refuses it for nothing else (REA-0019 D18);
  * the store once, after the version and its rows are written, in the same
  * transaction. The read filter is called at no {@code define}.
  *
