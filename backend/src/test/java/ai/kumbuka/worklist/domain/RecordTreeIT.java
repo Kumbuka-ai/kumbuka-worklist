@@ -591,9 +591,9 @@ class RecordTreeIT {
             .isEqualTo("SORT_UNDECLARED");
         assertThat(readFilter.listingCalls()).as("a member is asked nothing").isEmpty();
 
-        Response record = given().queryParam("filter.fields." + CONTACTS, "Ada")
+        Response atTheTop = given().queryParam("filter.fields." + CONTACTS, "Ada")
             .get(collection());
-        assertThat(record.jsonPath().getString("reason")).as(record.asString())
+        assertThat(atTheTop.jsonPath().getString("reason")).as(atTheTop.asString())
             .isEqualTo("ARGUMENT_INVALID");
         assertThat(readFilter.listingCalls())
             .as("RED STATE, observed: the record at the top is asked, then refused as before")
