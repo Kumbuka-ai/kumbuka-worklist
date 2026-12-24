@@ -115,7 +115,10 @@ public final class DeclarationDocument {
     /**
      * The content the version is taken over: everything but the version
      * itself, the shape version and the scheme included, worded by the bundles
-     * given, with the additions given.
+     * given, with the additions given: after the calls, the permissions the
+     * build checks without a call of its own under {@code permissions} and the
+     * forms it may answer in place of a value under {@code value_forms}, each
+     * only where the build names any (REA-0019 D19).
      */
     static Map<String, Object> content(ToolDescriptions tools, ArgumentDescriptions arguments,
                                        ValueDescriptions values, SchemaAdditions added) {
@@ -130,12 +133,31 @@ public final class DeclarationDocument {
         content.put(CALLS, SurfaceDeclaration.verbs().stream()
             .map(verb -> call(verb, tools, arguments, values, added))
             .toList());
+        // Only where the build names any: the community document stays as it is.
+        if (!added.permissions().isEmpty()) {
+            content.put("permissions", List.copyOf(added.permissions()));
+        }
+        if (!added.forms().isEmpty()) {
+            content.put("value_forms", forms(added.forms()));
+        }
         Properties messages = patterns(MESSAGE_BUNDLE);
         Properties remedies = patterns(REMEDY_BUNDLE);
         content.put(REASONS, Arrays.stream(RefusalCode.values())
             .map(code -> reason(code, messages, remedies))
             .toList());
         return content;
+    }
+
+    /** The forms a build may answer in place of a value, each with what it says. */
+    private static List<Map<String, Object>> forms(List<ValueForm> forms) {
+        List<Map<String, Object>> declared = new ArrayList<>();
+        for (ValueForm form : forms) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("form", form.form());
+            entry.put(DESCRIPTION, form.description());
+            declared.add(entry);
+        }
+        return List.copyOf(declared);
     }
 
     /**

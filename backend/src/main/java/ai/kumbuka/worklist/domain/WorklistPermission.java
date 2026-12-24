@@ -7,6 +7,8 @@
  */
 package ai.kumbuka.worklist.domain;
 
+import java.util.Set;
+
 /**
  * The permissions of this service, in the platform's catalogue spelling
  * {@code service.object.act}.
@@ -99,6 +101,15 @@ public final class WorklistPermission {
      * parameter {@code scope}.
      */
     public static final String SCOPE_ARGUMENT = "scope";
+
+    /**
+     * The core's catalogue: the twelve permissions above. A permission a
+     * build checks without a call of its own is never one of these
+     * (REA-0019 D19), which the start-up check of the declaration holds.
+     */
+    public static final Set<String> CATALOGUE = Set.of(VIEW_READ, ITEM_CREATE, ITEM_UPDATE,
+        ITEM_WITHDRAW, ITEM_CLAIM, ITEM_ACCEPT, ITEM_TAG, PLAN_CREATE, PLAN_UPDATE, PLAN_CLOSE,
+        VOCABULARY_MANAGE, SCHEMA_MANAGE);
 
     private WorklistPermission() {
         // Constants only; nothing to instantiate.

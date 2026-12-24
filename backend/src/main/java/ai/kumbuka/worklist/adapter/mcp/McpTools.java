@@ -9,13 +9,16 @@ package ai.kumbuka.worklist.adapter.mcp;
 
 import ai.kumbuka.worklist.adapter.payload.SchemaPayload;
 import ai.kumbuka.worklist.adapter.payload.SchemaValuePayload;
+import ai.kumbuka.worklist.adapter.payload.ToolListPayload;
 import ai.kumbuka.worklist.adapter.payload.ToolPayload;
+import ai.kumbuka.worklist.adapter.payload.ValueFormPayload;
 import ai.kumbuka.worklist.surface.ArgumentDescriptions;
 import ai.kumbuka.worklist.surface.DeclarationDocument;
 import ai.kumbuka.worklist.surface.SchemaAdditions;
 import ai.kumbuka.worklist.surface.SurfaceDeclaration;
 import ai.kumbuka.worklist.surface.ToolDescriptions;
 import ai.kumbuka.worklist.surface.ValueDescriptions;
+import ai.kumbuka.worklist.surface.ValueForm;
 import io.quarkus.qute.i18n.MessageBundles;
 
 import java.util.ArrayList;
@@ -50,6 +53,31 @@ public final class McpTools {
     private static final String PREFIX = DeclarationDocument.SCHEME + "_";
 
     private McpTools() {
+    }
+
+    /**
+     * The answer to {@code tools/list}: the tools ({@link
+     * #declared(SchemaAdditions)}), and, as the declaration document carries
+     * them, the permissions the build checks without a call of its own and the
+     * forms it may answer in place of a value, each only where the build names
+     * any ({@link SchemaAdditions#permissions()}, {@link SchemaAdditions#forms()}).
+     */
+    public static ToolListPayload listed(SchemaAdditions added) {
+        return listed(MessageBundles.get(ToolDescriptions.class),
+            MessageBundles.get(ArgumentDescriptions.class),
+            MessageBundles.get(ValueDescriptions.class), added);
+    }
+
+    /** The answer to {@code tools/list}, worded by the bundles given, with the additions given. */
+    public static ToolListPayload listed(ToolDescriptions tools, ArgumentDescriptions arguments,
+                                         ValueDescriptions values, SchemaAdditions added) {
+        List<String> permissions = added.permissions();
+        List<ValueForm> forms = added.forms();
+        return new ToolListPayload(declared(tools, arguments, values, added),
+            permissions.isEmpty() ? null : List.copyOf(permissions),
+            forms.isEmpty() ? null : forms.stream()
+                .map(form -> new ValueFormPayload(form.form(), form.description()))
+                .toList());
     }
 
     /**

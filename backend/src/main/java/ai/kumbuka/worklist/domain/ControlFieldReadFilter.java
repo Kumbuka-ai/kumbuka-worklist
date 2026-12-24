@@ -9,6 +9,7 @@ package ai.kumbuka.worklist.domain;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * The read filter of control field values, one of the three replaceable parts
@@ -17,11 +18,15 @@ import java.util.Optional;
  * by a CDI alternative with a priority.
  *
  * <p>Every question is told the facts of the call ({@link CallerFacts}) in
- * place of the subject alone (REA-0019 D15, D16).
+ * place of the subject alone (REA-0019 D15, D16), as the source of the facts
+ * of the build answers them for the scope of the call ({@link
+ * CallerFactsSource}, REA-0019 D19).
  *
  * <p>{@link #answered} is called for every control field value the service
  * answers under the declaration of its field, a single value and a whole list.
- * {@link #answeredUndeclared} is called for every value of a draft whose name
+ * {@link #answeredUndeclared(CallerFacts, UUID, Optional, String, Object)} is
+ * called, told the scope and the item type of the draft (REA-0019 D19), for
+ * every value of a draft whose name
  * the version in force of the item's type does not declare at the top of its
  * schema, and for every value of a draft whose item has no type or whose type
  * has no version in force (REA-0019 D16): a value a replaced filter hid under
@@ -65,6 +70,31 @@ public interface ControlFieldReadFilter {
      *         out of {@code fields.values}; never {@code null}
      */
     Optional<Object> answeredUndeclared(CallerFacts caller, String name, Object value);
+
+    /**
+     * Whether the caller sees a value of a draft that no field of the version
+     * in force declares, and as what, told the scope of the draft and, where
+     * the draft has one, its item type (REA-0019 D19). The service asks this
+     * form.
+     *
+     * <p>By default the answer of {@link #answeredUndeclared(CallerFacts,
+     * String, Object)}, so that a filter that overrides only that form keeps
+     * its answer.
+     *
+     * @param caller   the facts of the call, as {@link #answered} receives them
+     * @param scopeId  the technical identity of the scope of the draft
+     * @param itemType the technical identity of the item type of the draft; empty, never
+     *                 {@code null}, for a draft without a type
+     * @param name     the name the value stands under in the workspace of the draft
+     * @param value    the whole value, as written into the workspace
+     * @return the value to answer, or empty to withhold it: the name is then left
+     *         out of {@code fields.values}; never {@code null}
+     */
+    default Optional<Object> answeredUndeclared(CallerFacts caller, UUID scopeId,
+                                                Optional<Long> itemType, String name,
+                                                Object value) {
+        return answeredUndeclared(caller, name, value);
+    }
 
     /**
      * Whether the caller may list items by a control field: filter by its

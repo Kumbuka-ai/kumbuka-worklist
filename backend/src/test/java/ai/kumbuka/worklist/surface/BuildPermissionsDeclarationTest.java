@@ -66,7 +66,7 @@ class BuildPermissionsDeclarationTest {
 
     @Test
     void the_tool_list_carries_them_as_the_document_does() {
-        ToolListPayload listed = McpTools.listed(NAMED);
+        ToolListPayload listed = listed(NAMED);
 
         assertThat(listed.permissions())
             .isEqualTo(List.of("elsewhere.value.reveal", "elsewhere.value.trace"));
@@ -82,7 +82,7 @@ class BuildPermissionsDeclarationTest {
             .as("the same document as the community build's")
             .isEqualTo(community);
 
-        ToolListPayload listed = McpTools.listed(new CommunitySchemaAdditions());
+        ToolListPayload listed = listed(new CommunitySchemaAdditions());
         assertThat(listed.permissions()).isNull();
         assertThat(listed.valueForms()).isNull();
     }
@@ -163,6 +163,11 @@ class BuildPermissionsDeclarationTest {
     private static void requireServable(SchemaAdditions added) {
         SurfaceDeclaration.requireServable(bundle(ToolDescriptions.class),
             bundle(ArgumentDescriptions.class), added);
+    }
+
+    private static ToolListPayload listed(SchemaAdditions added) {
+        return McpTools.listed(bundle(ToolDescriptions.class),
+            bundle(ArgumentDescriptions.class), bundle(ValueDescriptions.class), added);
     }
 
     private static Map<String, Object> document(SchemaAdditions added) {

@@ -29,10 +29,16 @@ import java.util.Map;
  * stored tree against the declaration and fails loud on a row that does not
  * fit it, whatever a check admitted (REA-0019 D17).
  *
- * <p>It asks the check once for every {@code define}, with the version as the
- * caller sent it and the form check read it, before anything is written; it
- * raises the first refusal answered as the refusal of {@code define} and
- * writes the version when the list is empty. Writing the version stays with
+ * <p>It asks the check once for every {@code define}, through {@link
+ * #definitionRefusals(DefinedType, SchemaDraft)}, told the scope and the name
+ * of the type beside the version as the caller sent it and the form check read
+ * it, under the lock of the row of the type and before anything is written
+ * (REA-0019 D19): a check that compares earlier versions of the type sees
+ * every version committed before it, and two {@code define} of one type are
+ * asked one after the other. The check is asked for a name the scope declares
+ * no type of as well, which has no row to lock, and so without a lock. The service raises the first refusal answered as the
+ * refusal of {@code define}, before {@code ITEM_TYPE_UNKNOWN} for such a name,
+ * and writes the version when the list is empty. Writing the version stays with
  * the service. A version with more entries than {@link
  * ItemTypeService#DECLARATION_BOUND} is refused by the core before the check
  * is asked, and never reaches it: a check may refuse a version below that
@@ -81,4 +87,20 @@ public interface ControlFieldTypeCheck {
      * @param version the version as the caller sent it and the form check read it
      */
     List<DefinitionRefusal> definitionRefusals(SchemaDraft version);
+
+    /**
+     * The refusals of a version {@code define} would write, as {@link
+     * #definitionRefusals(SchemaDraft)} answers them, told the scope and the
+     * name of the type beside the version (REA-0019 D19). The service asks this
+     * form, under the lock of the row of the type where the scope declares it.
+     *
+     * <p>By default the answer of {@link #definitionRefusals(SchemaDraft)}, so
+     * that a check that overrides only that form keeps its answer.
+     *
+     * @param type    the item type the version is for, by its name, with its scope
+     * @param version the version, as {@link #definitionRefusals(SchemaDraft)} receives it
+     */
+    default List<DefinitionRefusal> definitionRefusals(DefinedType type, SchemaDraft version) {
+        return definitionRefusals(version);
+    }
 }
