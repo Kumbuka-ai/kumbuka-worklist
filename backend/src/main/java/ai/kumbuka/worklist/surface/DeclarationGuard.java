@@ -25,7 +25,9 @@ import java.util.Map;
  * differs exactly there.
  *
  * <p>Two stages. {@link SurfaceDeclaration#requireServable} checks the
- * additions of the build ({@link SchemaAdditions}: no added member named as a
+ * additions of the build ({@link SchemaAdditions}: no permission the build
+ * checks without a call of its own that is blank, of the core's catalogue or
+ * named twice, no added member named as a
  * member of the core or twice, no added type named as a community type or
  * twice), the verbs and the texts they are worded by; then the guard builds
  * the document {@code GET /api/declaration} serves, by the method the resource calls,

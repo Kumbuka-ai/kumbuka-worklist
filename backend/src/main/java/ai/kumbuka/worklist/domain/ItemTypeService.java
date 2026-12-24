@@ -45,8 +45,11 @@ import java.util.regex.Pattern;
  *
  * <p>The type check and the additional store, two of the replaceable parts,
  * are called at {@code define} as an act calls them (REA-0026 D26): the check
- * once, with the version as it was sent and the form check read it, before
- * anything is read or written, and never with a member of an entry that
+ * once, with the version as it was sent and the form check read it and told
+ * the scope and the name of the type, after the lock of the row of the type is
+ * taken where the scope declares the type and before the versions of the type
+ * are read or anything is written (REA-0019 D19), and never with a member of
+ * an entry that
  * neither the core nor the build declares: the core refuses that entry
  * where the check refuses it for nothing else (REA-0019 D18);
  * the store once, after the version and its rows are written, in the same
@@ -54,7 +57,8 @@ import java.util.regex.Pattern;
  *
  * <p>{@code define} and {@code activate} of one type are serialized by a lock
  * on the row of the type in their transaction, taken before the versions of
- * the type are read, as acts on one item are serialized on the row of the item
+ * the type are read and, at {@code define}, before the type check is asked, as
+ * acts on one item are serialized on the row of the item
  * (REA-0026 D12): two versions written at once take consecutive numbers, and
  * two activations at once leave one version in force, the one activated last.
  *
@@ -149,6 +153,15 @@ public class ItemTypeService {
      * item type, as a draft at the next number of the type, under the lock of
      * the type's row.
      *
+     * <p>The lock is taken first, without refusing a name the scope declares no
+     * type of; then the form of the version is read and the type check asked,
+     * told the scope and the name of the type ({@link
+     * ControlFieldTypeCheck#definitionRefusals(DefinedType, SchemaDraft)}); then
+     * the first refusal of either is raised, else {@code ITEM_TYPE_UNKNOWN} for
+     * an undeclared name, else the version is written (REA-0019 D19). The order
+     * of the refusals is the one {@code define} answered in before the check
+     * moved under the lock.
+     *
      * @param fields     the version as the call sent it under {@code fields}: its
      *                   schema and its enumerations ({@link SchemaForm})
      * @param added      the names of the members the build adds to an entry of the
@@ -168,14 +181,17 @@ public class ItemTypeService {
                                                                 Map<String, Object> fields,
                                                                 Set<String> added,
                                                                 Provenance provenance) {
+        Optional<ItemType> locked = store.lockTypeByName(scopeId, typeName);
         SchemaForm.Read read = SchemaForm.read(fields, added);
         SchemaDraft content = read.draft();
-        List<DefinitionRefusal> refusals = read.refusals(typeCheck.definitionRefusals(content));
+        List<DefinitionRefusal> refusals = read.refusals(
+            typeCheck.definitionRefusals(new DefinedType(scopeId, typeName), content));
         if (!refusals.isEmpty()) {
             DefinitionRefusal first = refusals.get(0);
             throw new WorklistException(first.code().reason(), List.of(first.path()));
         }
-        ItemType type = requireLockedType(scopeId, typeName);
+        ItemType type = locked.orElseThrow(() ->
+            new WorklistException(WorklistException.Reason.ITEM_TYPE_UNKNOWN));
         int number = store.versionsOf(scopeId, type.id).stream()
             .mapToInt(version -> version.version)
             .max()

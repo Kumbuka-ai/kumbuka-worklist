@@ -42,7 +42,8 @@ public record CallerFacts(String subject, Set<String> rights) {
      * addresses: their subject, and their permissions where their scopes name
      * that scope, none where they do not. Without established facts, as in a
      * call that passed no door, the subject given and no right: the facts come
-     * from that one source or from none.
+     * from that one source or from none. What the community source of the
+     * facts answers ({@link CommunityCallerFactsSource}, REA-0019 D19).
      *
      * @param established the facts of the call, where it carries any
      * @param subject     the calling subject, for a call without facts

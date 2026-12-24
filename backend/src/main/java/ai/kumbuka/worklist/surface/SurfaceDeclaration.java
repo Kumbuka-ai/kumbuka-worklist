@@ -16,6 +16,7 @@ import ai.kumbuka.worklist.domain.QuerySpec;
 import ai.kumbuka.worklist.domain.SchemaDraft;
 import ai.kumbuka.worklist.domain.Selector;
 import ai.kumbuka.worklist.domain.SortKey;
+import ai.kumbuka.worklist.domain.WorklistPermission;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -692,7 +693,10 @@ public final class SurfaceDeclaration {
      * refusal a call names that the catalogue lacks is one the
      * declaration promises and cannot word. That every code of the catalogue
      * can be worded is {@link RefusalCatalogueGuard}'s. Before them, the
-     * additions of the build are refused where they repeat a name ({@link
+     * permissions the build checks without a call of its own are refused where
+     * one is blank, of the core's catalogue or named twice ({@link
+     * #requireOwnPermissions}), and the
+     * additions of the build where they repeat a name ({@link
      * #requireDistinctAdditions}).
      *
      * <p>Takes the bundles, because the texts live there and not here: the
@@ -702,6 +706,7 @@ public final class SurfaceDeclaration {
      */
     public static void requireServable(ToolDescriptions tools, ArgumentDescriptions arguments,
                                        SchemaAdditions added) {
+        requireOwnPermissions(added.permissions());
         requireDistinctAdditions(added);
         requireDistinctNames(VERBS.stream().map(SurfaceDeclaration::call).toList());
         for (Verb verb : VERBS) {
@@ -734,6 +739,29 @@ public final class SurfaceDeclaration {
                 call + " names " + undeclared + " among its refusals, which the catalogue "
                     + "does not declare. A caller reads the reasons of the declaration to "
                     + "know what a refusal means; one it cannot find there means nothing.");
+        }
+    }
+
+    /**
+     * Refuses a permission a build checks without a call of its own
+     * (REA-0019 D19) that cannot be declared, naming it: one that is blank,
+     * one that names a permission of the core's catalogue ({@link
+     * WorklistPermission#CATALOGUE}), which the core's own role mapping
+     * grants, and one named before it.
+     *
+     * <p>Takes the names rather than the bean, so that each refusal can be
+     * observed against a name that breaks it, without the service.
+     */
+    public static void requireOwnPermissions(List<String> permissions) {
+        Set<String> seen = new LinkedHashSet<>();
+        for (String permission : permissions) {
+            if (permission.isBlank() || WorklistPermission.CATALOGUE.contains(permission)
+                    || !seen.add(permission)) {
+                throw new IllegalStateException("The build declares the permission '"
+                    + permission + "'. A permission a build checks without a call of its own "
+                    + "is one of its own, named once, never blank and never one of the core's "
+                    + "catalogue (REA-0019 D19).");
+            }
         }
     }
 

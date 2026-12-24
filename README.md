@@ -428,11 +428,24 @@ replaces with a CDI alternative with a priority:
 
 | Interface | Community default |
 |---|---|
-| `ControlFieldTypeCheck` | `CommunityControlFieldTypeCheck`: checks the values of every act that writes values -- the first act, an `update` of an open item or one in progress, a change of type -- and every `define` against the seven types above, lists of at most 1,000 elements, no `parent` on an entry, and no member a build adds to an entry (`SchemaAdditions`, below); a member nobody declares never reaches it, and its entry is refused, by the core or by the check's own refusal of that entry. A write into a draft does not pass through it. |
+| `ControlFieldTypeCheck` | `CommunityControlFieldTypeCheck`: checks the values of every act that writes values -- the first act, an `update` of an open item or one in progress, a change of type -- and every `define` against the seven types above, lists of at most 1,000 elements, no `parent` on an entry, and no member a build adds to an entry (`SchemaAdditions`, below); a member nobody declares never reaches it, and its entry is refused, by the core or by the check's own refusal of that entry. A write into a draft does not pass through it. `define` asks it told the technical identity of the scope and the name of the type (`definitionRefusals(DefinedType, SchemaDraft)`, which by default answers what `definitionRefusals(SchemaDraft)` answers): for a type the scope declares under the lock of the row of the type, and for a name it does not declare, which has no row to lock, without a lock; its first refusal comes before `ITEM_TYPE_UNKNOWN`. |
 | `ControlFieldAdditionalStorage` | `CommunityControlFieldAdditionalStorage`: keeps nothing beyond the rows the service writes. |
-| `ControlFieldReadFilter` | `CommunityControlFieldReadFilter`: answers every value as it stands and lets every field be listed by. Every question is told the facts of the call (`CallerFacts`: the subject and the names of the rights the caller holds in the scope addressed, as the service established them for the permission check). `answered` is asked for every value under the declaration of its field; `answeredUndeclared`, with the name and the whole value, for a value of a draft whose name the version in force of the item's type does not declare at its top, and for every value of a draft without a type or whose type has no version in force; it answers the value or an empty `Optional`, which leaves the name out of `fields.values`. `listable` is asked by `query` of items, once per control field the call names under `filter` or in `sort` that a version declares at the top of its schema, with every such declaration, before a value, the cursor's filter, the sort or a row of the items is read; a field it refuses is `ROLE_INSUFFICIENT`. The service's own read of a draft at a submit and at a write is unfiltered. |
+| `ControlFieldReadFilter` | `CommunityControlFieldReadFilter`: answers every value as it stands and lets every field be listed by. Every question is told the facts of the call (`CallerFacts`: the subject and the names of the rights the caller holds in the scope addressed, as `CallerFactsSource`, below, answers them). `answered` is asked for every value under the declaration of its field; `answeredUndeclared`, with the scope, the item type of the draft (an empty `Optional` without one), the name and the whole value, for a value of a draft whose name the version in force of the item's type does not declare at its top, and for every value of a draft without a type or whose type has no version in force; it answers the value or an empty `Optional`, which leaves the name out of `fields.values`. `listable` is asked by `query` of items, once per control field the call names under `filter` or in `sort` that a version declares at the top of its schema, with every such declaration, before a value, the cursor's filter, the sort or a row of the items is read; a field it refuses is `ROLE_INSUFFICIENT`. The service's own read of a draft at a submit and at a write is unfiltered. |
 
-A fourth part belongs to the surface: `SchemaAdditions` in
+Beside the read filter a build replaces, the same way, the source of the
+facts the filter is told: `CallerFactsSource` in `ai.kumbuka.worklist.domain`,
+with the community default `CommunityCallerFactsSource`, which answers the
+facts the service established for the call and decided its permission check
+on -- the subject, and the permissions where those facts name the scope, none
+where they do not; the subject alone, with no right, for a call without facts.
+A build may so name a right in the one scope it is granted in. The source is
+asked at most once per call and scope, when the core first asks the read
+filter a question in that scope, and not at all by a call that asks it none;
+an answer that is `null` or names another subject than the caller's fails the
+call as `UNEXPECTED_FAILURE`. The permission check of the doors does not read
+it.
+
+One more part belongs to the surface: `SchemaAdditions` in
 `ai.kumbuka.worklist.surface`, with the community default
 `CommunitySchemaAdditions`, which adds nothing, replaced the same way. It
 declares the members a build adds to an entry of `fields.schema` of `define`
@@ -442,16 +455,22 @@ its name and description). Every reader of the declaration is handed the one
 bean: the document of `GET /api/declaration` with its version, the start-up
 check of the declaration, the tool list of the MCP surface, and the form
 check of `define`. The description of `fields` of `define` is generated from
-the core's text followed by the added types and then the added members; the
-shape of the declaration does not change, and with the community default the
-version of the document, and with it its canonical content, are the ones of
-the community edition. An added member
+the core's text followed by the added types and then the added members. It
+declares as well the permissions the build checks without a call of its own
+(wire names, in their order) and the forms it may answer in place of a value
+(each the object answered and its description, `ValueForm`); the document
+carries them under `permissions` and `value_forms`, and the answer to
+`tools/list` alike, each only where the build names any. With the community
+default the version of the document, and with it its canonical content, are
+the ones of the community edition, and the tool list carries the tools alone. An added member
 that arrives is handed to the type check unread, under its declared name, in
 `SchemaDraft.added`; whether it is required, which values it takes and
 whether a field of an added type is taken are the type check's to decide. An
 added member named as one of the six members of the core or declared twice,
-and an added type named as one of the seven community types or declared
-twice, refuse the start of the service.
+an added type named as one of the seven community types or declared twice,
+and a permission that is blank, names a permission of the core's catalogue
+(`WorklistPermission.CATALOGUE`) or is declared twice refuse the start of the
+service.
 
 ## The administration surface
 

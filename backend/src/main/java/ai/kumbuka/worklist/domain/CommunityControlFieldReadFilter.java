@@ -15,7 +15,8 @@ import java.util.Optional;
 /**
  * The read filter of the community build: every value is answered as it
  * stands, a value of a draft no field in force declares included. The community build knows no protection class (ADR-0018/C12).
- * Every field may be listed by, and the facts of the call decide nothing here.
+ * Every field may be listed by, and the facts of the call decide nothing here,
+ * nor do the scope and the item type of a draft.
  */
 @ApplicationScoped
 public class CommunityControlFieldReadFilter implements ControlFieldReadFilter {

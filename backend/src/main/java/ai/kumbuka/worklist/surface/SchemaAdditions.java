@@ -48,8 +48,20 @@ import java.util.List;
  * repeats a community type or one declared before it, refuse the start of the
  * service.
  *
- * <p>The core names none of the members and none of the types a build adds
- * (ADR-0018/C12).
+ * <p><strong>Permissions and forms.</strong> A build names as well the
+ * permissions it checks without a call of its own ({@link #permissions()})
+ * and the forms it may answer in place of a value ({@link #forms()})
+ * (REA-0019 D19). The declaration document carries them under {@code
+ * permissions} and {@code value_forms}, and the answer to {@code tools/list}
+ * carries them alike, each only where the build names any: the community
+ * build names none, and its document and tool list stay as they are. A
+ * permission that is blank, names a permission of the core's catalogue
+ * ({@link ai.kumbuka.worklist.domain.WorklistPermission#CATALOGUE}) or is
+ * named twice refuses the start of the service. What a permission grants and
+ * when a form is answered is the build's own; the core checks neither.
+ *
+ * <p>The core names none of the members, none of the types, none of the
+ * permissions and none of the forms a build adds (ADR-0018/C12).
  */
 public interface SchemaAdditions {
 
@@ -58,6 +70,23 @@ public interface SchemaAdditions {
 
     /** The field types carried beyond the community catalogue, in their order. */
     List<FieldType> types();
+
+    /**
+     * The permissions the build checks without a call of its own, by their
+     * wire names, in their order; none where the build checks none
+     * (REA-0019 D19).
+     */
+    default List<String> permissions() {
+        return List.of();
+    }
+
+    /**
+     * The forms the build may answer in place of a value, in their order;
+     * none where the build answers every value as it is (REA-0019 D19).
+     */
+    default List<ValueForm> forms() {
+        return List.of();
+    }
 
     /**
      * One member a build adds to an entry of {@code fields.schema}.

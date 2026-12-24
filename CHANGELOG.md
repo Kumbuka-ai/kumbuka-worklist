@@ -298,6 +298,48 @@ repository root for the full licence text.
   reached from the top. Any other element stops the read as an internal
   error that names no value; nothing is skipped or repaired. Trees the core
   wrote read as before.
+- **The type check of `define` is asked under the lock of the type, told
+  the scope and the type.** `ItemTypeService.define` takes the lock of the
+  row of the item type first, without refusing a name the scope does not
+  declare, then reads the form of the version and asks the type check, so
+  that, for a type the scope declares, a check that compares earlier versions
+  of the type sees every version committed before it and two `define` of one
+  type are asked one after the other. A name the scope does not declare has
+  no row to lock; the check is asked for it as well, without a lock. `ControlFieldTypeCheck` has a second form,
+  `definitionRefusals(DefinedType, SchemaDraft)`, told the technical identity
+  of the scope and the name of the type (`DefinedType`), which the service
+  asks; by default it answers what `definitionRefusals(SchemaDraft)` answers,
+  so a check that overrides only that form keeps its answer. The order and the
+  content of every refusal stay: a refusal of the check still comes before
+  `ITEM_TYPE_UNKNOWN`. No community answer changes. No migration.
+- **A build names the permissions it checks and the forms it answers.**
+  `SchemaAdditions` has two more methods, `permissions()` (wire names, in
+  their order) and `forms()` (each a `ValueForm`: the object answered in
+  place of a value and its description), both empty by default. The document
+  of `GET /api/declaration` carries them under `permissions` and
+  `value_forms`, and the answer to `tools/list` alike, each only where the
+  build names any; the community document and tool list are unchanged. A
+  permission that is blank, names a permission of the core's catalogue
+  (`WorklistPermission.CATALOGUE`) or is named twice refuses the start. No
+  migration.
+- **The facts the read filter is told come from a replaceable source.**
+  `CallerFactsSource` in `ai.kumbuka.worklist.domain` is a public interface
+  with the community default `CommunityCallerFactsSource`, which answers what
+  `CallerFacts.of` answered; a build replaces it with a CDI alternative with a
+  priority, and may so name a right in the one scope it is granted in. The
+  source is asked at most once per call and scope (`CallerFactsOnce`), by a
+  listing of many items as by the read of one. An answer that is `null` or
+  names another subject than the caller's fails the call as
+  `UNEXPECTED_FAILURE`, carrying nothing of the answer. The permission check
+  of the doors does not read it. No community answer changes. No migration.
+- **The read filter is told the scope and the item type of an undeclared
+  draft value.** `ControlFieldReadFilter` has a second form of
+  `answeredUndeclared`, told the technical identity of the scope of the draft
+  and that of its item type, an empty `Optional` for a draft without one,
+  which the service asks; by default it answers what
+  `answeredUndeclared(caller, name, value)` answers, so a filter that
+  overrides only that form keeps its answer. The community filter still
+  withholds nothing. No migration.
 
 ### Documentation
 

@@ -13,7 +13,6 @@ import ai.kumbuka.worklist.tenancy.TenantBound;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -84,8 +83,7 @@ public class ControlFieldService {
     @Inject ControlFieldTypeCheck typeCheck;
     @Inject ControlFieldReadFilter readFilter;
     @Inject ControlFieldAdditionalStorage additionalStorage;
-    @Inject SecurityIdentity identity;
-    @Inject CurrentCallFacts call;
+    @Inject CallerFactsOnce facts;
     @Inject ObjectMapper json;
     @Inject Clock clock;
 
@@ -243,8 +241,10 @@ public class ControlFieldService {
      * through the filter as that field's ({@link ControlFieldReadFilter#answered}),
      * and one whose name it does not declare -- or every value, where the item
      * has no type or its type no version in force -- is asked of the filter by
-     * its name and whole value ({@link ControlFieldReadFilter#answeredUndeclared},
-     * REA-0019 D16), and left out where the filter withholds it. Otherwise the
+     * its name and whole value, told the scope of the item and its item type,
+     * empty where it has none ({@link ControlFieldReadFilter#answeredUndeclared(
+     * CallerFacts, UUID, Optional, String, Object)}, REA-0019 D16, D19), and
+     * left out where the filter withholds it. Otherwise the
      * value in force of every field of its version that an act wrote, each
      * passed through the filter whole: a list as its list, a field with members
      * as its records; an empty list in force answered as an empty list and a
@@ -256,7 +256,6 @@ public class ControlFieldService {
      */
     @Transactional
     public Map<String, Object> valuesOf(Item item) {
-        CallerFacts caller = callerFacts(item.scopeId);
         if (item.phase() == Phase.DRAFT) {
             Optional<DeclaredVersion> version = item.itemTypeId == null ? Optional.empty()
                 : types.inForce(types.type(item.itemTypeId));
@@ -264,8 +263,10 @@ public class ControlFieldService {
             draftValues(item).forEach((name, value) -> {
                 Optional<ControlField> field = version.flatMap(declared -> declared.field(name));
                 Optional<Object> shown = field.isPresent()
-                    ? Optional.of(readFilter.answered(field.get(), caller, value))
-                    : readFilter.answeredUndeclared(caller, name, value);
+                    ? Optional.of(readFilter.answered(field.get(), callerFacts(item.scopeId),
+                        value))
+                    : readFilter.answeredUndeclared(callerFacts(item.scopeId), item.scopeId,
+                        Optional.ofNullable(item.itemTypeId), name, value);
                 shown.ifPresent(answered -> answer.put(name, answered));
             });
             return answer;
@@ -278,7 +279,7 @@ public class ControlFieldService {
         Map<String, Object> answer = new LinkedHashMap<>();
         for (ControlField field : version.topFields()) {
             if (inForce.containsKey(field.id)) {
-                answer.put(field.name, readFilter.answered(field, caller,
+                answer.put(field.name, readFilter.answered(field, callerFacts(item.scopeId),
                     answered(version, inForce.get(field.id))));
             }
         }
@@ -287,15 +288,18 @@ public class ControlFieldService {
 
     /**
      * The facts of the call the read filter is told for a scope
-     * (REA-0019 D15, D16), from the facts of the call the service established
-     * ({@link CurrentCallFacts}), the source the permission check of the
-     * doors reads as well; the subject alone, with no right, for a call that
-     * carries none. The read filter's questions in the core take their facts
-     * from this method.
+     * (REA-0019 D15, D16, D19), as the source of the facts of the build
+     * answers them ({@link CallerFactsSource}), asked at most once per call
+     * and scope ({@link CallerFactsOnce}). Called where the filter is asked a
+     * question, so that a call that asks it none asks the source nothing.
+     * The community source answers from
+     * the facts of the call the service established ({@link CurrentCallFacts}),
+     * the source the permission check of the doors reads as well; the subject
+     * alone, with no right, for a call that carries none. The read filter's
+     * questions in the core take their facts from this method.
      */
     public CallerFacts callerFacts(UUID scopeId) {
-        return CallerFacts.of(call.find(),
-            identity.isAnonymous() ? "" : identity.getPrincipal().getName(), scopeId);
+        return facts.of(scopeId);
     }
 
     /**
@@ -358,20 +362,20 @@ public class ControlFieldService {
                     .stream().map(each -> FieldRefusal.VALUES + each.name).toList()));
         DeclaredVersion in = version.orElseThrow();
         List<Long> acts = store.actsOf(item.id);
-        CallerFacts caller = callerFacts(item.scopeId);
         List<HistoryEntry> entries = new ArrayList<>();
         if (in.heldAsList(declared)) {
             FieldTree tree = new FieldTree(in);
             for (ControlFieldRepository.WrittenBy<ItemFieldList> list
                     : store.listsWritten(item.id, declared.id, after, rows)) {
                 CheckedNode written = tree.read(declared, store.elementsOf(list.written().id));
-                entries.add(entry(list.act(), acts, readFilter.answered(declared, caller,
-                    answered(in, written))));
+                entries.add(entry(list.act(), acts, readFilter.answered(declared,
+                    callerFacts(item.scopeId), answered(in, written))));
             }
         } else {
             for (ControlFieldRepository.WrittenBy<FieldValue> value
                     : store.valuesWritten(item.id, declared.id, after, rows)) {
-                entries.add(entry(value.act(), acts, readFilter.answered(declared, caller,
+                entries.add(entry(value.act(), acts, readFilter.answered(declared,
+                    callerFacts(item.scopeId),
                     answered(in, new CheckedNode.Value(value.written().typed())))));
             }
         }
