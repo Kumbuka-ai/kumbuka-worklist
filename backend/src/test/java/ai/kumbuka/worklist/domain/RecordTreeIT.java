@@ -559,12 +559,15 @@ class RecordTreeIT {
         }
     }
 
-    /** A sort by a field with members is SORT_UNDECLARED. */
+    /**
+     * A sort by a field with members is SORT_UNDECLARED naming sort and the
+     * field: marked many, or projected in no version (REA-0027 D5).
+     */
     @Test
     void k5_a_sort_by_a_field_with_members_is_sort_undeclared() {
         Map<String, List<String>> offenders = Map.of(
             "fields." + CONTACTS, List.of("sort", "fields." + CONTACTS),
-            "fields." + SITE, List.of("sort"));
+            "fields." + SITE, List.of("sort", "fields." + SITE));
         offenders.forEach((sort, named) -> {
             Response refused = given().queryParam("sort", sort).get(collection());
             assertThat(refused.statusCode()).as(refused.asString()).isEqualTo(400);

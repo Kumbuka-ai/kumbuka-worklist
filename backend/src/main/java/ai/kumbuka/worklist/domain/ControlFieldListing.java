@@ -59,10 +59,14 @@ import java.util.UUID;
  * projected (REA-0027 D5), nor does a field of a type outside {@link
  * ControlField#PROJECTED_TYPES}, whose values are not projected either (D24,
  * D25); a sort by a field a version marks many is {@code SORT_UNDECLARED}
- * naming {@code sort} and the field, and a sort by a name declared with more
- * than one type, with a type that has no order, with members, with a type
- * outside the projected ones, or not at all, is {@code SORT_UNDECLARED}
- * naming {@code sort}. Between the first of these and the rest stands the
+ * naming {@code sort} and the field, and so is a sort by a field no version
+ * projects -- every version declares it with members or with a type outside
+ * the projected ones (D5, D24), however many types it is declared with --
+ * while a sort by a name projected by one version and not by another, by a
+ * name at least one version projects and that is declared with more than one
+ * type or with a type that has no order, or by a name declared not at all, is
+ * {@code SORT_UNDECLARED} naming {@code sort}. Between the first of these and
+ * the rest stands the
  * refusal of a field the read filter does not let the caller list by: {@code
  * ROLE_INSUFFICIENT}, below. None carries a value (DEC-0056/C21); nothing
  * here logs.
@@ -267,13 +271,21 @@ public class ControlFieldListing {
      *
      * @param admitted the declarations {@link #requireListable} read for this listing
      * @throws WorklistException {@code SORT_UNDECLARED} naming {@code sort} and
-     *         the field where a version marks it many (DEC-0060/C9), naming
-     *         {@code sort} alone for a name declared with two types, with a type
-     *         without an order, or not at all
+     *         the field where a version marks it many (DEC-0060/C9) and, after
+     *         that, where no version projects it, every declaration having
+     *         members or a type outside {@link ControlField#PROJECTED_TYPES}
+     *         (REA-0027 D5, D24); naming {@code sort} alone for a name one
+     *         version projects and another does not, for a name a version
+     *         projects that is declared with two types or with a type without
+     *         an order, and for a name declared not at all
      */
     public ItemRepository.SortedBy sortedBy(Admitted admitted, String name) {
         List<Declared> declared = admitted.declared.getOrDefault(name, List.of());
         if (declared.stream().anyMatch(one -> one.field().many)) {
+            throw new WorklistException(WorklistException.Reason.SORT_UNDECLARED,
+                List.of(SORT, PageCursor.FIELD_SORT + name));
+        }
+        if (!declared.isEmpty() && declared.stream().noneMatch(Declared::projected)) {
             throw new WorklistException(WorklistException.Reason.SORT_UNDECLARED,
                 List.of(SORT, PageCursor.FIELD_SORT + name));
         }

@@ -340,8 +340,10 @@ every item type of the scope, holds one value and all are of one of the types
 `number`, `date`, `choice` (in the order of its enumeration) and `boolean`.
 The items holding a value come first in either direction, the rest follow,
 and every sort ends with the item number. A sort by a field a version marks
-`many` is `SORT_UNDECLARED` naming `sort` and the field; any other sort the
-rule does not admit is `SORT_UNDECLARED` naming `sort`.
+`many`, or by a field no version projects (every version declares it with
+members or with a type outside `ControlField.PROJECTED_TYPES`, with one
+type or more), is `SORT_UNDECLARED` naming `sort` and the field; any other
+sort the rule does not admit is `SORT_UNDECLARED` naming `sort`.
 
 **The history.** `history` reads, under `worklist.view.read`, the acts that
 wrote one control field of an item: `GET /api/{scope}/item/{n}:history?field=<name>`,
