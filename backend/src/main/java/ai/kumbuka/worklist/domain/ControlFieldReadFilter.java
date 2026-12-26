@@ -31,9 +31,41 @@ import java.util.UUID;
  * schema, and for every value of a draft whose item has no type or whose type
  * has no version in force (REA-0019 D16): a value a replaced filter hid under
  * an earlier declaration must not come out unasked after a change of the type
- * or of the version in force. Neither is called at a {@code define}, nor where
- * the service reads a draft's workspace for itself, at a submit and at a write
- * of the workspace.
+ * or of the version in force. Neither is called at a {@code define}.
+ *
+ * <p>A write and a submit ask the same questions, with the same facts and the
+ * value in the same form as a read, so that they tell a caller nothing of a
+ * value the filter does not answer it whole (REA-0019 D21). A value is withheld
+ * where {@link #answered} answers it otherwise than as it is held, or {@link
+ * #answeredUndeclared(CallerFacts, UUID, Optional, String, Object)} leaves its
+ * name out. A write of a control field whose value held is withheld from the
+ * caller is refused with {@code ROLE_INSUFFICIENT}, naming the field and
+ * nothing of the value, unless it sends the field back in the form the filter
+ * answered, which counts as not named; a write of a draft value under a name
+ * no field declares is refused where the filter leaves the name out, whether a
+ * value is held under it or not. So a caller cannot overwrite a value withheld
+ * from it by an update, except one that changes the type of an open item,
+ * which compares nothing. A submit answers in this order (REA-0019 D22): a
+ * value of the draft under an undeclared name the filter answers the caller
+ * refuses with {@code CONTRACT_FIELD_UNDECLARED}; then the type check over the
+ * declared values, whose refusal at a field withheld from the caller is
+ * {@code CONTRACT_FIELD_MISTYPED} at that field, whatever the check found;
+ * then a value under an undeclared name the filter leaves out refuses with
+ * {@code CONTRACT_FIELD_MISTYPED} at {@code fields.values}, naming neither
+ * the name nor the value. The workspace a write merges into and a submit
+ * checks is still read unfiltered, so that a value the filter hides is never
+ * written back in its place.
+ *
+ * <p>Two duties of every implementation, which the service relies on: whether
+ * {@link #answeredUndeclared(CallerFacts, UUID, Optional, String, Object)}
+ * answers empty depends on the caller, the scope, the item type and the name,
+ * and not on the value, since at a write the service asks it with the value
+ * held or, where none is held, with the value sent, and a write of the name
+ * is to be answered alike in both cases; and no method changes the value it
+ * is handed. The service does not check the first. Of the second it does not
+ * check that the value stays unchanged either, but it holds the value it
+ * compares an answer with before it asks, so that a filter that changes the
+ * value it is handed does not make a withheld value count as answered whole.
  *
  * <p>{@link #listable} is called by {@code query} of items, once for every
  * control field the call names under {@code filter} or in {@code sort} that a
@@ -54,7 +86,7 @@ public interface ControlFieldReadFilter {
      * @param caller the facts of the call: its subject and the names of the rights it
      *               holds in the scope addressed
      * @param value  the value as it would be answered: of a field marked many the
-     *               whole list, in the order of its places
+     *               whole list, in the order of its places; not to be changed
      * @return the value to answer; never {@code null}
      */
     Object answered(ControlField field, CallerFacts caller, Object value);
@@ -65,7 +97,8 @@ public interface ControlFieldReadFilter {
      *
      * @param caller the facts of the call, as {@link #answered} receives them
      * @param name   the name the value stands under in the workspace of the draft
-     * @param value  the whole value, as written into the workspace
+     * @param value  the whole value, as written into the workspace; not to be
+     *               changed, and empty or not is not to depend on it
      * @return the value to answer, or empty to withhold it: the name is then left
      *         out of {@code fields.values}; never {@code null}
      */
@@ -86,7 +119,8 @@ public interface ControlFieldReadFilter {
      * @param itemType the technical identity of the item type of the draft; empty, never
      *                 {@code null}, for a draft without a type
      * @param name     the name the value stands under in the workspace of the draft
-     * @param value    the whole value, as written into the workspace
+     * @param value    the whole value, as written into the workspace; not to be
+     *                 changed, and empty or not is not to depend on it
      * @return the value to answer, or empty to withhold it: the name is then left
      *         out of {@code fields.values}; never {@code null}
      */

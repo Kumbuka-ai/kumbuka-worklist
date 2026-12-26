@@ -64,7 +64,7 @@ class SchemaAdditionsIT {
 
     /** The version of the community document at the base, which this build must not serve. */
     private static final String COMMUNITY_VERSION =
-        "sha256:e1b365891a12fe508d48ef423fdc30c5a719cabc6dcab38922a2f3015c424ce2";
+        "sha256:a2e4a43be9faffc268e77bc2a392cd32320685b22d66d4b8821bfb757eb88386";
 
     /** The profile that enables the added members and the recording type check. */
     public static class Added implements QuarkusTestProfile {

@@ -177,6 +177,38 @@ repository root for the full licence text.
   withholds it. The community filter answers every value as it is, so nothing
   changes in the community edition. A submit still writes the workspace as
   written.
+- **A write and a submit tell nothing of a value the read filter withholds.**
+  An `update` of a draft, an open item or one in progress that gives a control
+  field a value, where the read filter does not answer the caller the value
+  held whole, is refused with `ROLE_INSUFFICIENT` (403) at
+  `fields.values.<name>`, with a message and a remedy of their own and without
+  the value, whether the value sent equals the one held or not; nothing is
+  written. The field sent back in the form the read answered counts as not
+  named, so a read sent back is still taken and writes nothing. In a draft, a
+  value under a name no field declares is refused at `fields.values` alone
+  where the filter leaves the name out, whether a value is held under it or
+  not. The refusal comes after the token, the visibility and the state, and
+  before the type check of the values; it names the first name refused in the
+  order of the call. **A caller to whom a value is withheld cannot overwrite
+  it by an `update`, except one that changes the type of an open item**: that
+  change, which may carry values, stays as it was and compares nothing. The
+  type an `update` names is read for this as the write reads it: a name with
+  blanks around it is that type, and blank text names no type. A `submit`
+  answers in this order: a value of the draft under a name no field declares
+  that the read shows the caller is `CONTRACT_FIELD_UNDECLARED`, as before;
+  then the type check over the declared values, whose refusal at a field whose
+  value in the draft the filter withholds from the caller is
+  `CONTRACT_FIELD_MISTYPED` at that field, whatever the check found; then a
+  value under an undeclared name the read leaves out is
+  `CONTRACT_FIELD_MISTYPED` at `fields.values`, naming neither the name nor
+  the value, and the draft stays as it was. Before, that value answered
+  `CONTRACT_FIELD_UNDECLARED` ahead of every other fault. Each log line names
+  the same code as its answer.
+  Creating an item, an intake and a change of the type of an open item are
+  not affected. The community filter withholds nothing, so no answer of the
+  community edition changes. The declaration lists the new message beside the
+  code's own under `ROLE_INSUFFICIENT`, so the version of the declaration
+  document moves, in the community build as well.
 - **A listing by a control field asks the read filter first.** Before
   `query` of items reads a value, the filter of its cursor, its sort or a row,
   it asks the read filter whether the caller may list by each control field
@@ -279,6 +311,18 @@ repository root for the full licence text.
   to show or an empty `Optional` to withhold the name. A build that replaces
   the filter implements it; `CommunityControlFieldReadFilter` answers every
   value as it is.
+- **A write and a submit ask the read filter as a read does.** `answered`
+  and `answeredUndeclared` are asked at an `update` of control fields, at a
+  `submit` refused by the type check, and at a `submit` of a draft that
+  carries a value under a name no field declares, with the same facts and the
+  value in the same form as at a read; a value they answer otherwise than as
+  it is held, or a name `answeredUndeclared` leaves out, is withheld, and the
+  core refuses a write of it (see the changes on the wire). Two duties of an
+  implementation are now written on the interface, and the service does not
+  check them: whether `answeredUndeclared` answers empty does not depend on
+  the value, and neither method changes the value it is handed; the service
+  holds the value it compares with before it asks. The interface gains no
+  method; a filter that compiled before compiles as it is.
 - **The read filter is told the facts of the call, and asked about
   listings. This breaks a build that replaces the filter.** `answered` and
   `answeredUndeclared` take a `CallerFacts` in place of the subject as a
