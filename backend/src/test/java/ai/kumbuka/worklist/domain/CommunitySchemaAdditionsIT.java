@@ -52,8 +52,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * control field whose value the read filter withholds, which the declaration
  * lists under {@code ROLE_INSUFFICIENT} beside the code's own and the one of a
  * refused listing (REA-0019 D21); the literal is the version the community
- * build of that change served in its pull request check. Against the real database under the runtime
- * role; a refused call is held to write nothing.
+ * build of that change served in its pull request check. Against the real
+ * database under the runtime role; a refused call is held to write nothing.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)

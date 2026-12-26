@@ -47,9 +47,9 @@ public class WithheldReadFilter implements ControlFieldReadFilter {
         if ("secret".equals(field.name)) {
             return Map.of("held-back", "yes");
         }
-        if ("rec".equals(field.name) && value instanceof Map<?, ?> record
-                && record.containsKey("b")) {
-            Map<Object, Object> shown = new LinkedHashMap<>(record);
+        if ("rec".equals(field.name) && value instanceof Map<?, ?> members
+                && members.containsKey("b")) {
+            Map<Object, Object> shown = new LinkedHashMap<>(members);
             shown.put("b", Map.of("held-back", "yes"));
             return shown;
         }

@@ -199,7 +199,7 @@ class WithheldWriteIT {
             throws SQLException {
         for (Way way : Way.values()) {
             entitled();
-            Response item = calls.intake(GUARDED, values("secret", true, "rec", record("x", "y"),
+            Response item = calls.intake(GUARDED, values("secret", true, "rec", members("x", "y"),
                 "note", "n"));
             String stale = calls.state(item).token();
             taken(way, calls.write(way, item, stale, Map.of("values", Map.of("note", "m"))));
@@ -219,7 +219,7 @@ class WithheldWriteIT {
             assertThat(offenders(beforeTheCheck)).containsExactly("fields.values.secret");
 
             Map<String, Object> firstSent = refused(way, calls.write(way, item, before.token(),
-                Map.of("values", values("rec", record("x", "z"), "secret", false))));
+                Map.of("values", values("rec", members("x", "z"), "secret", false))));
             assertThat(firstSent.get("reason")).as("%s, rec before secret", way)
                 .isEqualTo("ROLE_INSUFFICIENT");
             assertThat(offenders(firstSent)).as("%s: the first name of the call", way)
@@ -238,7 +238,7 @@ class WithheldWriteIT {
     void r2_a_write_over_a_withheld_value_or_member_of_a_draft_is_refused() throws SQLException {
         for (Way way : Way.values()) {
             entitled();
-            Response draft = calls.draft(GUARDED, values("secret", true, "rec", record("x", "y")));
+            Response draft = calls.draft(GUARDED, values("secret", true, "rec", members("x", "y")));
             withheld();
             State before = calls.state(draft);
 
@@ -255,7 +255,7 @@ class WithheldWriteIT {
                 .isEqualTo(withoutReference(secrets.get(0)));
 
             List<Map<String, Object>> records = new ArrayList<>();
-            for (Object sent : List.of(record("x", "y"), record("x", "z"), Map.of("a", "x"))) {
+            for (Object sent : List.of(members("x", "y"), members("x", "z"), Map.of("a", "x"))) {
                 records.add(withoutReference(refused(way, calls.write(way, draft, before.token(),
                     Map.of("values", Map.of("rec", sent))))));
             }
@@ -270,7 +270,7 @@ class WithheldWriteIT {
             entitled();
             assertThat(calls.valuesOf(draft))
                 .as("%s: secret and b stand", way)
-                .isEqualTo(values("secret", true, "rec", record("x", "y")));
+                .isEqualTo(values("secret", true, "rec", members("x", "y")));
         }
     }
 
@@ -314,7 +314,7 @@ class WithheldWriteIT {
             for (boolean open : List.of(true, false)) {
                 String what = way + (open ? ", an open item" : ", a draft");
                 entitled();
-                Map<String, Object> held = values("secret", true, "rec", record("x", "y"),
+                Map<String, Object> held = values("secret", true, "rec", members("x", "y"),
                     "note", "n");
                 Response item = open ? calls.intake(GUARDED, held) : calls.draft(GUARDED, held);
                 withheld();
@@ -341,7 +341,7 @@ class WithheldWriteIT {
                 entitled();
                 assertThat(calls.valuesOf(item))
                     .as("%s: secret and b stand, note changed", what)
-                    .isEqualTo(values("secret", true, "rec", record("x", "y"), "note", "m"));
+                    .isEqualTo(values("secret", true, "rec", members("x", "y"), "note", "m"));
             }
         }
     }
@@ -472,7 +472,7 @@ class WithheldWriteIT {
             SurfaceFixture.ITEM_AUTHOR);
     }
 
-    private static Map<String, Object> record(String a, String b) {
+    private static Map<String, Object> members(String a, String b) {
         return values("a", a, "b", b);
     }
 }

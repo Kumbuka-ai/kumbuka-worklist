@@ -79,9 +79,10 @@ import java.util.function.Predicate;
  * form the filter answered, and the whole write is refused otherwise, without
  * comparing the value sent with the one held ({@link #unwithheld}); a caller
  * cannot overwrite a value withheld from it by an update, except one that
- * changes the type of an open item ({@link #retype}), which compares nothing. A submit whose check refuses a
- * field withheld from the caller answers {@code CONTRACT_FIELD_MISTYPED}
- * there, whatever the check found ({@link #firstAct}).
+ * changes the type of an open item ({@link #retype}), which compares
+ * nothing. A submit whose check refuses a field withheld from the caller
+ * answers {@code CONTRACT_FIELD_MISTYPED} there, whatever the check found
+ * ({@link #firstAct}).
  */
 @ApplicationScoped
 @TenantBound
@@ -197,11 +198,11 @@ public class ControlFieldService {
         Optional<DeclaredVersion> version = item.itemTypeId == null ? Optional.empty()
             : types.inForce(types.type(item.itemTypeId));
         item.typeSchemaVersionId = version.map(declared -> declared.version().id).orElse(null);
-        Predicate<String> withheld = kind != ItemAct.Kind.SUBMIT ? name -> false : name -> {
+        Predicate<String> withheld = kind == ItemAct.Kind.SUBMIT ? name -> {
             Object held = values.get(name);
             return held != null
                 && withheld(shownInDraft(item, version, item.itemTypeId, name, held));
-        };
+        } : name -> false;
         List<CheckedField> checked = check(version, values, Set.of(), address, withheld);
         if (version.isPresent()) {
             write(item, kind, version.get(), checked, provenance);
@@ -362,33 +363,15 @@ public class ControlFieldService {
         if (given.isEmpty()) {
             return given;
         }
-        Map<String, Object> kept = new LinkedHashMap<>();
         if (item.phase() == Phase.DRAFT) {
-            Optional<DeclaredVersion> version = draftVersion(itemTypeId);
-            Map<String, Object> held = draftValues(item);
-            for (Map.Entry<String, Object> sent : given.entrySet()) {
-                String name = sent.getKey();
-                Object holding = held.get(name);
-                boolean holds = holding != null;
-                boolean declared = version.flatMap(each -> each.field(name)).isPresent();
-                Object asked = holds ? holding : sent.getValue();
-                if (asked == null || sent.getValue() == null || (!holds && declared)) {
-                    kept.put(name, sent.getValue());
-                    continue;
-                }
-                Shown shown = shownInDraft(item, version, itemTypeId, name, asked);
-                if (shown.answer().isEmpty()) {
-                    throw WorklistException.writeRefused(Field.VALUES.path());
-                }
-                keep(kept, name, sent.getValue(), holds ? shown : null);
-            }
-            return kept;
+            return unwithheldInDraft(item, itemTypeId, given);
         }
         if (item.typeSchemaVersionId == null) {
             return given;
         }
         DeclaredVersion version = types.version(item.typeSchemaVersionId);
         Map<Long, CheckedNode> inForce = inForce(item, version);
+        Map<String, Object> kept = new LinkedHashMap<>();
         for (Map.Entry<String, Object> sent : given.entrySet()) {
             Optional<ControlField> field = version.field(sent.getKey());
             CheckedNode held = field.map(declared -> inForce.get(declared.id)).orElse(null);
@@ -396,6 +379,44 @@ public class ControlFieldService {
                 ? null : shownInForce(item, version, field.orElseThrow(), held));
         }
         return kept;
+    }
+
+    /** {@link #unwithheld} of a draft, against the workspace as written. */
+    private Map<String, Object> unwithheldInDraft(Item item, @Nullable Long itemTypeId,
+                                                  Map<String, Object> given) {
+        Optional<DeclaredVersion> version = draftVersion(itemTypeId);
+        Map<String, Object> held = draftValues(item);
+        Map<String, Object> kept = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> sent : given.entrySet()) {
+            keep(kept, sent.getKey(), sent.getValue(), heldInDraft(item, version, itemTypeId,
+                sent.getKey(), held.get(sent.getKey()), sent.getValue()));
+        }
+        return kept;
+    }
+
+    /**
+     * The value a draft holds under a name a write sends a value for, and the
+     * filter's answer of it; {@code null} where none is held, or where the
+     * write sends none.
+     *
+     * @throws WorklistException {@code WRITE_REFUSED} naming {@code fields.values}
+     *         for a name no field of the version declares that the filter leaves
+     *         out, asked with the value held, or with the value sent where none is
+     *         held
+     */
+    private @Nullable Shown heldInDraft(Item item, Optional<DeclaredVersion> version,
+                                        @Nullable Long itemTypeId, String name,
+                                        @Nullable Object holding, @Nullable Object sent) {
+        boolean declared = version.flatMap(each -> each.field(name)).isPresent();
+        Object asked = holding != null ? holding : sent;
+        if (sent == null || asked == null || (holding == null && declared)) {
+            return null;
+        }
+        Shown shown = shownInDraft(item, version, itemTypeId, name, asked);
+        if (shown.answer().isEmpty()) {
+            throw WorklistException.writeRefused(Field.VALUES.path());
+        }
+        return holding != null ? shown : null;
     }
 
     /**
