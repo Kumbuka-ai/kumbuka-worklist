@@ -14,6 +14,10 @@ import ai.kumbuka.worklist.surface.SchemaAdditions;
 import ai.kumbuka.worklist.surface.SurfaceFixture;
 import ai.kumbuka.worklist.tenancy.StoreRows;
 import ai.kumbuka.worklist.tenancy.SubstrateDatabaseResource;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -21,8 +25,13 @@ import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
+import org.erdtman.jcs.JsonCanonicalizer;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,15 +54,23 @@ import static org.assertj.core.api.Assertions.assertThat;
  * CONTRACT_FIELD_MISTYPED} where the entry is of the type record, in the order
  * of the entries.
  *
- * <p>The version is a literal. It was read from the declaration file published
- * for 0.20.0 ({@code ai.kumbuka:kumbuka-worklist:0.20.0:json:declaration}); a
- * later change of the declaration moves it, and that change writes the new
- * literal here with its reason. Moved by the message of a refused write of a
- * control field whose value the read filter withholds, which the declaration
- * lists under {@code ROLE_INSUFFICIENT} beside the code's own and the one of a
- * refused listing (REA-0019 D21); the literal is the version the community
- * build of that change served in its pull request check. Against the real
- * database under the runtime role; a refused call is held to write nothing.
+ * <p>Two versions are literals here. {@link #RELEASED_VERSION} was read from
+ * the declaration file published for 0.20.0 ({@code
+ * ai.kumbuka:kumbuka-worklist:0.20.0:json:declaration}). Since then the
+ * declaration lists one message more under {@code ROLE_INSUFFICIENT}, beside
+ * the code's own and the one of a refused listing: that of a refused write of
+ * a control field whose value the read filter withholds (REA-0019 D21),
+ * written word for word in {@link #ADDED_MESSAGE}. The independent check is
+ * that the document served, without its member {@code version} and without
+ * exactly that message, hashes to the released version, computed here with
+ * the canonical form of RFC 8785 from the published implementation and
+ * SHA-256, and not with the service's own code: so nothing else in the
+ * declaration moved. {@link #BASE_VERSION}, the version the document carries
+ * with the message, was taken from the version the community build of that
+ * change served in its pull request check; it comes from the artefact it
+ * checks and is kept only to report a later change of the declaration, which
+ * writes the new literal here with its reason. Against the real database
+ * under the runtime role; a refused call is held to write nothing.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -66,9 +83,20 @@ class CommunitySchemaAdditionsIT {
     /** A member no build declares, which no answer may carry. */
     private static final String STRAY = "zz_stray_member_5521";
 
+    /** The version of the declaration published for 0.20.0. */
+    private static final String RELEASED_VERSION =
+        "sha256:e1b365891a12fe508d48ef423fdc30c5a719cabc6dcab38922a2f3015c424ce2";
+
+    /** The one message added under {@code ROLE_INSUFFICIENT} since 0.20.0, word for word. */
+    private static final Map<String, String> ADDED_MESSAGE = Map.of(
+        "key", "writeRefused",
+        "template", "writing the control field under offenders is closed to the identity of "
+            + "this call.");
+
     /**
-     * The version of the document of the base: that of 0.20.0, moved by the
-     * message of a refused write under {@code ROLE_INSUFFICIENT}.
+     * The version of the document of the base as the build of this change
+     * served it: the released one, moved by {@link #ADDED_MESSAGE}. A reporter
+     * of change, not the independent check (see the class).
      */
     private static final String BASE_VERSION =
         "sha256:a2e4a43be9faffc268e77bc2a392cd32320685b22d66d4b8821bfb757eb88386";
@@ -118,6 +146,42 @@ class CommunitySchemaAdditionsIT {
                 + "'worklist_define' }.inputSchema.properties.fields.description"))
             .as("the tool list describes fields of define as the document does")
             .isEqualTo(fields);
+    }
+
+    @Test
+    void without_its_version_and_the_one_message_added_the_document_is_the_released_one()
+            throws Exception {
+        Response document = given().get("/api/declaration");
+        assertThat(document.statusCode()).as(document.asString()).isEqualTo(200);
+        ObjectMapper json = new ObjectMapper();
+        ObjectNode content = (ObjectNode) json.readTree(document.asString());
+        assertThat(content.remove("version")).as("the document carries a version").isNotNull();
+
+        List<ArrayNode> lists = new ArrayList<>();
+        for (JsonNode reason : content.withArray("reasons")) {
+            if ("ROLE_INSUFFICIENT".equals(reason.path("reason").asText())) {
+                lists.add((ArrayNode) reason.get("messages"));
+            }
+        }
+        assertThat(lists).as("one reason ROLE_INSUFFICIENT").hasSize(1);
+        ArrayNode messages = lists.get(0);
+        JsonNode added = json.valueToTree(ADDED_MESSAGE);
+        List<Integer> places = new ArrayList<>();
+        for (int i = 0; i < messages.size(); i++) {
+            if (messages.get(i).equals(added)) {
+                places.add(i);
+            }
+        }
+        assertThat(places).as("the message added stands in the document word for word, once")
+            .hasSize(1);
+        messages.remove(places.get(0));
+
+        String canonical = new JsonCanonicalizer(json.writeValueAsString(content))
+            .getEncodedString();
+        String version = "sha256:" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+            .digest(canonical.getBytes(StandardCharsets.UTF_8)));
+        assertThat(version).as("the rest of the document is the one published for 0.20.0")
+            .isEqualTo(RELEASED_VERSION);
     }
 
     @Test
