@@ -26,10 +26,10 @@ import java.util.UUID;
  * answers under the declaration of its field, a single value and a whole list.
  * {@link #answeredUndeclared(CallerFacts, UUID, Optional, String, Object)} is
  * called, told the scope and the item type of the draft (REA-0019 D19), for
- * every value of a draft whose name
+ * every value of a draft the service answers whose name
  * the version in force of the item's type does not declare at the top of its
- * schema, and for every value of a draft whose item has no type or whose type
- * has no version in force (REA-0019 D16): a value a replaced filter hid under
+ * schema, and for every value of a draft it answers whose item has no type or
+ * whose type has no version in force (REA-0019 D16): a value a replaced filter hid under
  * an earlier declaration must not come out unasked after a change of the type
  * or of the version in force. Neither is called at a {@code define}.
  *
@@ -45,14 +45,15 @@ import java.util.UUID;
  * no field declares is refused where the filter leaves the name out, whether a
  * value is held under it or not. So a caller cannot overwrite a value withheld
  * from it by an update, except one that changes the type of an open item,
- * which compares nothing. A submit answers in this order (REA-0019 D22): a
- * value of the draft under an undeclared name the filter answers the caller
- * refuses with {@code CONTRACT_FIELD_UNDECLARED}; then the type check over the
- * declared values, whose refusal at a field withheld from the caller is
+ * which compares nothing. A submit answers in this order (REA-0019 D22): it
+ * asks of the values of the draft under undeclared names one after another
+ * until the filter answers one, and a value answered refuses with {@code
+ * CONTRACT_FIELD_UNDECLARED}, the later ones unasked; then the type check over
+ * the declared values, whose refusal at a field withheld from the caller is
  * {@code CONTRACT_FIELD_MISTYPED} at that field, whatever the check found;
- * then a value under an undeclared name the filter leaves out refuses with
+ * then, where the filter left out every such value, the submit refuses with
  * {@code CONTRACT_FIELD_MISTYPED} at {@code fields.values}, naming neither
- * the name nor the value. The workspace a write merges into and a submit
+ * a name nor a value. The workspace a write merges into and a submit
  * checks is still read unfiltered, so that a value the filter hides is never
  * written back in its place.
  *
