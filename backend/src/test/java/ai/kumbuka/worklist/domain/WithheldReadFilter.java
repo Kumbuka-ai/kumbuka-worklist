@@ -25,6 +25,12 @@ import java.util.Optional;
  * name {@code gone}. A caller whose facts name the right is answered every
  * value as it stands.
  *
+ * <p>Where {@link #inPlace} is set, the filter writes the withheld form of
+ * {@code b} into the record it is handed and answers that record, in place of
+ * a copy: a filter that breaks the duty not to change the value given, for the
+ * probe that the service compares against the value as it held it before it
+ * asked (R10).
+ *
  * <p>The right is one the owner holds and an item author does not, so that
  * the two callers of the test differ by their roles alone; which right it is
  * decides nothing else.
@@ -39,6 +45,9 @@ public class WithheldReadFilter implements ControlFieldReadFilter {
     /** The right that lets a caller see every value. */
     static final String RIGHT = "worklist.schema.manage";
 
+    /** Whether the record handed in is changed and answered, in place of a copy. */
+    static volatile boolean inPlace;
+
     @Override
     public Object answered(ControlField field, CallerFacts caller, Object value) {
         if (caller.rights().contains(RIGHT)) {
@@ -49,6 +58,12 @@ public class WithheldReadFilter implements ControlFieldReadFilter {
         }
         if ("rec".equals(field.name) && value instanceof Map<?, ?> members
                 && members.containsKey("b")) {
+            if (inPlace) {
+                @SuppressWarnings("unchecked")
+                Map<Object, Object> handed = (Map<Object, Object>) members;
+                handed.put("b", Map.of("held-back", "yes"));
+                return handed;
+            }
             Map<Object, Object> shown = new LinkedHashMap<>(members);
             shown.put("b", Map.of("held-back", "yes"));
             return shown;

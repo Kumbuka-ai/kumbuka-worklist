@@ -58,10 +58,16 @@ final class ControlFieldCalls {
         return created;
     }
 
-    /** A draft of the type given with the values given. */
-    Response draft(String type, Map<String, Object> values) {
+    /** A draft of the type given with the values given; of no type where it is {@code null}. */
+    Response draft(@Nullable String type, Map<String, Object> values) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("title", "a draft");
+        if (type != null) {
+            body.put("type", type);
+        }
+        body.put("values", values);
         Response created = given().contentType(ContentType.JSON)
-            .body(Map.of("title", "a draft", "type", type, "values", values))
+            .body(body)
             .post(collection());
         assertThat(created.statusCode()).as(created.asString()).isEqualTo(201);
         return created;
@@ -101,6 +107,11 @@ final class ControlFieldCalls {
         }
         return Mcp.call("worklist_submit", Map.of("address", address(draft),
             "conflict_token", token));
+    }
+
+    /** The type the read of an item answers now; {@code null} for an item of no type. */
+    @Nullable String typeOf(Response item) {
+        return read(item).jsonPath().getString("fields.type");
     }
 
     /** The token, change time and number of acts of an item, read now. */

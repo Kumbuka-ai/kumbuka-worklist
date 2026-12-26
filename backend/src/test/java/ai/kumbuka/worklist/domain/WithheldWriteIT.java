@@ -79,6 +79,24 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       is answered the exact code.</li>
  *   <li>R6: the caller with the right: the same value written leaves token and
  *       acts, another writes, as before.</li>
+ *   <li>R8: a write of {@code secret} that names the type with blanks around
+ *       its name, as empty text or as blank text, in a draft and on an open
+ *       item, and in a draft of {@code loose} the type {@code guarded} with
+ *       blanks around it: each with the same and with another value
+ *       {@code ROLE_INSUFFICIENT} at {@code fields.values.secret}, both
+ *       answers equal but for the reference of the failure; token, {@code
+ *       changed_at}, type, value and the number of acts stay.</li>
+ *   <li>R9: the submit of pairs of drafts, one with and one without a value
+ *       under {@code gone}: beside a visible type error, beside a visible
+ *       undeclared value, and beside a withheld field the type check refuses,
+ *       both answer alike; with {@code gone} the only fault, of a type and of
+ *       no type, {@code CONTRACT_FIELD_MISTYPED} at {@code fields.values}, the
+ *       draft and its acts as they were, and answer and line name neither the
+ *       name nor the value of {@code gone}; the caller with the right is
+ *       answered {@code CONTRACT_FIELD_UNDECLARED} there.</li>
+ *   <li>R10: a filter that writes the withheld form into the record it is
+ *       handed and answers that record: a write of {@code rec} is refused as
+ *       in R2, in a draft and on an open item.</li>
  * </ul>
  *
  * <p>Each on REST and on MCP. Runs against a real PostgreSQL under the
@@ -120,6 +138,9 @@ class WithheldWriteIT {
 
     /** A value of another type than boolean, which no answer and no line may carry. */
     private static final String UNFIT = "zz-not-a-boolean-6131";
+
+    /** The value under the undeclared name {@code gone}, which no answer and no line may carry. */
+    private static final String GONE = "zz-gone-value-7731";
 
     /** Whether the types are in force, once for the class. */
     private static boolean staged;
@@ -454,6 +475,216 @@ class WithheldWriteIT {
             assertThat(after.acts()).isEqualTo(before.acts() + 1);
             assertThat(calls.valuesOf(item))
                 .isEqualTo(values("secret", false));
+        }
+    }
+
+    // ====================================================================
+    // R8: the type a write names
+    // ====================================================================
+
+    @Test
+    void r8_a_type_named_with_blanks_or_as_blank_text_is_read_as_the_write_reads_it()
+            throws SQLException {
+        for (Way way : Way.values()) {
+            for (boolean open : List.of(false, true)) {
+                for (String named : List.of(" " + GUARDED + " ", "", "   ")) {
+                    String what = way + (open ? ", an open item" : ", a draft") + ", type '"
+                        + named + "'";
+                    entitled();
+                    Map<String, Object> held = values("secret", true, "note", "n");
+                    Response item = open ? calls.intake(GUARDED, held)
+                        : calls.draft(GUARDED, held);
+                    withheld();
+                    refusedOverType(way, item, named, GUARDED, what);
+                    entitled();
+                    assertThat(calls.valuesOf(item)).as("%s: the value stands", what)
+                        .isEqualTo(values("secret", true, "note", "n"));
+                }
+            }
+            String what = way + ", a draft of loose, type ' " + GUARDED + " '";
+            entitled();
+            Response loose = calls.draft(LOOSE, values("secret", true, "note", "n"));
+            withheld();
+            refusedOverType(way, loose, " " + GUARDED + " ", LOOSE, what);
+            entitled();
+            assertThat(calls.valuesOf(loose)).as("%s: the value stands", what)
+                .isEqualTo(values("secret", true, "note", "n"));
+        }
+    }
+
+    /**
+     * A write of {@code secret} naming the type given, once with the value held
+     * and once with another: both refused alike, and nothing of the item moved.
+     */
+    private void refusedOverType(Way way, Response item, String named, String type,
+                                 String what) throws SQLException {
+        State before = calls.state(item);
+        Map<String, Object> same = refused(way, calls.write(way, item, before.token(),
+            values("type", named, "values", Map.of("secret", true))));
+        Map<String, Object> other = refused(way, calls.write(way, item, before.token(),
+            values("type", named, "values", Map.of("secret", false))));
+        assertThat(same.get("reason")).as("RED STATE expected before the build: the check "
+            + "is passed by. %s, the same value", what).isEqualTo("ROLE_INSUFFICIENT");
+        assertThat(same.get("message")).isEqualTo(WRITE_REFUSED);
+        assertThat(offenders(same)).as("%s", what).containsExactly("fields.values.secret");
+        assertThat(withoutReference(other)).as("%s: the other value answers alike", what)
+            .isEqualTo(withoutReference(same));
+        assertThat(calls.state(item)).as("%s: token, changed_at and acts stay", what)
+            .isEqualTo(before);
+        assertThat(calls.typeOf(item)).as("%s: the type stays", what).isEqualTo(type);
+    }
+
+    // ====================================================================
+    // R9: the submit beside a value left out
+    // ====================================================================
+
+    @Test
+    void r9_a_submit_answers_alike_with_and_without_a_value_the_read_leaves_out()
+            throws SQLException {
+        for (Way way : Way.values()) {
+            withheld();
+            Map<String, Object> typeError = submittedAlike(way, "beside a visible type error",
+                values("note", 5));
+            assertThat(typeError.get("reason")).as("RED STATE expected before the build: the "
+                + "draft with gone answers CONTRACT_FIELD_UNDECLARED. %s", way)
+                .isEqualTo("CONTRACT_FIELD_MISTYPED");
+            assertThat(offenders(typeError)).containsExactly("fields.values.note");
+
+            Map<String, Object> undeclared = submittedAlike(way,
+                "beside a visible undeclared value", values("stray", "s"));
+            assertThat(undeclared.get("reason")).as("%s", way)
+                .isEqualTo("CONTRACT_FIELD_UNDECLARED");
+            assertThat(offenders(undeclared)).containsExactlyInAnyOrder("fields.values.secret",
+                "fields.values.rec", "fields.values.note");
+
+            Map<String, Object> withheldField = submittedAlike(way,
+                "beside a withheld field the check refuses", values("secret", UNFIT));
+            assertThat(withheldField.get("reason")).as("RED STATE expected before the build: "
+                + "the draft with gone answers CONTRACT_FIELD_UNDECLARED. %s", way)
+                .isEqualTo("CONTRACT_FIELD_MISTYPED");
+            assertThat(offenders(withheldField)).containsExactly("fields.values.secret");
+        }
+    }
+
+    /**
+     * The submit of a draft of {@code guarded} with the values given and one
+     * with {@code gone} besides: both refused, alike but for the reference and
+     * the address, neither naming {@code gone}, and both drafts as they were.
+     *
+     * @return the refusal of the draft without {@code gone}
+     */
+    private Map<String, Object> submittedAlike(Way way, String beside,
+                                               Map<String, Object> visible)
+            throws SQLException {
+        String what = way + ", " + beside;
+        Map<String, Object> withGone = values("gone", GONE);
+        withGone.putAll(visible);
+        Response holding = calls.draft(GUARDED, withGone);
+        Response without = calls.draft(GUARDED, visible);
+        State holdingBefore = calls.state(holding);
+        State withoutBefore = calls.state(without);
+
+        Response onHolding = calls.submit(way, holding);
+        Map<String, Object> refusedWith = refused(way, onHolding);
+        Map<String, Object> refusedWithout = refused(way, calls.submit(way, without));
+        assertThat(withoutAddress(withoutReference(refusedWith)))
+            .as("RED STATE expected before the build: the draft with gone answers apart. %s",
+                what)
+            .isEqualTo(withoutAddress(withoutReference(refusedWithout)));
+        assertThat(onHolding.asString()).as("%s: nothing of gone", what)
+            .doesNotContain(GONE).doesNotContain("gone");
+        assertThat(calls.state(holding)).as("%s: the draft stays", what)
+            .isEqualTo(holdingBefore);
+        assertThat(calls.state(without)).as("%s: the draft stays", what)
+            .isEqualTo(withoutBefore);
+        return refusedWithout;
+    }
+
+    @Test
+    void r9_a_submit_whose_only_fault_is_a_value_the_read_leaves_out_answers_mistyped()
+            throws SQLException {
+        for (Way way : Way.values()) {
+            for (boolean typed : List.of(true, false)) {
+                String what = way + (typed ? ", a draft of guarded" : ", a draft of no type");
+                withheld();
+                Map<String, Object> held = typed ? values("gone", GONE, "note", "n")
+                    : values("gone", GONE);
+                Response draft = typed ? calls.draft(GUARDED, held) : calls.draft(null, held);
+                State before = calls.state(draft);
+
+                List<Response> submits = new ArrayList<>();
+                List<String> lines = LogLines.everyLine(SERVICE_CATEGORY,
+                    () -> submits.add(calls.submit(way, draft)));
+                Map<String, Object> refusal = refused(way, submits.get(0));
+                assertThat(refusal.get("reason")).as("RED STATE expected before the build: "
+                    + "CONTRACT_FIELD_UNDECLARED. %s", what).isEqualTo("CONTRACT_FIELD_MISTYPED");
+                assertThat(offenders(refusal)).as("%s", what).containsExactly("fields.values");
+                assertThat(submits.get(0).asString()).as("%s: nothing of gone", what)
+                    .doesNotContain(GONE).doesNotContain("gone");
+
+                List<String> refusals = lines.stream()
+                    .filter(line -> line.contains("domain refusal: ")).toList();
+                assertThat(refusals).as("%s: the line of the refusal", what).hasSize(1)
+                    .allMatch(line -> line.contains("CONTRACT_FIELD_MISTYPED"))
+                    .noneMatch(line -> line.contains("gone"));
+                assertThat(lines).as("%s: no line carries the value", what)
+                    .noneMatch(line -> line.contains(GONE));
+                assertThat(calls.state(draft)).as("%s: the draft stays, no act", what)
+                    .isEqualTo(before);
+
+                entitled();
+                Map<String, Object> exact = refused(way, calls.submit(way, draft));
+                assertThat(exact.get("reason")).as("%s: the caller with the right", what)
+                    .isEqualTo("CONTRACT_FIELD_UNDECLARED");
+                assertThat(calls.valuesOf(draft)).as("%s: the draft as it was", what)
+                    .isEqualTo(typed ? values("gone", GONE, "note", "n") : values("gone", GONE));
+                assertThat(calls.state(draft)).as("%s: still no act", what).isEqualTo(before);
+            }
+        }
+    }
+
+    // ====================================================================
+    // R10: a filter that changes the value it is handed
+    // ====================================================================
+
+    @Test
+    void r10_a_filter_that_changes_the_record_it_is_handed_does_not_pass_a_write()
+            throws SQLException {
+        try {
+            for (Way way : Way.values()) {
+                for (boolean open : List.of(false, true)) {
+                    String what = way + (open ? ", an open item" : ", a draft");
+                    WithheldReadFilter.inPlace = false;
+                    entitled();
+                    Map<String, Object> held = values("rec", members("x", "y"));
+                    Response item = open ? calls.intake(GUARDED, held)
+                        : calls.draft(GUARDED, held);
+                    withheld();
+                    WithheldReadFilter.inPlace = true;
+                    State before = calls.state(item);
+
+                    List<Map<String, Object>> records = new ArrayList<>();
+                    for (Object sent : List.of(members("x", "y"), members("x", "z"))) {
+                        records.add(withoutReference(refused(way, calls.write(way, item,
+                            before.token(), Map.of("values", Map.of("rec", sent))))));
+                    }
+                    assertThat(records.get(0).get("reason")).as("RED STATE expected before the "
+                        + "build: the write is taken. %s", what).isEqualTo("ROLE_INSUFFICIENT");
+                    assertThat(records.get(0).get("message")).isEqualTo(WRITE_REFUSED);
+                    assertThat(offenders(records.get(0))).containsExactly("fields.values.rec");
+                    assertThat(records.get(1)).as("%s: another b answers alike", what)
+                        .isEqualTo(records.get(0));
+                    assertThat(calls.state(item)).as("%s: token, changed_at and acts stay", what)
+                        .isEqualTo(before);
+
+                    WithheldReadFilter.inPlace = false;
+                    entitled();
+                    assertThat(calls.valuesOf(item)).as("%s: b stands", what)
+                        .isEqualTo(values("rec", members("x", "y")));
+                }
+            }
+        } finally {
+            WithheldReadFilter.inPlace = false;
         }
     }
 
