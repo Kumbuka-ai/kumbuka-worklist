@@ -65,10 +65,13 @@ import java.util.function.Predicate;
  *
  * A field the version does not declare refuses the whole act with
  * {@code CONTRACT_FIELD_UNDECLARED}, naming the fields the version declares,
- * since the name that arrived is the caller's; then the type check answers,
- * and its first refusal refuses the act. Every refusal names the field by
- * {@code fields.values.<field>} and the item by its address, and carries no
- * value (DEC-0056/C21). Nothing here logs.
+ * since the name that arrived is the caller's; then the type check answers
+ * over the declared fields, and its first refusal refuses the act. At a
+ * submit, an undeclared value of the draft the read filter leaves out of the
+ * caller's read comes last instead (see below). Every refusal names the field
+ * by {@code fields.values.<field>}, or {@code fields.values} alone, and the
+ * item by its address, and carries no value (DEC-0056/C21). Nothing here
+ * logs.
  *
  * <h2>A value the read filter withholds</h2>
  *
@@ -80,9 +83,14 @@ import java.util.function.Predicate;
  * comparing the value sent with the one held ({@link #unwithheld}); a caller
  * cannot overwrite a value withheld from it by an update, except one that
  * changes the type of an open item ({@link #retype}), which compares
- * nothing. A submit whose check refuses a field withheld from the caller
- * answers {@code CONTRACT_FIELD_MISTYPED} there, whatever the check found
- * ({@link #firstAct}).
+ * nothing. A submit answers in this order (REA-0019 D22, {@link #firstAct}):
+ * an undeclared value of the draft the read shows the caller refuses with
+ * {@code CONTRACT_FIELD_UNDECLARED}; then the type check over the declared
+ * values, whose refusal at a field withheld from the caller answers {@code
+ * CONTRACT_FIELD_MISTYPED} there, whatever the check found; then an
+ * undeclared value the read leaves out refuses with {@code
+ * CONTRACT_FIELD_MISTYPED} at {@code fields.values}, with neither its name
+ * nor its value, and the draft stays as it was.
  */
 @ApplicationScoped
 @TenantBound
@@ -177,12 +185,21 @@ public class ControlFieldService {
      * (TAR-0002/B23), takes no version and writes no act; a value given to it
      * is a field no version declares.
      *
-     * <p>At a submit, a refusal of the type check at a field whose value in the
-     * workspace the read filter withholds from the caller answers {@code
+     * <p>At a submit the refusals come in this order (REA-0019 D21, D22): a
+     * value under a name the version does not declare -- every value, where
+     * there is no version -- that the read shows the caller answers {@code
+     * CONTRACT_FIELD_UNDECLARED}; then the type check, told the declared
+     * values alone, and its refusal at a field whose value in the workspace
+     * the read filter withholds from the caller answers {@code
      * CONTRACT_FIELD_MISTYPED} at the field, whatever the check answered, so
-     * that the code tells nothing of the value (REA-0019 D21). That a submit
-     * is taken or refused still tells whether the draft fits the version. At
-     * an intake every value is the caller's own and the filter is not asked.
+     * that the code tells nothing of the value; then a value under an
+     * undeclared name the read leaves out answers {@code
+     * CONTRACT_FIELD_MISTYPED} at {@code fields.values}, naming neither, so
+     * that beside another fault the answer does not tell whether such a value
+     * is there. The filter is asked of an undeclared name only where the draft
+     * carries one. That a submit is taken or refused still tells whether the
+     * draft fits the version. At an intake every value is the caller's own and
+     * the filter is not asked.
      *
      * @param values     the values of the workspace at submit, or those the intake carries
      * @param provenance where the call comes from, as the surface derived it: its
@@ -198,12 +215,19 @@ public class ControlFieldService {
         Optional<DeclaredVersion> version = item.itemTypeId == null ? Optional.empty()
             : types.inForce(types.type(item.itemTypeId));
         item.typeSchemaVersionId = version.map(declared -> declared.version().id).orElse(null);
-        Predicate<String> withheld = kind == ItemAct.Kind.SUBMIT ? name -> {
+        boolean submit = kind == ItemAct.Kind.SUBMIT;
+        Predicate<String> withheld = submit ? name -> {
             Object held = values.get(name);
             return held != null
                 && withheld(shownInDraft(item, version, item.itemTypeId, name, held));
         } : name -> false;
-        List<CheckedField> checked = check(version, values, Set.of(), address, withheld);
+        Predicate<String> leftOut = submit
+            ? name -> shownInDraft(item, version, item.itemTypeId, name,
+                Objects.requireNonNull(values.get(name), "an undeclared name given holds a value"))
+                .answer().isEmpty()
+            : name -> false;
+        List<CheckedField> checked = check(version, values, Set.of(), address, withheld,
+            leftOut);
         if (version.isPresent()) {
             write(item, kind, version.get(), checked, provenance);
         }
@@ -229,7 +253,7 @@ public class ControlFieldService {
         Map<Long, CheckedNode> inForce = version.map(declared -> inForce(item, declared))
             .orElseGet(Map::of);
         List<CheckedField> checked = check(version, values, inForce.keySet(), address,
-            name -> false);
+            name -> false, name -> false);
         if (version.isEmpty() || checked.stream().allMatch(field -> unchanged(field, inForce))) {
             return false;
         }
@@ -257,7 +281,8 @@ public class ControlFieldService {
     public void retype(Item item, ItemType type, Map<String, Object> values,
                        Provenance provenance, String address) {
         Optional<DeclaredVersion> version = types.inForce(type);
-        List<CheckedField> checked = check(version, values, Set.of(), address, name -> false);
+        List<CheckedField> checked = check(version, values, Set.of(), address, name -> false,
+            name -> false);
         item.itemTypeId = type.id;
         item.typeSchemaVersionId = version.map(declared -> declared.version().id).orElse(null);
         if (version.isPresent()) {
@@ -439,11 +464,13 @@ public class ControlFieldService {
     }
 
     /**
-     * A value held, in the form a read answers it before the read filter, and
-     * what the filter answers the caller of it: empty where it leaves the name
-     * out.
+     * A value held, in the form a read answers it before the read filter, as a
+     * JSON tree taken before the filter is asked, so that a filter that
+     * changes the value it is handed does not change what its answer is
+     * compared with; and what the filter answers the caller of it: empty where
+     * it leaves the name out.
      */
-    private record Shown(Object held, Optional<Object> answer) {
+    private record Shown(JsonNode held, Optional<Object> answer) {
     }
 
     /**
@@ -452,7 +479,8 @@ public class ControlFieldService {
      * its name out.
      */
     private boolean withheld(Shown shown) {
-        return shown.answer().map(answer -> !alike(shown.held(), answer)).orElse(true);
+        return shown.answer().map(answer -> !shown.held().equals(ALIKE, json.valueToTree(answer)))
+            .orElse(true);
     }
 
     /**
@@ -468,11 +496,12 @@ public class ControlFieldService {
     private Shown shownInDraft(Item item, Optional<DeclaredVersion> version,
                                @Nullable Long itemTypeId, String name, Object value) {
         Optional<ControlField> field = version.flatMap(declared -> declared.field(name));
+        JsonNode held = json.valueToTree(value);
         Optional<Object> answer = field.isPresent()
             ? Optional.of(readFilter.answered(field.get(), callerFacts(item.scopeId), value))
             : readFilter.answeredUndeclared(callerFacts(item.scopeId), item.scopeId,
                 Optional.ofNullable(itemTypeId), name, value);
-        return new Shown(value, answer);
+        return new Shown(held, answer);
     }
 
     /**
@@ -483,7 +512,8 @@ public class ControlFieldService {
     private Shown shownInForce(Item item, DeclaredVersion version, ControlField field,
                                CheckedNode held) {
         Object value = answered(version, held);
-        return new Shown(value,
+        JsonNode taken = json.valueToTree(value);
+        return new Shown(taken,
             Optional.of(readFilter.answered(field, callerFacts(item.scopeId), value)));
     }
 
@@ -617,19 +647,31 @@ public class ControlFieldService {
      * The values given, checked against a version: the fields an act writes,
      * typed, in the order of the version.
      *
-     * @param inForce the fields of the version in force on the item before the act,
-     *                which a required field need not be named again for; a
-     *                required field the act names is required of it all the
-     *                same, so that a required list is not written empty
+     * <p>In this order (REA-0019 D21, D22): a value under a name the version
+     * does not declare that the read shows the caller refuses with {@code
+     * CONTRACT_FIELD_UNDECLARED}; then the type check answers over the declared
+     * values alone, and its first refusal refuses; then a value under an
+     * undeclared name the read leaves out refuses with {@code
+     * CONTRACT_FIELD_MISTYPED} at {@code fields.values}, naming neither the
+     * name nor the value. Without a version every value is undeclared and the
+     * type check is not asked.
+     *
+     * @param inForce  the fields of the version in force on the item before the act,
+     *                 which a required field need not be named again for; a
+     *                 required field the act names is required of it all the
+     *                 same, so that a required list is not written empty
      * @param withheld whether the read filter withholds the value given under a name
      *                 from the caller, asked only where the type check refuses: a
      *                 refusal at a withheld field answers {@code
      *                 CONTRACT_FIELD_MISTYPED} whatever the check answered, so that
      *                 the code tells nothing of the value (REA-0019 D21)
+     * @param leftOut  whether the read leaves out the value given under a name the
+     *                 version does not declare, asked only for such a name
      */
     private List<CheckedField> check(Optional<DeclaredVersion> version,
                                      Map<String, Object> given, Set<Long> inForce,
-                                     @Nullable String address, Predicate<String> withheld) {
+                                     @Nullable String address, Predicate<String> withheld,
+                                     Predicate<String> leftOut) {
         Map<String, Object> present = new LinkedHashMap<>();
         given.forEach((name, value) -> {
             if (value != null) {
@@ -638,18 +680,33 @@ public class ControlFieldService {
         });
         List<ControlField> fields = version.map(DeclaredVersion::topFields).orElseGet(List::of);
         Set<String> declared = Set.copyOf(fields.stream().map(field -> field.name).toList());
-        if (!declared.containsAll(present.keySet())) {
+        List<String> undeclared = present.keySet().stream()
+            .filter(name -> !declared.contains(name)).toList();
+        if (!undeclared.stream().allMatch(leftOut)) {
             throw WorklistException.contract(WorklistException.Reason.CONTRACT_FIELD_UNDECLARED,
                 fields.stream().map(field -> FieldRefusal.VALUES + field.name).toList(), address);
         }
-        if (version.isEmpty()) {
-            return List.of();
+        undeclared.forEach(present::remove);
+        List<CheckedField> checked = version.isEmpty() ? List.of()
+            : checkDeclared(version.get(), fields, present, inForce, address, withheld);
+        if (!undeclared.isEmpty()) {
+            throw WorklistException.contract(WorklistException.Reason.CONTRACT_FIELD_MISTYPED,
+                List.of(Field.VALUES.path()), address);
         }
+        return checked;
+    }
+
+    /** The declared values given, through the type check, which never sees another. */
+    private List<CheckedField> checkDeclared(DeclaredVersion version, List<ControlField> fields,
+                                             Map<String, Object> present, Set<Long> inForce,
+                                             @Nullable String address,
+                                             Predicate<String> withheld) {
+        Set<String> declared = Set.copyOf(fields.stream().map(field -> field.name).toList());
         List<FieldContract> contract = fields.stream()
             .map(field -> new FieldContract(field, field.required
                 && (!inForce.contains(field.id) || present.containsKey(field.name))))
             .toList();
-        List<FieldRefusal> refusals = typeCheck.refusals(version.get(), contract,
+        List<FieldRefusal> refusals = typeCheck.refusals(version, contract,
             Collections.unmodifiableMap(present));
         if (!refusals.isEmpty()) {
             FieldRefusal first = refusals.get(0);
@@ -665,7 +722,7 @@ public class ControlFieldService {
         for (ControlField field : fields) {
             Object value = present.get(field.name);
             if (value != null) {
-                checked.add(typeCheck.checked(version.get(), field, value));
+                checked.add(typeCheck.checked(version, field, value));
             }
         }
         return List.copyOf(checked);

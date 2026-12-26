@@ -938,9 +938,13 @@ public class ItemService {
      * (REA-0026 D11, D13): the item takes the version in force of its type,
      * and the act writes every field of its workspace, checked against that
      * version; a refusal of the check refuses the submit and leaves the draft
-     * as it was. A refusal at a field whose value the read filter withholds
+     * as it was. An undeclared value the read shows the caller answers {@code
+     * CONTRACT_FIELD_UNDECLARED} first; then the type check over the declared
+     * values, whose refusal at a field whose value the read filter withholds
      * from the caller answers {@code CONTRACT_FIELD_MISTYPED}, whatever the
-     * check found (REA-0019 D21).
+     * check found; then an undeclared value the read leaves out answers {@code
+     * CONTRACT_FIELD_MISTYPED} at {@code fields.values}, naming neither the name
+     * nor the value (REA-0019 D21, D22).
      *
      * @param actor where the call comes from, as the surface derived it: the
      *              provenance of the act
@@ -1561,20 +1565,26 @@ public class ItemService {
      * write. A change of the type of an open item compares nothing and is left
      * as it is ({@link ControlFieldService#retype}).
      *
-     * <p>A type or values in a form the write refuses are left to the refusal
-     * they meet in {@link #applyControlFields}, so that a call with several
-     * faults is answered as before.
+     * <p>The type is read as the write reads it ({@link #typeName}): a known
+     * name with blanks around it is that type, and blank text names none, so
+     * the item keeps its type for the check as for the write. A type that is
+     * no text or that the scope does not declare, and values in a form the
+     * write refuses, are left to the refusal they meet in {@link
+     * #applyControlFields}, so that a call with several faults is answered as
+     * before.
      */
     private Map<Field, Object> withoutWithheldValues(Item item, Map<Field, Object> given) {
         if (!(given.get(Field.VALUES) instanceof Map<?, ?>)) {
             return given;
         }
         Object typeGiven = given.get(Field.TYPE);
-        Optional<ItemType> type = typeGiven instanceof String name
-            ? types.typesIn(item.scopeId).stream().filter(each -> each.name.equals(name))
-                .findFirst()
-            : Optional.empty();
-        if (typeGiven != null && type.isEmpty()) {
+        if (typeGiven != null && !(typeGiven instanceof CharSequence)) {
+            return given;
+        }
+        Optional<String> typeName = typeName(typeGiven);
+        Optional<ItemType> type = typeName.flatMap(name -> types.typesIn(item.scopeId).stream()
+            .filter(each -> each.name.equals(name)).findFirst());
+        if (typeName.isPresent() && type.isEmpty()) {
             return given;
         }
         boolean retyped = type.isPresent() && !type.get().id.equals(item.itemTypeId);
@@ -1609,10 +1619,23 @@ public class ItemService {
      *                           declare
      */
     private Optional<ItemType> typeOf(UUID scopeId, @Nullable Object given) {
-        return ItemFields.text(Field.TYPE, given).map(name -> {
+        return typeName(given).map(name -> {
             ItemFields.refuseUuidShape(Field.TYPE.path(), name);
             return types.requireType(scopeId, name);
         });
+    }
+
+    /**
+     * The name of the item type a write gives under {@code fields.type}, as
+     * the write and the check of its values before it read it: the text with
+     * the blanks around it removed; empty where the write gives none or blank
+     * text, which names no type.
+     *
+     * @throws WorklistException {@code INVALID_VALUE} naming {@code fields.type}
+     *                           for a value that is no text
+     */
+    private static Optional<String> typeName(@Nullable Object given) {
+        return ItemFields.text(Field.TYPE, given);
     }
 
     private boolean applyOne(Item item, Map<String, Object> current, Field field,
