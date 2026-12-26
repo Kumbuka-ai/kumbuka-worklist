@@ -683,7 +683,9 @@ public class ItemService {
      * caller whole is refused with {@code ROLE_INSUFFICIENT}, naming the field
      * and nothing of the value, whether the value sent equals the one held or
      * not; the field sent back in the form the read answered counts as not
-     * named. A caller to whom a value is withheld cannot overwrite it. In a
+     * named. A caller to whom a value is withheld cannot overwrite it by an
+     * update, except one that changes the type of an open item, which compares
+     * nothing ({@link ControlFieldService#retype}). In a
      * draft, a value under a name no field declares is refused where the read
      * leaves the name out, held or not ({@link ControlFieldService#unwithheld}).
      *

@@ -44,7 +44,8 @@ import java.util.UUID;
  * answered, which counts as not named; a write of a draft value under a name
  * no field declares is refused where the filter leaves the name out, whether a
  * value is held under it or not. So a caller cannot overwrite a value withheld
- * from it. A submit whose check refuses a field withheld from the caller is
+ * from it by an update, except one that changes the type of an open item,
+ * which compares nothing. A submit whose check refuses a field withheld from the caller is
  * refused with {@code CONTRACT_FIELD_MISTYPED} at that field, whatever the
  * check found. The workspace a write merges into and a submit checks is still
  * read unfiltered, so that a value the filter hides is never written back in

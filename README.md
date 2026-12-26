@@ -327,7 +327,9 @@ form the read answered counts as not named. In a draft, a value under a name
 no field declares is refused at `fields.values` where the filter leaves the
 name out, held or not. The refusal comes after the token, the visibility and
 the state and before the type check, and nothing is written. A caller to whom
-a value is withheld cannot overwrite it. A `submit` whose type check refuses a
+a value is withheld cannot overwrite it by an `update`, except one that
+changes the type of an open item, which compares nothing and takes the values
+it names as before. A `submit` whose type check refuses a
 field withheld from the caller answers `CONTRACT_FIELD_MISTYPED` at that
 field, whatever the check found. With the community filter nothing is
 withheld.

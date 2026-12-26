@@ -40,9 +40,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * answer as they did before a write was held against what the filter
  * withholds (REA-0019 D21): the filter withholds nothing, so no write is
  * refused for it, and no refusal of a submit is told apart from the one the
- * type check answered. A caller holding the item roles alone -- the one the
- * filter of {@link WithheldWriteIT} withholds from -- writes and is answered
- * as the owner is.
+ * type check answered. Every call is made by a caller holding the item roles
+ * alone -- the one the filter of {@link WithheldWriteIT} withholds from.
  *
  * <ul>
  *   <li>The same value written again leaves token, change time and acts, in

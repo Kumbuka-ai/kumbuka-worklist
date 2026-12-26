@@ -78,7 +78,8 @@ import java.util.function.Predicate;
  * withheld from the caller is left out where the caller sends it back in the
  * form the filter answered, and the whole write is refused otherwise, without
  * comparing the value sent with the one held ({@link #unwithheld}); a caller
- * cannot overwrite a value withheld from it. A submit whose check refuses a
+ * cannot overwrite a value withheld from it by an update, except one that
+ * changes the type of an open item ({@link #retype}), which compares nothing. A submit whose check refuses a
  * field withheld from the caller answers {@code CONTRACT_FIELD_MISTYPED}
  * there, whatever the check found ({@link #firstAct}).
  */

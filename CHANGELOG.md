@@ -190,7 +190,8 @@ repository root for the full licence text.
   not. The refusal comes after the token, the visibility and the state, and
   before the type check of the values; it names the first name refused in the
   order of the call. **A caller to whom a value is withheld cannot overwrite
-  it.** A `submit` whose type check refuses a field whose value in the draft
+  it by an `update`, except one that changes the type of an open item**: that
+  change, which may carry values, stays as it was and compares nothing. A `submit` whose type check refuses a field whose value in the draft
   the filter withholds from the caller answers `CONTRACT_FIELD_MISTYPED` at
   that field, whatever the check found, and its log line names the same code.
   Creating an item, an intake and a change of the type of an open item are
