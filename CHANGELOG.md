@@ -197,7 +197,8 @@ repository root for the full licence text.
   Creating an item, an intake and a change of the type of an open item are
   not affected. The community filter withholds nothing, so no answer of the
   community edition changes. The declaration lists the new message beside the
-  code's own under `ROLE_INSUFFICIENT`.
+  code's own under `ROLE_INSUFFICIENT`, so the version of the declaration
+  document moves, in the community build as well.
 - **A listing by a control field asks the read filter first.** Before
   `query` of items reads a value, the filter of its cursor, its sort or a row,
   it asks the read filter whether the caller may list by each control field

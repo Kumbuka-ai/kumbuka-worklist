@@ -35,8 +35,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The community build adds nothing to the declaration of {@code define} and
  * answers as it did before the build could (REA-0019 D18): the bean every
  * reader of the declaration is handed is {@link CommunitySchemaAdditions};
- * the document {@code GET /api/declaration} serves carries the version the
- * released document of the base, 0.20.0, carries, and as the version is the
+ * the document {@code GET /api/declaration} serves carries the version of the
+ * document of the base, and as the version is the
  * hash over the whole canonical content but the version itself ({@link
  * ai.kumbuka.worklist.surface.DeclarationDocument}), the canonical content is
  * unchanged; the tool list describes {@code fields} of {@code define} as the document
@@ -45,10 +45,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * CONTRACT_FIELD_MISTYPED} where the entry is of the type record, in the order
  * of the entries.
  *
- * <p>The version is a literal, read from the declaration file published for
- * 0.20.0 ({@code ai.kumbuka:kumbuka-worklist:0.20.0:json:declaration}); a
+ * <p>The version is a literal. It was read from the declaration file published
+ * for 0.20.0 ({@code ai.kumbuka:kumbuka-worklist:0.20.0:json:declaration}); a
  * later change of the declaration moves it, and that change writes the new
- * literal here with its reason. Against the real database under the runtime
+ * literal here with its reason. Moved by the message of a refused write of a
+ * control field whose value the read filter withholds, which the declaration
+ * lists under {@code ROLE_INSUFFICIENT} beside the code's own and the one of a
+ * refused listing (REA-0019 D21); the literal is the version the community
+ * build of that change served in its pull request check. Against the real database under the runtime
  * role; a refused call is held to write nothing.
  */
 @QuarkusTest
@@ -62,9 +66,12 @@ class CommunitySchemaAdditionsIT {
     /** A member no build declares, which no answer may carry. */
     private static final String STRAY = "zz_stray_member_5521";
 
-    /** The version of the document published for 0.20.0, the base of this change. */
+    /**
+     * The version of the document of the base: that of 0.20.0, moved by the
+     * message of a refused write under {@code ROLE_INSUFFICIENT}.
+     */
     private static final String BASE_VERSION =
-        "sha256:e1b365891a12fe508d48ef423fdc30c5a719cabc6dcab38922a2f3015c424ce2";
+        "sha256:a2e4a43be9faffc268e77bc2a392cd32320685b22d66d4b8821bfb757eb88386";
 
     /** Whether the type is declared, once for the class. */
     private static boolean declared;
@@ -100,7 +107,7 @@ class CommunitySchemaAdditionsIT {
         assertThat(document.statusCode()).as(document.asString()).isEqualTo(200);
 
         assertThat(document.jsonPath().getString("version"))
-            .as("the version of the document published for 0.20.0")
+            .as("the version of the document of the base")
             .isEqualTo(BASE_VERSION);
         assertThat(document.header("ETag")).contains(BASE_VERSION);
 

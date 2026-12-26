@@ -29,15 +29,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Runs the service as built, without a profile, against a real
  * PostgreSQL under the runtime role. The version is the literal of the
- * document published for 0.20.0, which the community build serves unchanged.
+ * document published for 0.20.0, moved by the message of a refused write of a
+ * control field whose value the read filter withholds, listed under {@code
+ * ROLE_INSUFFICIENT} (REA-0019 D21): the document the community build serves
+ * unchanged by any build.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class CommunityBuildPermissionsIT {
 
-    /** The version of the document published for 0.20.0. */
+    /** The version of the document of 0.20.0, moved by the message of a refused write. */
     private static final String BASE_VERSION =
-        "sha256:e1b365891a12fe508d48ef423fdc30c5a719cabc6dcab38922a2f3015c424ce2";
+        "sha256:a2e4a43be9faffc268e77bc2a392cd32320685b22d66d4b8821bfb757eb88386";
 
     @Inject TestIdentityAssociation identity;
 
