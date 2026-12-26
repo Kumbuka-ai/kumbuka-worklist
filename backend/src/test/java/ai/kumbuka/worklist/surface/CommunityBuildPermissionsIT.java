@@ -32,7 +32,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * document published for 0.20.0, moved by the message of a refused write of a
  * control field whose value the read filter withholds, listed under {@code
  * ROLE_INSUFFICIENT} (REA-0019 D21): the document the community build serves
- * unchanged by any build.
+ * unchanged by any build. That moved literal was taken from the version the
+ * community build of that change served in its pull request check, so it
+ * only reports a later change of the declaration; the check that nothing but
+ * that message moved since 0.20.0 is {@code CommunitySchemaAdditionsIT}.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
