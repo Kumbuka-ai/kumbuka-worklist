@@ -317,6 +317,21 @@ where the filter withholds it. The community filter answers every value as
 it stands. Reading the
 control fields needs the read permission of the item, `worklist.view.read`.
 
+**A value the read filter withholds is not written.** A write and a submit
+ask the read filter as a read does, so that they tell a caller nothing of a
+value the filter does not answer it whole. An `update` that gives a control
+field a value, where the value held is withheld from the caller, is refused
+with `ROLE_INSUFFICIENT` at `fields.values.<name>`, without the value and
+whether or not the value sent equals the one held; the field sent back in the
+form the read answered counts as not named. In a draft, a value under a name
+no field declares is refused at `fields.values` where the filter leaves the
+name out, held or not. The refusal comes after the token, the visibility and
+the state and before the type check, and nothing is written. A caller to whom
+a value is withheld cannot overwrite it. A `submit` whose type check refuses a
+field withheld from the caller answers `CONTRACT_FIELD_MISTYPED` at that
+field, whatever the check found. With the community filter nothing is
+withheld.
+
 **Filtering.** A listing of items takes `fields.<name>` in its `filter`
 (`?filter.fields.<name>=<value>` on REST) with one value. The name is read on
 each item against the field of that name the item's version declares, and
@@ -430,7 +445,7 @@ replaces with a CDI alternative with a priority:
 |---|---|
 | `ControlFieldTypeCheck` | `CommunityControlFieldTypeCheck`: checks the values of every act that writes values -- the first act, an `update` of an open item or one in progress, a change of type -- and every `define` against the seven types above, lists of at most 1,000 elements, no `parent` on an entry, and no member a build adds to an entry (`SchemaAdditions`, below); a member nobody declares never reaches it, and its entry is refused, by the core or by the check's own refusal of that entry. A write into a draft does not pass through it. `define` asks it told the technical identity of the scope and the name of the type (`definitionRefusals(DefinedType, SchemaDraft)`, which by default answers what `definitionRefusals(SchemaDraft)` answers): for a type the scope declares under the lock of the row of the type, and for a name it does not declare, which has no row to lock, without a lock; its first refusal comes before `ITEM_TYPE_UNKNOWN`. |
 | `ControlFieldAdditionalStorage` | `CommunityControlFieldAdditionalStorage`: keeps nothing beyond the rows the service writes. |
-| `ControlFieldReadFilter` | `CommunityControlFieldReadFilter`: answers every value as it stands and lets every field be listed by. Every question is told the facts of the call (`CallerFacts`: the subject and the names of the rights the caller holds in the scope addressed, as `CallerFactsSource`, below, answers them). `answered` is asked for every value under the declaration of its field; `answeredUndeclared`, with the scope, the item type of the draft (an empty `Optional` without one), the name and the whole value, for a value of a draft whose name the version in force of the item's type does not declare at its top, and for every value of a draft without a type or whose type has no version in force; it answers the value or an empty `Optional`, which leaves the name out of `fields.values`. `listable` is asked by `query` of items, once per control field the call names under `filter` or in `sort` that a version declares at the top of its schema, with every such declaration, before a value, the cursor's filter, the sort or a row of the items is read; a field it refuses is `ROLE_INSUFFICIENT`. The service's own read of a draft at a submit and at a write is unfiltered. |
+| `ControlFieldReadFilter` | `CommunityControlFieldReadFilter`: answers every value as it stands and lets every field be listed by. Every question is told the facts of the call (`CallerFacts`: the subject and the names of the rights the caller holds in the scope addressed, as `CallerFactsSource`, below, answers them). `answered` is asked for every value under the declaration of its field; `answeredUndeclared`, with the scope, the item type of the draft (an empty `Optional` without one), the name and the whole value, for a value of a draft whose name the version in force of the item's type does not declare at its top, and for every value of a draft without a type or whose type has no version in force; it answers the value or an empty `Optional`, which leaves the name out of `fields.values`. `listable` is asked by `query` of items, once per control field the call names under `filter` or in `sort` that a version declares at the top of its schema, with every such declaration, before a value, the cursor's filter, the sort or a row of the items is read; a field it refuses is `ROLE_INSUFFICIENT`. An `update` of control fields and a `submit` refused by the type check ask `answered` and `answeredUndeclared` as a read does: a value answered otherwise than as it is held, or a name left out, is withheld, its write is refused with `ROLE_INSUFFICIENT` unless the field comes back in the form answered, and a refusal of the submit at it is `CONTRACT_FIELD_MISTYPED`. The workspace a write merges into and a submit checks is read unfiltered. |
 
 Beside the read filter a build replaces, the same way, the source of the
 facts the filter is told: `CallerFactsSource` in `ai.kumbuka.worklist.domain`,

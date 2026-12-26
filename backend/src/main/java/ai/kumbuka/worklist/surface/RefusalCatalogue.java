@@ -72,12 +72,15 @@ public final class RefusalCatalogue {
 
     /**
      * The domain reasons worded apart from their code: a listing by a control
-     * field the read filter refuses is {@code ROLE_INSUFFICIENT}, and its words
-     * say that listing by the field is closed to the identity of the call
-     * rather than that its roles grant other acts (REA-0019 D15).
+     * field the read filter refuses, and a write of a control field whose
+     * value the read filter withholds, are {@code ROLE_INSUFFICIENT}, and
+     * their words say that listing by or writing the field is closed to the
+     * identity of the call rather than that its roles grant other acts
+     * (REA-0019 D15, D21).
      */
     public static final Set<WorklistException.Reason> WORDED_APART =
-        Collections.unmodifiableSet(EnumSet.of(WorklistException.Reason.LISTING_REFUSED));
+        Collections.unmodifiableSet(EnumSet.of(WorklistException.Reason.LISTING_REFUSED,
+            WorklistException.Reason.WRITE_REFUSED));
 
     /** The message and the remedy of one code, joined as the wire carries them. */
     public static String message(RefusalCode code, Context context) {

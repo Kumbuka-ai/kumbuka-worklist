@@ -31,9 +31,24 @@ import java.util.UUID;
  * schema, and for every value of a draft whose item has no type or whose type
  * has no version in force (REA-0019 D16): a value a replaced filter hid under
  * an earlier declaration must not come out unasked after a change of the type
- * or of the version in force. Neither is called at a {@code define}, nor where
- * the service reads a draft's workspace for itself, at a submit and at a write
- * of the workspace.
+ * or of the version in force. Neither is called at a {@code define}.
+ *
+ * <p>A write and a submit ask the same questions, with the same facts and the
+ * value in the same form as a read, so that they tell a caller nothing of a
+ * value the filter does not answer it whole (REA-0019 D21). A value is withheld
+ * where {@link #answered} answers it otherwise than as it is held, or {@link
+ * #answeredUndeclared(CallerFacts, UUID, Optional, String, Object)} leaves its
+ * name out. A write of a control field whose value held is withheld from the
+ * caller is refused with {@code ROLE_INSUFFICIENT}, naming the field and
+ * nothing of the value, unless it sends the field back in the form the filter
+ * answered, which counts as not named; a write of a draft value under a name
+ * no field declares is refused where the filter leaves the name out, whether a
+ * value is held under it or not. So a caller cannot overwrite a value withheld
+ * from it. A submit whose check refuses a field withheld from the caller is
+ * refused with {@code CONTRACT_FIELD_MISTYPED} at that field, whatever the
+ * check found. The workspace a write merges into and a submit checks is still
+ * read unfiltered, so that a value the filter hides is never written back in
+ * its place.
  *
  * <p>{@link #listable} is called by {@code query} of items, once for every
  * control field the call names under {@code filter} or in {@code sort} that a

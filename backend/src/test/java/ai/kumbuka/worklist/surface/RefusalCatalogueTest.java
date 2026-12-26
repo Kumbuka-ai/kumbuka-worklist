@@ -62,11 +62,13 @@ class RefusalCatalogueTest {
     }
 
     @Test
-    void a_refused_listing_is_worded_apart_under_role_insufficient() {
+    void a_refused_listing_and_a_refused_write_are_worded_apart_under_role_insufficient() {
         assertThat(RefusalCode.of(WorklistException.Reason.LISTING_REFUSED))
             .isEqualTo(RefusalCode.ROLE_INSUFFICIENT);
+        assertThat(RefusalCode.of(WorklistException.Reason.WRITE_REFUSED))
+            .isEqualTo(RefusalCode.ROLE_INSUFFICIENT);
         assertThat(RefusalCatalogue.wordedApart(RefusalCode.ROLE_INSUFFICIENT))
-            .containsExactly("listingRefused");
+            .containsExactly("listingRefused", "writeRefused");
         assertThat(RefusalCatalogue.wordedApart(RefusalCode.SCOPE_READ_ONLY)).isEmpty();
     }
 
