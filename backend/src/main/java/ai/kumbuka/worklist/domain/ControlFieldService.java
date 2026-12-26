@@ -408,11 +408,11 @@ public class ControlFieldService {
                                         @Nullable Long itemTypeId, String name,
                                         @Nullable Object holding, @Nullable Object sent) {
         boolean declared = version.flatMap(each -> each.field(name)).isPresent();
-        Object asked = holding != null ? holding : sent;
-        if (sent == null || asked == null || (holding == null && declared)) {
+        if (sent == null || (holding == null && declared)) {
             return null;
         }
-        Shown shown = shownInDraft(item, version, itemTypeId, name, asked);
+        Shown shown = shownInDraft(item, version, itemTypeId, name,
+            holding != null ? holding : sent);
         if (shown.answer().isEmpty()) {
             throw WorklistException.writeRefused(Field.VALUES.path());
         }
