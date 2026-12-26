@@ -539,28 +539,40 @@ class WithheldWriteIT {
     // ====================================================================
 
     @Test
-    void r9_a_submit_answers_alike_with_and_without_a_value_the_read_leaves_out()
+    void r9a_beside_a_visible_type_error_a_submit_answers_alike_with_and_without_gone()
             throws SQLException {
         for (Way way : Way.values()) {
             withheld();
             Map<String, Object> typeError = submittedAlike(way, "beside a visible type error",
                 values("note", 5));
-            assertThat(typeError.get("reason")).as("RED STATE expected before the build: the "
-                + "draft with gone answers CONTRACT_FIELD_UNDECLARED. %s", way)
+            assertThat(typeError.get("reason")).as("%s", way)
                 .isEqualTo("CONTRACT_FIELD_MISTYPED");
             assertThat(offenders(typeError)).containsExactly("fields.values.note");
+        }
+    }
 
+    @Test
+    void r9b_beside_a_visible_undeclared_value_a_submit_answers_alike_with_and_without_gone()
+            throws SQLException {
+        for (Way way : Way.values()) {
+            withheld();
             Map<String, Object> undeclared = submittedAlike(way,
                 "beside a visible undeclared value", values("stray", "s"));
             assertThat(undeclared.get("reason")).as("%s", way)
                 .isEqualTo("CONTRACT_FIELD_UNDECLARED");
             assertThat(offenders(undeclared)).containsExactlyInAnyOrder("fields.values.secret",
                 "fields.values.rec", "fields.values.note");
+        }
+    }
 
+    @Test
+    void r9c_beside_a_refused_withheld_field_a_submit_answers_alike_with_and_without_gone()
+            throws SQLException {
+        for (Way way : Way.values()) {
+            withheld();
             Map<String, Object> withheldField = submittedAlike(way,
                 "beside a withheld field the check refuses", values("secret", UNFIT));
-            assertThat(withheldField.get("reason")).as("RED STATE expected before the build: "
-                + "the draft with gone answers CONTRACT_FIELD_UNDECLARED. %s", way)
+            assertThat(withheldField.get("reason")).as("%s", way)
                 .isEqualTo("CONTRACT_FIELD_MISTYPED");
             assertThat(offenders(withheldField)).containsExactly("fields.values.secret");
         }
@@ -601,7 +613,7 @@ class WithheldWriteIT {
     }
 
     @Test
-    void r9_a_submit_whose_only_fault_is_a_value_the_read_leaves_out_answers_mistyped()
+    void r9d_a_submit_whose_only_fault_is_a_value_the_read_leaves_out_answers_mistyped()
             throws SQLException {
         for (Way way : Way.values()) {
             for (boolean typed : List.of(true, false)) {
