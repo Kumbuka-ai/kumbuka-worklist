@@ -305,24 +305,28 @@ repository root for the full licence text.
   No migration.
 - **The read filter is asked about undeclared draft values.**
   `ControlFieldReadFilter` has a second method, `answeredUndeclared(caller,
-  name, value)`, asked for every value of a draft whose name the version in
-  force of the item's type does not declare, and for every value of a draft
-  without a type or whose type has no version in force; it answers the value
-  to show or an empty `Optional` to withhold the name. A build that replaces
-  the filter implements it; `CommunityControlFieldReadFilter` answers every
-  value as it is.
+  name, value)`, asked at a read of a draft for every value whose name the
+  version in force of the item's type does not declare, and for every value
+  of a draft without a type or whose type has no version in force; it answers
+  the value to show or an empty `Optional` to withhold the name. A build that
+  replaces the filter implements it; `CommunityControlFieldReadFilter`
+  answers every value as it is.
 - **A write and a submit ask the read filter as a read does.** `answered`
-  and `answeredUndeclared` are asked at an `update` of control fields, at a
-  `submit` refused by the type check, and at a `submit` of a draft that
-  carries a value under a name no field declares, with the same facts and the
-  value in the same form as at a read; a value they answer otherwise than as
-  it is held, or a name `answeredUndeclared` leaves out, is withheld, and the
-  core refuses a write of it (see the changes on the wire). Two duties of an
-  implementation are now written on the interface, and the service does not
-  check them: whether `answeredUndeclared` answers empty does not depend on
-  the value, and neither method changes the value it is handed; the service
-  holds the value it compares with before it asks. The interface gains no
-  method; a filter that compiled before compiles as it is.
+  and `answeredUndeclared` are asked at an `update` of control fields and at
+  a `submit` refused by the type check, with the same facts and the value in
+  the same form as at a read; a value they answer otherwise than as it is
+  held, or a name `answeredUndeclared` leaves out, is withheld, and the core
+  refuses a write of it (see the changes on the wire). A `submit` of a draft
+  that carries values under names no field declares asks
+  `answeredUndeclared` for them one after another, until one is shown: one
+  shown is `CONTRACT_FIELD_UNDECLARED` before the type check, and the later
+  ones are not asked; only where every one is left out is the submit, after
+  the type check, `CONTRACT_FIELD_MISTYPED` at `fields.values`. Two duties
+  of an implementation are now written on the interface, and the service
+  does not check them: whether `answeredUndeclared` answers empty does not
+  depend on the value, and neither method changes the value it is handed; the
+  service holds the value it compares with before it asks. The interface
+  gains no method; a filter that compiled before compiles as it is.
 - **The read filter is told the facts of the call, and asked about
   listings. This breaks a build that replaces the filter.** `answered` and
   `answeredUndeclared` take a `CallerFacts` in place of the subject as a
