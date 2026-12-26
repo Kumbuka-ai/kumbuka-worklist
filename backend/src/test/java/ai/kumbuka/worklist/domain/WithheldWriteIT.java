@@ -60,7 +60,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       without the right writes {@code true} and {@code false}. Both answers
  *       are {@code ROLE_INSUFFICIENT} at {@code fields.values.secret}, equal
  *       but for the reference of the failure; token, {@code changed_at} and
- *       the number of acts stay.</li>
+ *       the number of acts stay. A stale token answers before the refusal,
+ *       the refusal before the type check of a visible field, and it names
+ *       the first withheld name in the order of the call.</li>
  *   <li>R2: the same in a draft, and for {@code rec} with the same and with
  *       another {@code b} and with {@code a} alone; {@code b} stays. In a
  *       draft whose type the same call changes, the declaration of the new
@@ -189,6 +191,42 @@ class WithheldWriteIT {
             entitled();
             assertThat(calls.valuesOf(item))
                 .as("%s: the value stands", way).isEqualTo(values("secret", true, "note", "n"));
+        }
+    }
+
+    @Test
+    void r1_the_refusal_comes_after_the_token_and_before_the_type_check_at_the_first_name_sent()
+            throws SQLException {
+        for (Way way : Way.values()) {
+            entitled();
+            Response item = calls.intake(GUARDED, values("secret", true, "rec", record("x", "y"),
+                "note", "n"));
+            String stale = calls.state(item).token();
+            taken(way, calls.write(way, item, stale, Map.of("values", Map.of("note", "m"))));
+            withheld();
+            State before = calls.state(item);
+
+            Map<String, Object> onStale = refused(way, calls.write(way, item, stale,
+                Map.of("values", Map.of("secret", false))));
+            assertThat(onStale.get("reason")).as("%s: the token answers first", way)
+                .isEqualTo("CONFLICT_TOKEN_STALE");
+
+            Map<String, Object> beforeTheCheck = refused(way, calls.write(way, item,
+                before.token(), Map.of("values", values("note", 5, "secret", false))));
+            assertThat(beforeTheCheck.get("reason")).as("RED STATE expected before the build: "
+                + "the type check answers CONTRACT_FIELD_MISTYPED at note. %s", way)
+                .isEqualTo("ROLE_INSUFFICIENT");
+            assertThat(offenders(beforeTheCheck)).containsExactly("fields.values.secret");
+
+            Map<String, Object> firstSent = refused(way, calls.write(way, item, before.token(),
+                Map.of("values", values("rec", record("x", "z"), "secret", false))));
+            assertThat(firstSent.get("reason")).as("%s, rec before secret", way)
+                .isEqualTo("ROLE_INSUFFICIENT");
+            assertThat(offenders(firstSent)).as("%s: the first name of the call", way)
+                .containsExactly("fields.values.rec");
+
+            assertThat(calls.state(item)).as("%s: token, changed_at and acts stay", way)
+                .isEqualTo(before);
         }
     }
 
