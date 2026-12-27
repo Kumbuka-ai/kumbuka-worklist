@@ -26,7 +26,7 @@ repository root for the full licence text.
   additive.
 - **The rename of the cut-over and its way back.** `migration/` of the
   repository holds two psql scripts, run by the administrative role of the
-  installation and by no build or service. `cutover-rename.sql` renames the
+  installation. No service runs them and no image contains them. `cutover-rename.sql` renames the
   schema `worklist` of the previous line (0.16.0, V1 to V35) to
   `worklist_legacy` and adds the table `cutover` (one row, `opened_at` empty
   until the new store opens) and the table `cutover_tenant` (the distinct
@@ -38,8 +38,9 @@ repository root for the full licence text.
   every refusal and the order of the cut-over.
 - **Store line V8.** `V8__import_act.sql` widens the checks of the kind and
   the path of `item_act` and `item_type_act` by `import`, and changes nothing
-  else. Such an act is reserved for the copy of the cut-over, which follows;
-  no call writes one, and no answer of the service changes.
+  else. Such an act is reserved for the copy of the cut-over, which follows.
+  The service writes the kinds and paths of its acts from enumerations, and
+  none of them names `import`; no answer of the service changes.
 - **The runtime role is created by `V1__schema_and_roles.sql`**, with the
   placeholder password `V2__service_role.sql` set before; rotate it as
   before. The refusal of a migrator carrying `SUPERUSER` or `BYPASSRLS`

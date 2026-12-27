@@ -10,9 +10,10 @@
 -- The move of an existing stock of the previous line into this store is to
 -- write the acts that carry it: an act import on every item it copies, and
 -- one on every item type, naming version 1 of its schema as define does.
--- These acts are reserved for the copy script of the cut-over, never written
--- by a call: no enumeration of the service names the kind or the path, so no
--- call can write either. The permission and the authentication level of such an act
+-- These acts are reserved for the copy script of the cut-over. The service
+-- writes the kind and the path of an act from its enumerations, and none of
+-- them names import (held by architecture.ImportActLiteralTest, together
+-- with the absence of the literal from the main sources). The permission and the authentication level of such an act
 -- stay empty; no call was checked, and no session authenticated one.
 --
 -- The four checks below are replaced by the same checks with 'import' added,

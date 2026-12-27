@@ -18,6 +18,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static ai.kumbuka.worklist.tenancy.CutoverStock.LEGACY;
 import static ai.kumbuka.worklist.tenancy.CutoverStock.NOT_REFUSED;
@@ -55,15 +56,21 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       other, before and after the rename.</li>
  * </ul>
  *
- * <p>Every expected value is a literal written here from the order: the two
- * tenants, the counts, the reasons of the refusals and the privileges. None
- * is read from the scripts. Before the scripts exist every case is red at its
- * first run of a script, which stops on the missing file.
+ * <p>Every expected value is a literal written here: the tenants, the counts
+ * and the privileges as the order names them, and the reason of each refusal
+ * in the wording the scripts give it, so a refusal for another reason does not
+ * pass. None is read from a script at run time. Before the scripts exist
+ * every case is red at its first run of a script, which stops on the missing
+ * file.
  */
 class CutoverRenameIT {
 
     /** The superuser of the container (MigrationHarness), the administrative role here. */
     private static final String ADMIN = "postgres_admin";
+
+    /** Two tenants beside the stock, each with one row in one table alone. */
+    private static final UUID TENANT_C = UUID.fromString("0000000c-0000-4000-8000-00000000000c");
+    private static final UUID TENANT_D = UUID.fromString("0000000d-0000-4000-8000-00000000000d");
 
     private static MigrationHarness harness;
 
@@ -208,6 +215,49 @@ class CutoverRenameIT {
         }
         assertThat(CutoverStock.digests(url, LEGACY)).as("and every row of the stock")
             .isEqualTo(rowsBefore);
+    }
+
+    /**
+     * The tenants are the union over every table with a column tenant_id: a
+     * tenant that holds a row in one table alone, and not in the item table,
+     * is recorded as well.
+     */
+    @Test
+    void a_tenant_with_rows_in_one_table_alone_is_recorded() throws SQLException {
+        String url = CutoverStock.legacyLine(harness, "rename_union", null);
+        CutoverStock.stageAll(url);
+        try (Connection migrator = CutoverStock.asMigrator(url)) {
+            CutoverStock.bind(migrator, TENANT_C);
+            CutoverStock.exec(migrator, "INSERT INTO worklist.scope_usage (tenant_id, scope_id, "
+                + "name) VALUES ('" + TENANT_C + "', '" + TENANT_C + "', 'priority')");
+            CutoverStock.bind(migrator, TENANT_D);
+            CutoverStock.exec(migrator, "INSERT INTO worklist.view_preference (tenant_id, "
+                + "scope_id, actor) VALUES ('" + TENANT_D + "', '" + TENANT_D + "', 'lead-d')");
+        }
+
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            assertThat(CutoverStock.outcome(admin, RENAME)).isEqualTo(NOT_REFUSED);
+        }
+        try (Connection migrator = CutoverStock.asMigrator(url)) {
+            assertThat(CutoverStock.column(migrator,
+                    "SELECT tenant_id::text FROM worklist_legacy.cutover_tenant ORDER BY 1"))
+                .as("the tenants of every table, each once")
+                .containsExactly("0000000a-0000-4000-8000-00000000000a",
+                    "0000000b-0000-4000-8000-00000000000b",
+                    "0000000c-0000-4000-8000-00000000000c",
+                    "0000000d-0000-4000-8000-00000000000d");
+        }
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            assertThat(CutoverStock.attempt(admin,
+                    "INSERT INTO worklist_legacy.cutover (opened_at) VALUES (NULL)"))
+                .as("and cutover takes no second row, not even from its owner")
+                .startsWith("duplicate key value violates unique constraint \"pk_cutover\"");
+            assertThat(CutoverStock.attempt(admin,
+                    "INSERT INTO worklist_legacy.cutover (singleton) VALUES (false)"))
+                .as("nor one beside it")
+                .startsWith("new row for relation \"cutover\" violates check constraint "
+                    + "\"ck_cutover_singleton\"");
+        }
     }
 
     // ------------------------------------------------------------------
@@ -356,6 +406,50 @@ class CutoverRenameIT {
         }
         assertThat(Snapshot.of(url, OLD_SCHEMA)).as("and changes nothing")
             .isEqualTo(ownedByAdmin);
+
+        CutoverStock.asAdmin(harness, url, "ALTER SCHEMA worklist OWNER TO kumbuka_worklist");
+        Snapshot ownedByRuntime = Snapshot.of(url, OLD_SCHEMA);
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            assertThat(CutoverStock.outcome(admin, RENAME))
+                .as("the rename refuses a schema whose owner is the runtime role")
+                .isEqualTo("cutover rename refused: the owner of the schema worklist is the "
+                    + "runtime role, which gets nothing");
+        }
+        assertThat(Snapshot.of(url, OLD_SCHEMA)).as("and changes nothing")
+            .isEqualTo(ownedByRuntime);
+    }
+
+    @Test
+    void a_rename_of_a_schema_without_history_or_with_a_failed_migration_is_refused()
+            throws SQLException {
+        String bare = CutoverStock.freshDatabase(harness, "rename_bare");
+        try (Connection migrator = CutoverStock.asMigrator(bare)) {
+            CutoverStock.exec(migrator, "CREATE SCHEMA worklist");
+        }
+        try (Connection admin = CutoverStock.asAdmin(harness, bare)) {
+            List<String> before = CutoverStock.catalogue(admin, OLD_SCHEMA);
+            assertThat(CutoverStock.outcome(admin, RENAME))
+                .as("the rename refuses a schema worklist without a history")
+                .isEqualTo("cutover rename refused: the schema worklist has no "
+                    + "flyway_schema_history");
+            assertThat(CutoverStock.catalogue(admin, OLD_SCHEMA)).as("and changes nothing")
+                .isEqualTo(before);
+        }
+
+        String url = CutoverStock.legacyLine(harness, "rename_failed", null);
+        CutoverStock.stageAll(url);
+        CutoverStock.asAdmin(harness, url, "INSERT INTO worklist.flyway_schema_history "
+            + "(installed_rank, version, description, type, script, checksum, installed_by, "
+            + "execution_time, success) VALUES (99, '36', 'failed', 'SQL', 'V36__failed.sql', 0, "
+            + "'" + ADMIN + "', 0, false)");
+        Snapshot before = Snapshot.of(url, OLD_SCHEMA);
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            assertThat(CutoverStock.outcome(admin, RENAME))
+                .as("the rename refuses a history that records a failed migration")
+                .isEqualTo("cutover rename refused: the history of the schema worklist records "
+                    + "1 failed migrations");
+        }
+        assertThat(Snapshot.of(url, OLD_SCHEMA)).as("and changes nothing").isEqualTo(before);
     }
 
     // ------------------------------------------------------------------
@@ -399,6 +493,31 @@ class CutoverRenameIT {
                 .as("and leaves that schema as it was").isEqualTo(newSchema);
         }
         assertThat(Snapshot.of(url, LEGACY)).as("and worklist_legacy").isEqualTo(before);
+    }
+
+    @Test
+    void the_way_back_without_its_mark_is_refused_and_changes_nothing() throws SQLException {
+        String url = renamed("way_back_unmarked");
+        CutoverStock.asAdmin(harness, url, "DELETE FROM worklist_legacy.cutover");
+        Snapshot withoutRow = Snapshot.of(url, LEGACY);
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            assertThat(CutoverStock.outcome(admin, REVERSE))
+                .as("the way back refuses a mark without its row")
+                .isEqualTo("cutover way back refused: worklist_legacy.cutover holds 0 rows, "
+                    + "expected exactly one");
+        }
+        assertThat(Snapshot.of(url, LEGACY)).as("and changes nothing").isEqualTo(withoutRow);
+
+        CutoverStock.asAdmin(harness, url, "DROP TABLE worklist_legacy.cutover");
+        List<String> withoutTable;
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            withoutTable = CutoverStock.catalogue(admin, LEGACY);
+            assertThat(CutoverStock.outcome(admin, REVERSE))
+                .as("and a schema without the table cutover")
+                .isEqualTo("cutover way back refused: worklist_legacy has no table cutover");
+            assertThat(CutoverStock.catalogue(admin, LEGACY)).as("and changes nothing")
+                .isEqualTo(withoutTable);
+        }
     }
 
     @Test

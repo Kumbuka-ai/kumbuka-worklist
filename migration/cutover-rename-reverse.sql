@@ -52,6 +52,10 @@ BEGIN
         RAISE EXCEPTION 'cutover way back refused: worklist_legacy has no table cutover';
     END IF;
 
+    -- Held to the end of the transaction, so the opening cannot slip in
+    -- between the check below and the drop.
+    LOCK TABLE worklist_legacy.cutover IN ACCESS EXCLUSIVE MODE;
+
     SELECT count(*), count(c.opened_at) INTO marks, opened FROM worklist_legacy.cutover c;
 
     IF marks <> 1 THEN

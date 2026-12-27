@@ -134,6 +134,14 @@ class ImportActAbsenceIT {
             "conflict_token", updatedOverMcp.get("conflict_token"),
             "fields", Map.of("type", "task", "values", Map.of("size", "L")))));
 
+        assertThat(rows("SELECT count(*) FROM worklist.item_act WHERE scope_id = ?"))
+            .as("seven acts on items: intake, submit, update and retype over REST; submit, "
+                + "update and retype over MCP, whose create writes none")
+            .containsExactly("7");
+        assertThat(rows("SELECT count(*) FROM worklist.item_type_act WHERE scope_id = ?"))
+            .as("twelve acts on schemas: declare, define and activate of two types over each "
+                + "channel")
+            .containsExactly("12");
         assertThat(rows("SELECT DISTINCT kind FROM worklist.item_act WHERE scope_id = ? "
                 + "ORDER BY 1"))
             .as("the acts on items carry the kinds the calls write")

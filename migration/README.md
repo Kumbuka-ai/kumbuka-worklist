@@ -12,7 +12,8 @@ the previous migration line, `V1__init.sql` to `V35__cancelled_edges.sql`.
 The store line under `backend/src/main/resources/db/migration/` starts on an
 empty schema `worklist` and does not upgrade that line. The cut-over moves the
 stock across. This directory holds its scripts. They are psql scripts, not
-migrations: no build and no service runs them, and no image contains them.
+migrations: no service runs them and no image contains them. The tests of
+the build run them against databases of their own (see Tests).
 
 ## The scripts
 
@@ -26,8 +27,9 @@ migrations: no build and no service runs them, and no image contains them.
   column `tenant_id`, in the same transaction as the rename.
 - `cutover-rename-reverse.sql` is its way back. It drops the two tables and
   renames `worklist_legacy` back to `worklist`. Until the opening this loses
-  nothing, because no step of the cut-over writes the stock of the previous
-  line after the rename.
+  nothing, as long as no step writes the stock of the previous line after the
+  rename. The order below keeps it so. No lock does: the migrator still owns
+  the tables of the stock, and the runtime role keeps its grants on them.
 
 The copy of the stock into the new schema `worklist` is the next step. Its
 script is not here yet.
@@ -79,7 +81,8 @@ of the stock in a message.
 - a schema `worklist_legacy` already exists;
 - there is no schema `worklist`;
 - the role running it is neither a superuser nor carries `BYPASSRLS`;
-- the owner of the schema `worklist` is a superuser or carries `BYPASSRLS`;
+- the owner of the schema `worklist` is a superuser, carries `BYPASSRLS`, or
+  is the runtime role `kumbuka_worklist`;
 - `worklist.flyway_schema_history` is missing, records a failed migration, or
   its latest version is not 35.
 
@@ -89,7 +92,8 @@ of the stock in a message.
 - a schema `worklist` exists;
 - `worklist_legacy` has no table `cutover`, or the table does not hold exactly
   one row;
-- `cutover.opened_at` is set.
+- `cutover.opened_at` is set. The table stays locked from this check until
+  the end of the transaction, so the opening cannot slip in before the drop.
 
 ## Tests
 

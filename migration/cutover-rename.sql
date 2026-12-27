@@ -17,7 +17,8 @@
 --   worklist_legacy.cutover_tenant  the distinct tenant identifiers of the
 --                                   stock, and nothing else.
 --
--- Not a migration. No build and no service runs it; it is run with psql
+-- Not a migration. No service runs it and no image contains it (the tests of
+-- the build run it against databases of their own); it is run with psql
 -- after the service is stopped and the backup is taken, and before the new
 -- image starts and builds its line in an empty schema worklist. Its way back
 -- is cutover-rename-reverse.sql. Run it as the administrative role of the
@@ -34,7 +35,8 @@
 --     table of the stock forces row level security, and under any other role
 --     the read of the tenants would answer no row instead of failing;
 --   - the owner of the schema worklist, the migrator the grants below go to,
---     is a superuser or carries BYPASSRLS;
+--     is a superuser, carries BYPASSRLS, or is the runtime role
+--     kumbuka_worklist;
 --   - worklist.flyway_schema_history is missing, records a failed migration,
 --     or its latest version is not 35.
 --
@@ -59,8 +61,11 @@
 -- The rename carries everything of the schema along: rows, privileges,
 -- policies, sequences, functions and triggers. The trigger function
 -- number_space_fills_view_and_selector names worklist.selector in its body;
--- after the rename that is the table of the new line. Nothing writes to a
--- table of worklist_legacy after the rename except opened_at of cutover.
+-- after the rename that is the table of the new line. No step of the
+-- cut-over writes to a table of worklist_legacy after the rename except
+-- opened_at of cutover; that is an order of the runbook, not a lock: the
+-- migrator still owns the tables of the stock, and the grants of the runtime
+-- role move with the schema.
 --
 -- Its messages carry reasons and numbers, never a value of the stock.
 -- ===========================================================================
@@ -100,6 +105,11 @@ BEGIN
     IF owner_privileged THEN
         RAISE EXCEPTION 'cutover rename refused: the owner of the schema worklist is a '
             'superuser or carries BYPASSRLS, and no migrator may';
+    END IF;
+
+    IF owner_name = 'kumbuka_worklist' THEN
+        RAISE EXCEPTION 'cutover rename refused: the owner of the schema worklist is the '
+            'runtime role, which gets nothing';
     END IF;
 
     IF to_regclass('worklist.flyway_schema_history') IS NULL THEN

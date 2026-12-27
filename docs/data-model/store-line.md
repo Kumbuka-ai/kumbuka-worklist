@@ -742,7 +742,7 @@ An act on the control fields of an item: submit, intake, a later update or a cha
 | `path` | `text` | yes | The path the act came by: `interface` or `console`; since V8 also `import`, the path of the acts of the copy of the cut-over. |
 | `at` | `timestamp with time zone` | yes | When the act was performed. |
 | `actor_owner_subject` | `text` | no | Added by V6: the subject of the person the acting identity belongs to; empty where the person acted directly, and on the acts written before V6. |
-| `permission` | `text` | no | Added by V6: the permission the call was checked for; empty on the acts written before V6. |
+| `permission` | `text` | no | Added by V6: the permission the call was checked for; empty on the acts written before V6, and on an act `import` (V8). |
 | `authentication_level` | `text` | no | Added by V6: the authentication level of the session the call came from; empty where the call carried none, and on the acts written before V6. A check admits it on the path `console` alone. |
 
 Keys:
@@ -980,12 +980,12 @@ An act on the schema of an item type: its declaration, a version defined, or a v
 | `tenant_id` | `uuid` | yes | The tenant the row belongs to; row-level security compares it with the tenant the session bound. |
 | `scope_id` | `uuid` | yes | The scope the row belongs to. |
 | `item_type_id` | `bigint` | yes | The item type the act is on. |
-| `definition_version_id` | `bigint` | no | The version the act defined or put in force; empty for a declaration, and only for one. |
+| `definition_version_id` | `bigint` | no | The version the act defined or put in force, or for an act `import` (V8) version 1; empty for a declaration, and only for one. |
 | `sequence` | `integer` | yes | The place of the act among the acts of its item type, from 1. |
 | `kind` | `text` | yes | `declare`, `define` or `activate`; since V8 also `import`, reserved for the copy of the cut-over and naming version 1 as `define` does; no call writes it. |
 | `actor_subject` | `text` | yes | The subject of the identity that made the call; never blank. |
 | `actor_owner_subject` | `text` | no | The subject of the person the acting identity belongs to; empty where the person acted directly. |
-| `permission` | `text` | no | The permission the call was checked for. |
+| `permission` | `text` | no | The permission the call was checked for; empty on an act `import` (V8). |
 | `path` | `text` | no | The path the call came by: `interface` or `console`; since V8 also `import`, the path of the acts of the copy of the cut-over. |
 | `authentication_level` | `text` | no | The authentication level of the session the call came from; a check admits it on the path `console` alone. |
 | `at` | `timestamp with time zone` | yes | The instant the call wrote into the type or the version it acted on. |
@@ -1008,7 +1008,7 @@ V7 drops the two partial unique indexes that hold a choice and a ref once among 
 
 ### V8: The act kind and the path import
 
-V8 replaces the checks `ck_item_act_kind`, `ck_item_act_path`, `ck_item_type_act_kind` and `ck_item_type_act_path` with the same checks, each widened by `import`, and changes nothing else: no column, table, grant, policy or row, and neither `ck_item_type_act_version` nor the two checks of the authentication level. An act `import` is reserved for the copy script of the cut-over of the previous line, which is to follow beside the rename under `migration/` of the repository, on the path `import`; no call writes it, as no enumeration of the service names the kind or the path. Its permission and its authentication level stay empty, and an act `import` on an item type names version 1 of its schema, as `define` does. Every row written before V8 satisfies the wider checks. The line stands in no deployed image yet.
+V8 replaces the checks `ck_item_act_kind`, `ck_item_act_path`, `ck_item_type_act_kind` and `ck_item_type_act_path` with the same checks, each widened by `import`, and changes nothing else: no column, table, grant, policy or row, and neither `ck_item_type_act_version` nor the two checks of the authentication level. An act `import` is reserved for the copy script of the cut-over of the previous line, which is to follow beside the rename under `migration/` of the repository, on the path `import`. The service writes the kind and the path of an act from its enumerations, and none of them names `import`. Its permission and its authentication level stay empty, and an act `import` on an item type names version 1 of its schema, as `define` does. Every row written before V8 satisfies the wider checks. The line stands in no deployed image yet.
 
 ## Part 2: the attribute tables of the previous line (a proposal)
 
