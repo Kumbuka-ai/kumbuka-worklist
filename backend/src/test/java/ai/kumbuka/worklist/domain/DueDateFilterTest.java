@@ -25,10 +25,10 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * {@code due_from} and {@code due_until} take a calendar day written
  * {@code YYYY-MM-DD}, {@code overdue} takes {@code true} alone, all three
  * combine with each other and with the filters the view had, and a value of
- * another form is refused naming the filter and nothing of the value.
+ * another form is refused naming the filter.
  *
- * <p>Every name, day and refused value is written here from the order; none is
- * read from {@link QueryFilter}. Which items a filter answers is the store's,
+ * <p>Every expected name, day and refused value is a literal written here from
+ * the order; {@link QueryFilter} is asked, never used as the expectation. Which items a filter answers is the store's,
  * and stands in {@code ItemDueDateIT}.
  */
 class DueDateFilterTest {
@@ -39,7 +39,7 @@ class DueDateFilterTest {
     void the_item_view_declares_the_three_filters_and_no_other_view_does() {
         assertThat(QueryFilter.of(Selector.ITEM).stream().map(QueryFilter::filterName))
             .contains("due_from", "due_until", "overdue");
-        for (String view : List.of(Selector.ITERATION, Selector.MILESTONE, Selector.WORKSTREAM)) {
+        for (String view : Selector.VIEWS.stream().filter(v -> !Selector.ITEM.equals(v)).toList()) {
             assertThat(QueryFilter.of(view).stream().map(QueryFilter::filterName))
                 .as("the %s view", view)
                 .doesNotContain("due_from", "due_until", "overdue");
