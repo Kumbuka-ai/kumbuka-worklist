@@ -1725,16 +1725,27 @@ public class ItemService {
                 return true;
             }
             case DUE_DATE -> {
-                LocalDate due = ItemFields.dueDate(value).orElse(null);
-                if (Objects.equals(item.dueDate, due)) {
-                    return false;
-                }
-                item.dueDate = due;
-                return true;
+                return applyDueDate(item, value);
             }
             default -> throw new IllegalStateException(
                 field.canonicalName() + " is settable and has no application");
         }
+    }
+
+    /**
+     * Writes the due date an update or a create names: the day, or none for
+     * the empty text; reports whether it changed.
+     *
+     * @throws WorklistException {@code INVALID_VALUE} naming {@code fields.due_date}
+     *                           for a value that is no day of the form {@code YYYY-MM-DD}
+     */
+    private static boolean applyDueDate(Item item, @Nullable Object value) {
+        LocalDate due = ItemFields.dueDate(value).orElse(null);
+        if (Objects.equals(item.dueDate, due)) {
+            return false;
+        }
+        item.dueDate = due;
+        return true;
     }
 
     /**
