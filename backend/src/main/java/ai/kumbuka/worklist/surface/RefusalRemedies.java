@@ -83,6 +83,9 @@ public interface RefusalRemedies {
     String listingRefused();
 
     @Message
+    String writeRefused();
+
+    @Message
     String fieldRetracted();
 
     @Message

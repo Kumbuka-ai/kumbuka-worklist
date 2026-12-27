@@ -115,6 +115,16 @@ public class WorklistException extends RuntimeException {
          */
         LISTING_REFUSED,
 
+        /**
+         * A write named a control field whose value held the read filter does
+         * not answer this caller whole, with a value other than the form it
+         * answers (REA-0019 D21): answered under the code of {@link
+         * #ROLE_INSUFFICIENT} with a message of its own, like {@link
+         * #LISTING_REFUSED}. Names the field by its path, or {@code
+         * fields.values} alone for a name the read leaves out, and nothing of
+         * the value or whether it equals the one held.
+         */
+        WRITE_REFUSED,
 
         /**
          * An argument named a field the addressed object USED to carry, and
@@ -554,6 +564,17 @@ public class WorklistException extends RuntimeException {
      */
     public static WorklistException listingRefused(List<String> offenders) {
         return new WorklistException(Reason.LISTING_REFUSED, offenders);
+    }
+
+    /**
+     * A write of a control field whose value held the read filter withholds
+     * from the caller, {@link Reason#WRITE_REFUSED}.
+     *
+     * @param offender the path of the field, {@code fields.values.<name>}, or
+     *                 {@code fields.values} for a name the read leaves out
+     */
+    public static WorklistException writeRefused(String offender) {
+        return new WorklistException(Reason.WRITE_REFUSED, List.of(offender));
     }
 
     /** The address of the object the refusal concerns, where it names one. */

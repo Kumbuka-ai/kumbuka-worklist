@@ -20,6 +20,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * named {@link #FIELD}, every other value unchanged; a value of a draft no
  * field in force declares it answers unchanged.
  *
+ * <p>A value it replaces is withheld, and the core refuses a write of a value
+ * withheld from the caller (REA-0019 D21). A test that writes {@link #FIELD}
+ * over a value held, to observe the type check or the additional store, has
+ * the double answer every value as held first ({@link #answerAsHeld}); {@link
+ * #reset} makes it replace again.
+ *
  * <p>An alternative without a priority, enabled only by the profile of
  * {@link ReplaceablePartsIT} (REA-0026 D26).
  */
@@ -39,10 +45,12 @@ public class ReplacedReadFilter implements ControlFieldReadFilter {
 
     private final List<Call> calls = new CopyOnWriteArrayList<>();
 
+    private volatile boolean replacing = true;
+
     @Override
     public Object answered(ControlField field, CallerFacts caller, Object value) {
         calls.add(new Call(field.name, field.type, field.many, caller.subject(), value));
-        return FIELD.equals(field.name) ? REPLACED : value;
+        return replacing && FIELD.equals(field.name) ? REPLACED : value;
     }
 
     @Override
@@ -62,7 +70,13 @@ public class ReplacedReadFilter implements ControlFieldReadFilter {
         return List.copyOf(calls);
     }
 
+    /** Answers every value as held, until the next {@link #reset}. */
+    void answerAsHeld() {
+        replacing = false;
+    }
+
     void reset() {
         calls.clear();
+        replacing = true;
     }
 }

@@ -141,6 +141,7 @@ class ReplaceablePartsIT {
 
     @Test
     void the_type_check_is_asked_once_by_each_act_with_its_values_and_once_by_define() {
+        readFilter.answerAsHeld();
         Response item = intake(values(AMOUNT, 3, TAGS, List.of("a", "b")));
         assertThat(typeCheck.calls()).as("the intake asked once, with its values")
             .containsExactly(values(AMOUNT, 3, TAGS, List.of("a", "b")));
@@ -162,6 +163,7 @@ class ReplaceablePartsIT {
 
     @Test
     void a_refusal_the_type_check_answers_refuses_the_act_or_define_and_writes_nothing() {
+        readFilter.answerAsHeld();
         Response item = intake(values(AMOUNT, 1));
         storage.reset();
         Map<String, Long> before = StoreRows.counts();
@@ -199,6 +201,7 @@ class ReplaceablePartsIT {
 
     @Test
     void the_additional_store_is_called_once_per_act_and_per_define_in_its_transaction() {
+        readFilter.answerAsHeld();
         Response item = intake(values(AMOUNT, 3, TAGS, List.of("a", "b")));
         updated(item, values(AMOUNT, 5, TAGS, List.of("c")));
 
@@ -227,6 +230,7 @@ class ReplaceablePartsIT {
 
     @Test
     void a_failure_of_the_additional_store_rolls_the_act_and_define_back() {
+        readFilter.answerAsHeld();
         Response item = intake(values(AMOUNT, 1));
         storage.reset();
         Map<String, Long> before = StoreRows.counts();
@@ -315,6 +319,7 @@ class ReplaceablePartsIT {
 
     @Test
     void the_read_filter_is_asked_for_every_value_the_history_read_answers() {
+        readFilter.answerAsHeld();
         Response item = intake(values(AMOUNT, 3, TAGS, List.of("a", "b")));
         updated(item, values(AMOUNT, 5));
         readFilter.reset();
