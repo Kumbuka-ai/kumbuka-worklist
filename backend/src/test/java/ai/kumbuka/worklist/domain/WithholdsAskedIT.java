@@ -162,6 +162,18 @@ class WithholdsAskedIT {
     // R10: a draft whose secret holds the form answered
     // ====================================================================
 
+    /**
+     * Creates, with the right, a draft whose {@code secret} holds exactly
+     * {@code {"held-back": "yes"}} and one whose {@code secret} holds {@code
+     * false}. For each, the caller without the right first sends the form
+     * back, {@code {"held-back": "yes"}}, which is taken and leaves the state
+     * as it was, then writes {@code true}, which is refused with {@code
+     * ROLE_INSUFFICIENT} at {@code fields.values.secret} and leaves the state
+     * as it was. On each surface, REST and MCP, the two refusals, without
+     * reference and address, are compared with each other, and so are the two
+     * answers of the taken write, without what names each item ({@link
+     * ControlFieldCalls#withoutIdentity}).
+     */
     @Test
     void r10_a_draft_whose_secret_holds_the_form_answered_is_withheld_all_the_same()
             throws SQLException {
@@ -210,6 +222,19 @@ class WithholdsAskedIT {
     // R11: a draft whose rec.b holds the form answered
     // ====================================================================
 
+    /**
+     * Creates, with the right, a draft whose {@code rec} holds {@code a} as
+     * {@code "x"} and {@code b} as exactly {@code {"held-back": "yes"}}, and
+     * one whose {@code b} holds {@code "y"}. For each, the caller without the
+     * right first sends the form back, which is taken and leaves the state as
+     * it was, then writes {@code rec} with another {@code b} and with {@code
+     * a} alone, each refused with {@code ROLE_INSUFFICIENT} at {@code
+     * fields.values.rec}, the two refusals alike and the state as it was. On
+     * each surface, REST and MCP, the refusals of the two drafts, without
+     * reference and address, are compared with each other, and so are the two
+     * answers of the taken write, without what names each item ({@link
+     * ControlFieldCalls#withoutIdentity}).
+     */
     @Test
     void r11_a_draft_whose_member_b_holds_the_form_answered_is_withheld_all_the_same()
             throws SQLException {
