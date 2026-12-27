@@ -159,6 +159,59 @@ final class ControlFieldCalls {
         return withoutData(refusal, "address");
     }
 
+    /**
+     * The answer of a taken write about one item without what must differ
+     * between two items because they are two, so that the answers about two
+     * items can be compared. It removes exactly these, and nothing else:
+     *
+     * <ul>
+     *   <li>{@code address}, the address of the item, which names it;</li>
+     *   <li>{@code conflict_token} beside the field map and {@code
+     *       fields.conflict_token} inside it, the token each item carries of
+     *       its own;</li>
+     *   <li>{@code fields.id}, the id of the item;</li>
+     *   <li>{@code fields.number}, the number the item was given in the item
+     *       space of the scope;</li>
+     *   <li>{@code fields.created_at} and {@code fields.changed_at}, the times
+     *       each item was created and last changed;</li>
+     *   <li>in each text under {@code next}, the address of the item, which is
+     *       put as {@code <address>}; the call and every other word of the
+     *       text stay.</li>
+     * </ul>
+     *
+     * <p>Every other member stays as answered, the values, the status, the
+     * phase and the calls under {@code next} among them.
+     */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> withoutIdentity(Map<String, Object> answer) {
+        Map<String, Object> copy = new LinkedHashMap<>(answer);
+        String address = String.valueOf(copy.remove("address"));
+        copy.remove("conflict_token");
+        if (copy.get("fields") instanceof Map<?, ?> fields) {
+            Map<String, Object> rest = new LinkedHashMap<>((Map<String, Object>) fields);
+            for (String member : List.of("id", "number", "created_at", "changed_at",
+                    "conflict_token")) {
+                rest.remove(member);
+            }
+            copy.put("fields", rest);
+        }
+        if (copy.get("next") instanceof List<?> next) {
+            copy.put("next", next.stream()
+                .map(step -> step instanceof Map<?, ?> named ? withoutAddressIn(named, address)
+                    : step)
+                .toList());
+        }
+        return copy;
+    }
+
+    /** One step of {@code next} with the address given put as {@code <address>} in its texts. */
+    private static Map<Object, Object> withoutAddressIn(Map<?, ?> step, String address) {
+        Map<Object, Object> copy = new LinkedHashMap<>();
+        step.forEach((key, text) -> copy.put(key, text instanceof String words
+            ? words.replace(address, "<address>") : text));
+        return copy;
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> withoutData(Map<String, Object> refusal, String member) {
         Map<String, Object> copy = new LinkedHashMap<>(refusal);

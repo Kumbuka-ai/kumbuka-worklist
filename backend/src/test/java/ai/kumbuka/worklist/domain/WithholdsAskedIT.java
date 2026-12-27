@@ -36,6 +36,7 @@ import static ai.kumbuka.worklist.domain.ControlFieldCalls.refused;
 import static ai.kumbuka.worklist.domain.ControlFieldCalls.taken;
 import static ai.kumbuka.worklist.domain.ControlFieldCalls.values;
 import static ai.kumbuka.worklist.domain.ControlFieldCalls.withoutAddress;
+import static ai.kumbuka.worklist.domain.ControlFieldCalls.withoutIdentity;
 import static ai.kumbuka.worklist.domain.ControlFieldCalls.withoutReference;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -55,12 +56,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       "yes"}} and one whose {@code secret} holds {@code false}; the caller
  *       without the right writes {@code {"held-back": "yes"}}, taken and
  *       nothing written, and {@code true}, {@code ROLE_INSUFFICIENT} at {@code
- *       fields.values.secret} and nothing written. Both drafts answer alike
- *       but for the reference of the failure and the address.</li>
+ *       fields.values.secret} and nothing written. On each surface the two
+ *       drafts are compared twice: the refusals are alike but for the
+ *       reference of the failure and the address, and the answers to the form
+ *       sent back are alike but for what names each item ({@link
+ *       ControlFieldCalls#withoutIdentity}), their values, status and {@code
+ *       next} included.</li>
  *   <li>R11: the same for {@code rec}, whose {@code b} holds exactly {@code
  *       {"held-back": "yes"}}, beside one whose {@code b} holds a text: the
  *       form answered is taken, another {@code b} and {@code a} alone are
- *       refused.</li>
+ *       refused, alike with each other. On each surface the refusals of the
+ *       two drafts are alike but for the reference and the address, and their
+ *       answers to the form sent back are alike as in R10.</li>
  *   <li>R12 is not here: a value in force of a member of type text answers a
  *       text and never an object ({@code ControlFieldService#answered} and
  *       {@code one}), so an open item cannot hold the form answered under
@@ -77,7 +84,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * tenant bound. Every expected code, path, message and value is a literal
  * written here; beside them, two answers are compared with each other where
  * they are to be alike, and a state read before a call with the one read
- * after it.
+ * after it. In R10 and R11 those are the refusals and the answers of the
+ * taken write of the two drafts.
  */
 @QuarkusTest
 @TestProfile(WithholdsAskedIT.Asked.class)
@@ -159,6 +167,7 @@ class WithholdsAskedIT {
             throws SQLException {
         for (Way way : Way.values()) {
             List<Map<String, Object>> refusals = new ArrayList<>();
+            List<Map<String, Object>> takings = new ArrayList<>();
             for (Object held : List.of(Map.of("held-back", "yes"), false)) {
                 String what = way + ", secret holding " + held;
                 entitled();
@@ -168,8 +177,8 @@ class WithholdsAskedIT {
                     .isEqualTo(values("secret", Map.of("held-back", "yes"), "note", "n"));
                 State before = calls.state(draft);
 
-                taken(way, calls.write(way, draft, before.token(),
-                    Map.of("values", Map.of("secret", Map.of("held-back", "yes")))));
+                takings.add(withoutIdentity(taken(way, calls.write(way, draft, before.token(),
+                    Map.of("values", Map.of("secret", Map.of("held-back", "yes")))))));
                 assertThat(calls.state(draft)).as("%s: the form sent back writes nothing", what)
                     .isEqualTo(before);
 
@@ -191,6 +200,9 @@ class WithholdsAskedIT {
             }
             assertThat(refusals.get(0)).as("%s: both drafts answer alike", way)
                 .isEqualTo(refusals.get(1));
+            assertThat(takings.get(0)).as("%s: both drafts answer the form sent back alike "
+                + "but for what names each item", way)
+                .isEqualTo(takings.get(1));
         }
     }
 
@@ -204,6 +216,7 @@ class WithholdsAskedIT {
         Map<String, Object> answered = values("a", "x", "b", Map.of("held-back", "yes"));
         for (Way way : Way.values()) {
             List<List<Map<String, Object>>> answers = new ArrayList<>();
+            List<Map<String, Object>> takings = new ArrayList<>();
             for (Object b : List.of(Map.of("held-back", "yes"), "y")) {
                 String what = way + ", b holding " + b;
                 Map<String, Object> held = values("a", "x", "b", b);
@@ -214,8 +227,8 @@ class WithholdsAskedIT {
                     .isEqualTo(values("rec", answered));
                 State before = calls.state(draft);
 
-                taken(way, calls.write(way, draft, before.token(),
-                    Map.of("values", Map.of("rec", answered))));
+                takings.add(withoutIdentity(taken(way, calls.write(way, draft, before.token(),
+                    Map.of("values", Map.of("rec", answered))))));
                 assertThat(calls.state(draft)).as("%s: the form sent back writes nothing", what)
                     .isEqualTo(before);
 
@@ -243,6 +256,9 @@ class WithholdsAskedIT {
             }
             assertThat(answers.get(0)).as("%s: both drafts answer alike", way)
                 .isEqualTo(answers.get(1));
+            assertThat(takings.get(0)).as("%s: both drafts answer the form sent back alike "
+                + "but for what names each item", way)
+                .isEqualTo(takings.get(1));
         }
     }
 
