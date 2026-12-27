@@ -35,10 +35,14 @@ import java.util.UUID;
  *
  * <p>A write and a submit ask the same questions, with the same facts and the
  * value in the same form as a read, so that they tell a caller nothing of a
- * value the filter does not answer it whole (REA-0019 D21). A value is withheld
- * where {@link #answered} answers it otherwise than as it is held, or {@link
- * #answeredUndeclared(CallerFacts, UUID, Optional, String, Object)} leaves its
- * name out. A write of a control field whose value held is withheld from the
+ * value the filter does not answer it whole (REA-0019 D21). A value held
+ * under a declared field is withheld where {@link #answered} answers it
+ * otherwise than as it is held, as JSON, or {@link #withholds} answers true
+ * (REA-0019 D23); a value of a draft under a name no field declares is
+ * withheld where {@link #answeredUndeclared(CallerFacts, UUID, Optional,
+ * String, Object)} leaves its name out. So a filter can say that it withholds
+ * a value whose answer equals the value held, as a draft may hold exactly the
+ * form the filter answers in its place. A write of a control field whose value held is withheld from the
  * caller is refused with {@code ROLE_INSUFFICIENT}, naming the field and
  * nothing of the value, unless it sends the field back in the form the filter
  * answered, which counts as not named; a write of a draft value under a name
@@ -57,16 +61,20 @@ import java.util.UUID;
  * checks is still read unfiltered, so that a value the filter hides is never
  * written back in its place.
  *
- * <p>Two duties of every implementation, which the service relies on: whether
- * {@link #answeredUndeclared(CallerFacts, UUID, Optional, String, Object)}
- * answers empty depends on the caller, the scope, the item type and the name,
- * and not on the value, since at a write the service asks it with the value
- * held or, where none is held, with the value sent, and a write of the name
- * is to be answered alike in both cases; and no method changes the value it
- * is handed. The service does not check the first. Of the second it does not
- * check that the value stays unchanged either, but it holds the value it
- * compares an answer with before it asks, so that a filter that changes the
- * value it is handed does not make a withheld value count as answered whole.
+ * <p>Three duties of every implementation, which the service relies on:
+ * whether {@link #answeredUndeclared(CallerFacts, UUID, Optional, String,
+ * Object)} answers empty depends on the caller, the scope, the item type and
+ * the name, and not on the value, since at a write the service asks it with
+ * the value held or, where none is held, with the value sent, and a write of
+ * the name is to be answered alike in both cases; whether {@link #withholds}
+ * answers true depends on the caller, the field and which paths the value
+ * fills, and never on what a path the filter withholds holds, so that its
+ * answer tells nothing of a withheld content; and no method changes the value
+ * it is handed. The service checks neither of the first two. Of the third it
+ * does not check that the value stays unchanged either, but it holds the
+ * value it compares an answer with before it asks, so that a filter that
+ * changes the value it is handed does not make a withheld value count as
+ * answered whole.
  *
  * <p>{@link #listable} is called by {@code query} of items, once for every
  * control field the call names under {@code filter} or in {@code sort} that a
@@ -91,6 +99,36 @@ public interface ControlFieldReadFilter {
      * @return the value to answer; never {@code null}
      */
     Object answered(ControlField field, CallerFacts caller, Object value);
+
+    /**
+     * Whether the value held under a declared field is withheld from the
+     * caller, whole or in part, though {@link #answered} may answer it as
+     * JSON alike (REA-0019 D23). The service counts a value as withheld where
+     * {@link #answered} answers it otherwise than as it is held, or this
+     * answers true; a write and a submit then answer as for every withheld
+     * value. The read answers {@link #answered} all the same.
+     *
+     * <p>Whether it answers true depends on the caller, the field and which
+     * paths the value fills, and never on what a path the filter withholds
+     * holds. It does not change the value. The service asks it with the facts
+     * and the value in the form it hands {@link #answered}, and only where
+     * the answer of {@link #answered} equals the value held. Not asked for a
+     * name no field declares: the empty answer of {@link
+     * #answeredUndeclared(CallerFacts, UUID, Optional, String, Object)} says
+     * that exactly.
+     *
+     * <p>By default {@code false}, so that a filter that does not override it
+     * answers as before: a value then counts as withheld where its answer
+     * differs from it alone.
+     *
+     * @param field  the control field of the value, as {@link #answered} receives it
+     * @param caller the facts of the call, as {@link #answered} receives them
+     * @param value  the value as {@link #answered} receives it; not to be changed
+     * @return whether the value is withheld from the caller
+     */
+    default boolean withholds(ControlField field, CallerFacts caller, Object value) {
+        return false;
+    }
 
     /**
      * Whether the caller sees a value of a draft that no field of the version

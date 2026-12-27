@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -20,7 +21,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The read filter of the community build answers every question as the
  * community build always has (REA-0019 D15, D16; ADR-0018/C12): every value as
  * it stands, every draft value no field declares as it stands, and every field
- * may be listed by, whatever facts of the call it is told -- no subject, no
+ * may be listed by, and no value is said to be withheld (REA-0019 D23),
+ * whatever facts of the call it is told -- no subject, no
  * right and a right no catalogue of the core holds alike.
  */
 class CommunityReadFilterTest {
@@ -52,6 +54,43 @@ class CommunityReadFilterTest {
                 .isEqualTo(List.of("a", "b"));
             assertThat(community.answeredUndeclared(caller, "stray", "s"))
                 .isEqualTo(Optional.of("s"));
+        }
+    }
+
+    @Test
+    void no_value_is_said_to_be_withheld_whatever_the_facts() {
+        for (CallerFacts caller : TOLD) {
+            assertThat(community.withholds(field("size", "number"), caller, new BigDecimal("3")))
+                .as("%s", caller).isFalse();
+            assertThat(community.withholds(field("tags", "text"), caller,
+                Map.of("held-back", "yes"))).as("%s", caller).isFalse();
+        }
+    }
+
+    @Test
+    void a_filter_that_does_not_override_withholds_says_it_withholds_nothing() {
+        ControlFieldReadFilter hiding = new ControlFieldReadFilter() {
+            @Override
+            public Object answered(ControlField field, CallerFacts caller, Object value) {
+                return Map.of("held-back", "yes");
+            }
+
+            @Override
+            public Optional<Object> answeredUndeclared(CallerFacts caller, String name,
+                                                       Object value) {
+                return Optional.empty();
+            }
+
+            @Override
+            public boolean listable(List<ControlField> declarations, CallerFacts caller) {
+                return false;
+            }
+        };
+        for (CallerFacts caller : TOLD) {
+            assertThat(hiding.withholds(field("secret", "boolean"), caller, true))
+                .as("%s", caller).isFalse();
+            assertThat(hiding.withholds(field("secret", "boolean"), caller,
+                Map.of("held-back", "yes"))).as("%s", caller).isFalse();
         }
     }
 

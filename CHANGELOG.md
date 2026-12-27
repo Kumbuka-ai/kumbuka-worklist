@@ -180,7 +180,8 @@ repository root for the full licence text.
 - **A write and a submit tell nothing of a value the read filter withholds.**
   An `update` of a draft, an open item or one in progress that gives a control
   field a value, where the read filter does not answer the caller the value
-  held whole, is refused with `ROLE_INSUFFICIENT` (403) at
+  held whole or says that it withholds it (`withholds`, see the library
+  changes), is refused with `ROLE_INSUFFICIENT` (403) at
   `fields.values.<name>`, with a message and a remedy of their own and without
   the value, whether the value sent equals the one held or not; nothing is
   written. The field sent back in the form the read answered counts as not
@@ -315,7 +316,8 @@ repository root for the full licence text.
   and `answeredUndeclared` are asked at an `update` of control fields and at
   a `submit` refused by the type check, with the same facts and the value in
   the same form as at a read; a value they answer otherwise than as it is
-  held, or a name `answeredUndeclared` leaves out, is withheld, and the core
+  held, a value `withholds` says is withheld (below), or a name
+  `answeredUndeclared` leaves out, is withheld, and the core
   refuses a write of it (see the changes on the wire). A `submit` of a draft
   that carries values under names no field declares asks
   `answeredUndeclared` for them one after another, until one is shown: one
@@ -388,6 +390,21 @@ repository root for the full licence text.
   `answeredUndeclared(caller, name, value)` answers, so a filter that
   overrides only that form keeps its answer. The community filter still
   withholds nothing. No migration.
+- **A read filter can say that it withholds a value.**
+  `ControlFieldReadFilter` has a default method `withholds(field, caller,
+  value)`, answering `false`. The core counts a value held under a declared
+  field as withheld where `answered` answers it otherwise than as it is
+  held, as before, or `withholds` answers true, so a filter can withhold a
+  value whose answer equals it, as a draft may hold exactly the form the
+  filter answers in its place; a write and a submit then answer as for every
+  withheld value. It is asked with the facts and the value `answered` is
+  handed, only where the answer of `answered` is alike, at a write and a
+  submit and not at a read. A third duty of an implementation is written on
+  the interface: whether `withholds` answers true depends on the caller, the
+  field and which paths the value fills, never on what a withheld path
+  holds. A filter that compiled before compiles and answers as it is; the
+  community filter does not override it, so no answer of the community
+  edition changes. No migration.
 
 ### Documentation
 
