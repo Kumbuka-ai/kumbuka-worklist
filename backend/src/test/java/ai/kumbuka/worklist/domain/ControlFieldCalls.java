@@ -185,7 +185,7 @@ final class ControlFieldCalls {
     @SuppressWarnings("unchecked")
     static Map<String, Object> withoutIdentity(Map<String, Object> answer) {
         Map<String, Object> copy = new LinkedHashMap<>(answer);
-        String address = String.valueOf(copy.get("address"));
+        String address = String.valueOf(copy.remove("address"));
         copy.remove("conflict_token");
         if (copy.get("fields") instanceof Map<?, ?> fields) {
             Map<String, Object> rest = new LinkedHashMap<>((Map<String, Object>) fields);
