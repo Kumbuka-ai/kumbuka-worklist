@@ -8,14 +8,17 @@
 -- cutover-rename.sql
 --
 -- The rename of the cut-over: the schema worklist of the previous line (the
--- migration line V1 to V35 of 0.16.0) becomes worklist_legacy, and gets two
--- tables beside the stock:
+-- migration line V1 to V35 of 0.16.0) becomes worklist_legacy, and a schema
+-- of its own, worklist_cutover, gets two tables:
 --
---   worklist_legacy.cutover         one row; opened_at is empty until the new
---                                   store opens, and the copy refuses once it
---                                   is set.
---   worklist_legacy.cutover_tenant  the distinct tenant identifiers of the
---                                   stock, and nothing else.
+--   worklist_cutover.cutover         one row; opened_at is empty until the new
+--                                    store opens, is set once, and the copy
+--                                    refuses once it is set.
+--   worklist_cutover.cutover_tenant  the distinct tenant identifiers of the
+--                                    stock, and nothing else.
+--
+-- worklist_legacy is changed in nothing but its name: owner, privileges and
+-- content stay as they were.
 --
 -- Not a migration. No service runs it and no image contains it (the tests of
 -- the build run it against databases of their own); it is run with psql
@@ -30,6 +33,7 @@
 -- One transaction. It refuses, names the reason and writes nothing when:
 --
 --   - a schema worklist_legacy exists already;
+--   - a schema worklist_cutover exists already;
 --   - there is no schema worklist;
 --   - the role running it is neither a superuser nor carries BYPASSRLS: every
 --     table of the stock forces row level security, and under any other role
@@ -38,15 +42,39 @@
 --     is a superuser, carries BYPASSRLS, or is the runtime role
 --     kumbuka_worklist;
 --   - worklist.flyway_schema_history is missing, records a failed migration,
---     or its latest version is not 35.
+--     or its latest version is not 35;
+--   - after its grants, a privilege on worklist_cutover or on an object in it
+--     is held by a role other than the role running it and the migrator
+--     (a default privilege of the role running it towards a further role;
+--     the refusal comes at the end, and the transaction takes back what the
+--     script wrote before).
 --
--- WHO MAY DO WHAT. Both tables belong to the role running this script, not to
--- the migrator. The migrator is the owner of the schema worklist: Flyway
--- creates the schema as the role it migrates under. It gets SELECT on both
--- tables and UPDATE of the column opened_at of cutover, and nothing else. The
--- runtime role kumbuka_worklist and PUBLIC get nothing. Neither table carries
--- tenant_id, scope_id or row level security: they belong to no tenant, lie
--- outside the line in the renamed schema, and go with it.
+-- WHO MAY DO WHAT. The schema worklist_cutover, both tables, the trigger
+-- function and so the trigger belong to the role running this script, not
+-- to the migrator. The migrator is the owner of the schema worklist: Flyway
+-- creates the schema as the role it migrates under; it stays the owner of
+-- worklist_legacy, and since nothing of the cut-over lies there, that gives
+-- it no hold on the two tables. The script first revokes every privilege on
+-- the schema, both tables and the function from PUBLIC, from the runtime
+-- role kumbuka_worklist and from the migrator, so that no default privilege
+-- of the role running it survives, and then grants exactly: USAGE on the
+-- schema, SELECT on both tables and UPDATE of the column opened_at of
+-- cutover to the migrator, without grant option. The runtime role and PUBLIC
+-- get nothing, not even USAGE on the schema. Neither table carries
+-- tenant_id, scope_id or row level security: they belong to no tenant.
+--
+-- THE OPENING IS ONCE. The trigger cutover_opens_once (BEFORE UPDATE on
+-- cutover, its function in worklist_cutover, not SECURITY DEFINER) admits
+-- exactly one change: opened_at from NULL to a point in time. It refuses
+-- every update of a row whose opened_at is set, whatever it writes (NULL,
+-- another point in time, or the same again), and every update that leaves
+-- opened_at NULL. An update from NULL to NULL is refused as well: it changes
+-- nothing, so it is no opening, and a runbook step that writes NULL is a
+-- mistake to be heard, not a step to pass in silence. The migrator can
+-- neither drop nor replace trigger or function: it owns neither the table,
+-- nor the function, nor the schema, and has no CREATE on the schema. The
+-- trigger binds the role running this script too; that role could drop it,
+-- as it could drop the schema.
 --
 -- WHERE cutover_tenant READS FROM. From the catalogue of the renamed schema:
 -- every base table that has a column tenant_id, which at V35 is every table
@@ -62,12 +90,13 @@
 -- policies, sequences, functions and triggers. The trigger function
 -- number_space_fills_view_and_selector names worklist.selector in its body;
 -- after the rename that is the table of the new line. No step of the
--- cut-over writes to a table of worklist_legacy after the rename except
--- opened_at of cutover; that is an order of the runbook, not a lock: the
--- migrator still owns the tables of the stock, and the grants of the runtime
--- role move with the schema.
+-- cut-over writes to a table of worklist_legacy after the rename; that is an
+-- order of the runbook, not a lock: the migrator still owns the tables of
+-- the stock, and the grants of the runtime role move with the schema.
 --
--- Its messages carry reasons and numbers, never a value of the stock.
+-- Its messages carry reasons and numbers, never a value of the stock. The
+-- last one, a notice, names when the script ended (clock_timestamp()), the
+-- role it ran as (session_user) and the number of tenants recorded.
 -- ===========================================================================
 
 BEGIN;
@@ -82,6 +111,10 @@ DECLARE
 BEGIN
     IF to_regnamespace('worklist_legacy') IS NOT NULL THEN
         RAISE EXCEPTION 'cutover rename refused: the schema worklist_legacy exists already';
+    END IF;
+
+    IF to_regnamespace('worklist_cutover') IS NOT NULL THEN
+        RAISE EXCEPTION 'cutover rename refused: the schema worklist_cutover exists already';
     END IF;
 
     IF to_regnamespace('worklist') IS NULL THEN
@@ -145,7 +178,10 @@ $rename$;
 
 ALTER SCHEMA worklist RENAME TO worklist_legacy;
 
-CREATE TABLE worklist_legacy.cutover (
+-- Created by the role running the script, which so owns it.
+CREATE SCHEMA worklist_cutover;
+
+CREATE TABLE worklist_cutover.cutover (
     singleton  BOOLEAN      NOT NULL DEFAULT true,
     opened_at  TIMESTAMPTZ,
 
@@ -153,25 +189,42 @@ CREATE TABLE worklist_legacy.cutover (
     CONSTRAINT ck_cutover_singleton CHECK (singleton)
 );
 
-COMMENT ON TABLE worklist_legacy.cutover IS
-    'The mark of the cut-over, one row: opened_at is set when the new store opens, and the '
-    'copy of the stock refuses from then on.';
+COMMENT ON TABLE worklist_cutover.cutover IS
+    'The mark of the cut-over, one row: opened_at is set once, when the new store opens, and '
+    'the copy of the stock refuses from then on.';
 
-INSERT INTO worklist_legacy.cutover (opened_at) VALUES (NULL);
+INSERT INTO worklist_cutover.cutover (opened_at) VALUES (NULL);
 
-CREATE TABLE worklist_legacy.cutover_tenant (
+CREATE TABLE worklist_cutover.cutover_tenant (
     tenant_id  UUID  NOT NULL,
 
     CONSTRAINT pk_cutover_tenant PRIMARY KEY (tenant_id)
 );
 
-COMMENT ON TABLE worklist_legacy.cutover_tenant IS
+COMMENT ON TABLE worklist_cutover.cutover_tenant IS
     'The distinct tenant identifiers of the stock, read once by the rename of the cut-over.';
+
+CREATE FUNCTION worklist_cutover.cutover_opens_once() RETURNS trigger
+    LANGUAGE plpgsql
+AS $opens_once$
+BEGIN
+    IF OLD.opened_at IS NOT NULL THEN
+        RAISE EXCEPTION 'cutover refused: opened_at is set already and is set once';
+    END IF;
+    IF NEW.opened_at IS NULL THEN
+        RAISE EXCEPTION 'cutover refused: opened_at is set to a point in time, never to NULL';
+    END IF;
+    RETURN NEW;
+END
+$opens_once$;
+
+CREATE TRIGGER cutover_opens_once
+    BEFORE UPDATE ON worklist_cutover.cutover
+    FOR EACH ROW EXECUTE FUNCTION worklist_cutover.cutover_opens_once();
 
 DO $tenants$
 DECLARE
     stock_table  TEXT;
-    tenants      BIGINT;
 BEGIN
     FOR stock_table IN
         SELECT c.relname
@@ -180,30 +233,82 @@ BEGIN
           JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
          WHERE n.nspname = 'worklist_legacy'
            AND c.relkind IN ('r', 'p')
-           AND c.relname NOT IN ('cutover', 'cutover_tenant')
            AND a.attname = 'tenant_id'
            AND NOT a.attisdropped
          ORDER BY c.relname
     LOOP
-        EXECUTE format('INSERT INTO worklist_legacy.cutover_tenant (tenant_id) '
+        EXECUTE format('INSERT INTO worklist_cutover.cutover_tenant (tenant_id) '
             'SELECT DISTINCT s.tenant_id FROM worklist_legacy.%I s '
             'WHERE s.tenant_id IS NOT NULL ON CONFLICT (tenant_id) DO NOTHING', stock_table);
     END LOOP;
-
-    SELECT count(*) INTO tenants FROM worklist_legacy.cutover_tenant;
-    RAISE NOTICE 'cutover rename: % tenants recorded in worklist_legacy.cutover_tenant', tenants;
 END
 $tenants$;
 
-REVOKE ALL ON worklist_legacy.cutover, worklist_legacy.cutover_tenant FROM PUBLIC;
+-- First take everything away: from PUBLIC, from the runtime role and from
+-- the migrator, so that no default privilege of the role running the script
+-- is left on what it just created.
+DO $revoke$
+BEGIN
+    EXECUTE format('REVOKE ALL ON SCHEMA worklist_cutover FROM PUBLIC, kumbuka_worklist, %I',
+        current_setting('kumbuka.cutover_migrator'));
+    EXECUTE format('REVOKE ALL ON worklist_cutover.cutover, worklist_cutover.cutover_tenant '
+        'FROM PUBLIC, kumbuka_worklist, %I', current_setting('kumbuka.cutover_migrator'));
+    EXECUTE format('REVOKE ALL ON FUNCTION worklist_cutover.cutover_opens_once() '
+        'FROM PUBLIC, kumbuka_worklist, %I', current_setting('kumbuka.cutover_migrator'));
+END
+$revoke$;
 
+-- Then grant exactly what the migrator needs, without grant option.
 DO $grants$
 BEGIN
-    EXECUTE format('GRANT SELECT ON worklist_legacy.cutover, worklist_legacy.cutover_tenant '
+    EXECUTE format('GRANT USAGE ON SCHEMA worklist_cutover TO %I',
+        current_setting('kumbuka.cutover_migrator'));
+    EXECUTE format('GRANT SELECT ON worklist_cutover.cutover, worklist_cutover.cutover_tenant '
         'TO %I', current_setting('kumbuka.cutover_migrator'));
-    EXECUTE format('GRANT UPDATE (opened_at) ON worklist_legacy.cutover TO %I',
+    EXECUTE format('GRANT UPDATE (opened_at) ON worklist_cutover.cutover TO %I',
         current_setting('kumbuka.cutover_migrator'));
 END
 $grants$;
+
+DO $done$
+DECLARE
+    migrator  OID := to_regrole(quote_ident(current_setting('kumbuka.cutover_migrator')));
+    stray     BIGINT;
+    tenants   BIGINT;
+BEGIN
+    -- What the revokes above did not reach: a default privilege towards a
+    -- role other than PUBLIC, the runtime role and the migrator.
+    SELECT count(*) INTO stray
+      FROM (SELECT g.grantee, n.nspowner AS owner
+              FROM pg_catalog.pg_namespace n, aclexplode(n.nspacl) g
+             WHERE n.nspname = 'worklist_cutover'
+            UNION ALL
+            SELECT g.grantee, c.relowner
+              FROM pg_catalog.pg_class c, aclexplode(c.relacl) g
+             WHERE c.relnamespace = 'worklist_cutover'::regnamespace
+            UNION ALL
+            SELECT g.grantee, c.relowner
+              FROM pg_catalog.pg_attribute a
+              JOIN pg_catalog.pg_class c ON c.oid = a.attrelid,
+                   aclexplode(a.attacl) g
+             WHERE c.relnamespace = 'worklist_cutover'::regnamespace
+            UNION ALL
+            SELECT g.grantee, p.proowner
+              FROM pg_catalog.pg_proc p, aclexplode(p.proacl) g
+             WHERE p.pronamespace = 'worklist_cutover'::regnamespace) held
+     WHERE held.grantee <> held.owner
+       AND held.grantee <> migrator;
+
+    IF stray > 0 THEN
+        RAISE EXCEPTION 'cutover rename refused: % privileges on worklist_cutover would go to '
+            'a role other than the migrator, by a default privilege of the role running it; '
+            'remove it first', stray;
+    END IF;
+
+    SELECT count(*) INTO tenants FROM worklist_cutover.cutover_tenant;
+    RAISE NOTICE 'cutover rename: done at %, by %, % tenants recorded in '
+        'worklist_cutover.cutover_tenant', clock_timestamp(), session_user, tenants;
+END
+$done$;
 
 COMMIT;

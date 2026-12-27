@@ -9,12 +9,19 @@
 --
 -- The move of an existing stock of the previous line into this store is to
 -- write the acts that carry it: an act import on every item it copies, and
--- one on every item type, naming version 1 of its schema as define does.
--- These acts are reserved for the copy script of the cut-over. The service
--- writes the kind and the path of an act from its enumerations, and none of
--- them names import (held by architecture.ImportActLiteralTest, together
--- with the absence of the literal from the main sources). The permission and the authentication level of such an act
--- stay empty; no call was checked, and no session authenticated one.
+-- one on every item type. These acts are reserved for the copy script of the
+-- cut-over. The service writes the kind and the path of an act from its
+-- enumerations, and none of them names import (held by
+-- architecture.ImportActLiteralTest, together with the absence of the
+-- literal from the main sources).
+--
+-- Two properties of such an act are conventions the copy script keeps, not
+-- guarantees of this migration: that its permission stays empty (no call
+-- was checked), and that an act import on an item type names version 1 of
+-- its schema. No check below demands an empty permission, and
+-- ck_item_type_act_version demands only that the version is named, not
+-- which. The authentication level stays empty on the path import because
+-- the checks of the level admit one on the path console alone.
 --
 -- The four checks below are replaced by the same checks with 'import' added,
 -- and nothing else changes: no column, no grant, no policy, no row, neither

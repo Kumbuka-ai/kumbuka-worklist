@@ -28,17 +28,33 @@ repository root for the full licence text.
   repository holds two psql scripts, run by the administrative role of the
   installation. No service runs them and no image contains them. `cutover-rename.sql` renames the
   schema `worklist` of the previous line (0.16.0, V1 to V35) to
-  `worklist_legacy` and adds the table `cutover` (one row, `opened_at` empty
-  until the new store opens) and the table `cutover_tenant` (the distinct
-  tenant identifiers of the stock). The migrator may read both and update
-  `cutover.opened_at`; the runtime role gets nothing.
-  `cutover-rename-reverse.sql` drops both tables and renames the schema back,
-  and refuses once `opened_at` is set. Both scripts refuse, without writing,
-  a database that does not stand as they expect; `migration/README.md` names
-  every refusal and the order of the cut-over.
+  `worklist_legacy`, which changes in nothing but its name, and creates the
+  schema `worklist_cutover`, owned by the administrative role, with the table
+  `cutover` (one row, `opened_at` empty until the new store opens) and the
+  table `cutover_tenant` (the distinct tenant identifiers of the stock). The
+  script first revokes every privilege on that schema, its tables and its
+  function from `PUBLIC`, the runtime role and the migrator, so no default
+  privilege of the administrative role is left, and then grants the migrator
+  `USAGE` on the schema, `SELECT` on both tables and `UPDATE` of
+  `cutover.opened_at`; the runtime role gets nothing. It refuses a default
+  privilege towards any further role. A trigger owned by the administrative
+  role admits exactly one change of `opened_at`, from empty to a point in
+  time, so an opening is not taken back or rewritten unless the
+  administrative role drops the trigger; the migrator can neither drop nor
+  replace the trigger, its function or the tables.
+  `cutover-rename-reverse.sql` drops trigger, tables, function and schema by
+  name and renames the schema back; it refuses once `opened_at` is set, and
+  when what holds the mark belongs to another role or the trigger is
+  missing. Both scripts refuse, without writing, a database that does not
+  stand as they expect, end on a notice with the time and the role they ran
+  as, and `migration/README.md` names every refusal and the order of the
+  cut-over.
 - **Store line V8.** `V8__import_act.sql` widens the checks of the kind and
   the path of `item_act` and `item_type_act` by `import`, and changes nothing
   else. Such an act is reserved for the copy of the cut-over, which follows.
+  That its permission stays empty and that an imported item type names
+  version 1 of its schema is a convention the copy keeps; the database
+  enforces neither.
   The service writes the kinds and paths of its acts from enumerations, and
   none of them names `import`; no answer of the service changes.
 - **The runtime role is created by `V1__schema_and_roles.sql`**, with the

@@ -7,11 +7,13 @@
 -- ===========================================================================
 -- cutover-rename-reverse.sql
 --
--- The way back of cutover-rename.sql: it drops worklist_legacy.cutover and
--- worklist_legacy.cutover_tenant and renames worklist_legacy back to
--- worklist. Afterwards the previous line stands with its stock, privileges,
--- policies, sequences, functions and triggers as it stood before the rename,
--- and the image of 0.16.0 runs against it again.
+-- The way back of cutover-rename.sql: it drops the trigger cutover_opens_once,
+-- the tables worklist_cutover.cutover and worklist_cutover.cutover_tenant, the
+-- function worklist_cutover.cutover_opens_once and the schema
+-- worklist_cutover, each by name and none with CASCADE, and renames
+-- worklist_legacy back to worklist. Afterwards the previous line stands with
+-- its stock, privileges, policies, sequences, functions and triggers as it
+-- stood before the rename, and the image of 0.16.0 runs against it again.
 --
 -- Not a migration. It is run with psql as the administrative role of the
 -- installation, the role that ran the rename, after the schema worklist of
@@ -24,20 +26,35 @@
 --
 --   - there is no schema worklist_legacy;
 --   - a schema worklist exists (the new line is still there);
---   - worklist_legacy has no table cutover, or not exactly one row in it;
+--   - there is no schema worklist_cutover, or it belongs to another role
+--     than the one running this script;
+--   - worklist_cutover has no table cutover, or it belongs to another role;
+--   - the trigger cutover_opens_once on cutover is missing, or the function
+--     it calls is not worklist_cutover.cutover_opens_once of the role running
+--     this script (a trigger has no owner of its own: it is the table's, and
+--     what it runs is its function's);
+--   - cutover does not hold exactly one row;
 --   - cutover.opened_at is set: once the new store is open, what it took is
 --     not in worklist_legacy, so the way back is lossless only until the
 --     opening and this script does not take it afterwards.
 --
--- Its messages carry reasons and numbers, never a value of the stock.
+-- The owners are checked because the mark is trusted only while the role
+-- running the script holds what keeps it: a schema, table or function of
+-- another role could have been replaced by that role, and an empty opened_at
+-- would then prove nothing.
+--
+-- Its messages carry reasons and numbers, never a value of the stock. The
+-- last one, a notice, names when the script ended (clock_timestamp()) and the
+-- role it ran as (session_user).
 -- ===========================================================================
 
 BEGIN;
 
 DO $way_back$
 DECLARE
-    marks   BIGINT;
-    opened  BIGINT;
+    trigger_function  OID;
+    marks             BIGINT;
+    opened            BIGINT;
 BEGIN
     IF to_regnamespace('worklist_legacy') IS NULL THEN
         RAISE EXCEPTION 'cutover way back refused: there is no schema worklist_legacy';
@@ -48,18 +65,54 @@ BEGIN
             'line first';
     END IF;
 
-    IF to_regclass('worklist_legacy.cutover') IS NULL THEN
-        RAISE EXCEPTION 'cutover way back refused: worklist_legacy has no table cutover';
+    IF to_regnamespace('worklist_cutover') IS NULL THEN
+        RAISE EXCEPTION 'cutover way back refused: there is no schema worklist_cutover';
+    END IF;
+
+    IF (SELECT n.nspowner FROM pg_catalog.pg_namespace n
+         WHERE n.nspname = 'worklist_cutover') <> current_user::regrole THEN
+        RAISE EXCEPTION 'cutover way back refused: the schema worklist_cutover does not belong '
+            'to the role running it';
+    END IF;
+
+    IF to_regclass('worklist_cutover.cutover') IS NULL THEN
+        RAISE EXCEPTION 'cutover way back refused: worklist_cutover has no table cutover';
+    END IF;
+
+    IF (SELECT c.relowner FROM pg_catalog.pg_class c
+         WHERE c.oid = 'worklist_cutover.cutover'::regclass) <> current_user::regrole THEN
+        RAISE EXCEPTION 'cutover way back refused: the table worklist_cutover.cutover does not '
+            'belong to the role running it';
+    END IF;
+
+    SELECT t.tgfoid INTO trigger_function
+      FROM pg_catalog.pg_trigger t
+     WHERE t.tgrelid = 'worklist_cutover.cutover'::regclass
+       AND t.tgname = 'cutover_opens_once';
+
+    IF trigger_function IS NULL THEN
+        RAISE EXCEPTION 'cutover way back refused: the trigger cutover_opens_once on '
+            'worklist_cutover.cutover is missing';
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p
+                    WHERE p.oid = trigger_function
+                      AND p.pronamespace = 'worklist_cutover'::regnamespace
+                      AND p.proname = 'cutover_opens_once'
+                      AND p.proowner = current_user::regrole) THEN
+        RAISE EXCEPTION 'cutover way back refused: the function of the trigger '
+            'cutover_opens_once is not worklist_cutover.cutover_opens_once of the role '
+            'running it';
     END IF;
 
     -- Held to the end of the transaction, so the opening cannot slip in
     -- between the check below and the drop.
-    LOCK TABLE worklist_legacy.cutover IN ACCESS EXCLUSIVE MODE;
+    LOCK TABLE worklist_cutover.cutover IN ACCESS EXCLUSIVE MODE;
 
-    SELECT count(*), count(c.opened_at) INTO marks, opened FROM worklist_legacy.cutover c;
+    SELECT count(*), count(c.opened_at) INTO marks, opened FROM worklist_cutover.cutover c;
 
     IF marks <> 1 THEN
-        RAISE EXCEPTION 'cutover way back refused: worklist_legacy.cutover holds % rows, '
+        RAISE EXCEPTION 'cutover way back refused: worklist_cutover.cutover holds % rows, '
             'expected exactly one', marks;
     END IF;
 
@@ -70,10 +123,22 @@ BEGIN
 END
 $way_back$;
 
-DROP TABLE worklist_legacy.cutover;
+DROP TRIGGER cutover_opens_once ON worklist_cutover.cutover;
 
-DROP TABLE worklist_legacy.cutover_tenant;
+DROP TABLE worklist_cutover.cutover;
+
+DROP TABLE worklist_cutover.cutover_tenant;
+
+DROP FUNCTION worklist_cutover.cutover_opens_once();
+
+DROP SCHEMA worklist_cutover;
 
 ALTER SCHEMA worklist_legacy RENAME TO worklist;
+
+DO $done$
+BEGIN
+    RAISE NOTICE 'cutover way back: done at %, by %', clock_timestamp(), session_user;
+END
+$done$;
 
 COMMIT;
