@@ -63,11 +63,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       was.</li>
  *   <li>R7: a read of the stock with one tenant bound answers no row of the
  *       other, before and after the rename.</li>
- *   <li>R8: a default privilege of the administrative role, in the schema of
- *       the stock or global, reaches neither the schema {@code
- *       worklist_cutover} nor its tables or its function: after the rename the
- *       privileges are exactly those the script grants; and a default privilege
- *       towards any other role makes the rename refuse.</li>
+ *   <li>R8: after the rename the privileges on the schema {@code
+ *       worklist_cutover}, its tables and its function are exactly those the
+ *       script grants, under a global default privilege of the administrative
+ *       role (the case that turns red without the revokes of the script) and
+ *       under one in the schema of the stock (the case that turned red while
+ *       the tables lay there); and a default privilege towards any other role
+ *       makes the rename refuse.</li>
  *   <li>R9: the migrator can drop, rename, alter or replace nothing in {@code
  *       worklist_cutover} and create nothing in it, the trigger and its
  *       function included.</li>
@@ -78,10 +80,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       holds no relation the previous line did not bring.</li>
  * </ul>
  *
- * <p>Every expected value is a literal written here: the tenants, the counts
- * and the privileges as the order names them, and the reason of each refusal
- * in the wording the scripts give it, so a refusal for another reason does not
- * pass. None is read from a script at run time.
+ * <p>Every expected value is either a literal written here -- the tenants,
+ * the counts and the privileges as the order names them, and the reason of
+ * each refusal in the wording the scripts give it, so a refusal for another
+ * reason does not pass -- or, where a case compares before and after, the
+ * catalogue and the digests the probe itself read from the database before
+ * the script ran. None is read from a script at run time.
  */
 class CutoverRenameIT {
 
@@ -268,7 +272,7 @@ class CutoverRenameIT {
             assertThat(CutoverStock.underOldName(CutoverStock.catalogue(admin, LEGACY)))
                 .as("the renamed schema carries every relation, column, constraint, index, "
                     + "policy, trigger, function, owner and privilege of the previous line, and "
-                    + "nothing beside them")
+                    + "none of these beside them")
                 .isEqualTo(catalogueBefore);
         }
         assertThat(CutoverStock.digests(url, LEGACY)).as("and every row of the stock")
@@ -714,9 +718,11 @@ class CutoverRenameIT {
 
     /**
      * A default privilege in the schema of the stock: under the old layout the
-     * two tables were created in the renamed schema and took it. A default in
-     * worklist_cutover itself cannot stand before the rename, which refuses a
-     * standing worklist_cutover (R3), and goes with the schema it names.
+     * two tables were created in the renamed schema and took it. Now that they
+     * lie in worklist_cutover it cannot reach them, so this case guards the
+     * layout, not the revokes; the global case below guards those. A default
+     * in worklist_cutover itself cannot stand before the rename, which refuses
+     * a standing worklist_cutover (R3), and goes with the schema it names.
      */
     @Test
     void a_default_privilege_in_the_schema_of_the_stock_leaves_the_privileges_exact()
