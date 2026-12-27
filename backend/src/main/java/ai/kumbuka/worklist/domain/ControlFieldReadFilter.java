@@ -110,9 +110,11 @@ public interface ControlFieldReadFilter {
      *
      * <p>Whether it answers true depends on the caller, the field and which
      * paths the value fills, and never on what a path the filter withholds
-     * holds. It does not change the value. The service asks it with the facts
-     * and the value in the form it hands {@link #answered}, and only where
-     * the answer of {@link #answered} equals the value held. Not asked for a
+     * holds. It does not change the value. The service asks it after {@link
+     * #answered}, with the same facts and the same object it handed {@link
+     * #answered}, and only where the answer of {@link #answered} equals the
+     * value held as JSON; a filter whose {@link #answered} changes the object
+     * it is handed hands this method the object so changed. Not asked for a
      * name no field declares: the empty answer of {@link
      * #answeredUndeclared(CallerFacts, UUID, Optional, String, Object)} says
      * that exactly.

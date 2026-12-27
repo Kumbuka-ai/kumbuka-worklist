@@ -47,8 +47,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>The same value written again leaves token, change time and acts, in
  *       an open item and in a draft; another value is written.</li>
  *   <li>The values of a read sent back are taken and write nothing.</li>
- *   <li>A draft value of any shape, one that a replaced filter might answer
- *       in place of a withheld value included, is written over; sent back
+ *   <li>A draft value holding an object, the form a replaced filter might
+ *       answer in place of a withheld value, is written over; sent back
  *       unchanged, it writes nothing (REA-0019 D23: the community filter
  *       withholds nothing).</li>
  *   <li>The submit of a required list answers the exact code: {@code
@@ -156,7 +156,7 @@ class CommunityWriteAnswersIT {
     }
 
     @Test
-    void a_draft_value_of_any_shape_is_written_over_and_sent_back_writes_nothing()
+    void a_draft_value_holding_an_object_is_written_over_and_sent_back_writes_nothing()
             throws SQLException {
         for (Way way : Way.values()) {
             Map<String, Object> held = values("flag", Map.of("held-back", "yes"), "note", "n");

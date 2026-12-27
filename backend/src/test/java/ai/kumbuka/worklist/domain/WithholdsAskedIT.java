@@ -74,7 +74,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Each on REST and on MCP. Runs against a real PostgreSQL under the
  * runtime role; the acts are counted as the runtime role reads them with the
- * tenant bound. Every expectation is a literal written here.
+ * tenant bound. Every expected code, path, message and value is a literal
+ * written here; beside them, two answers are compared with each other where
+ * they are to be alike, and a state read before a call with the one read
+ * after it.
  */
 @QuarkusTest
 @TestProfile(WithholdsAskedIT.Asked.class)
