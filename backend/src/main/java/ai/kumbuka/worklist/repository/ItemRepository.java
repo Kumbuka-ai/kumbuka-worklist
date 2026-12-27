@@ -14,6 +14,7 @@ import ai.kumbuka.worklist.domain.ItemFulfilment;
 import ai.kumbuka.worklist.domain.ItemReference;
 import ai.kumbuka.worklist.domain.ItemRelation;
 import ai.kumbuka.worklist.domain.PageRequest;
+import ai.kumbuka.worklist.domain.Phase;
 import ai.kumbuka.worklist.domain.SortKey;
 import ai.kumbuka.worklist.tenancy.TenantBound;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -77,6 +78,15 @@ public class ItemRepository {
     public static final String BY_PHASE = "phase";
     /** The items created strictly before an instant. */
     public static final String BY_CREATED_BEFORE = "created_before";
+    /** The items due on a day or after it; an item without a due date is never among them. */
+    public static final String BY_DUE_FROM = "due_from";
+    /** The items due on a day or before it; an item without a due date is never among them. */
+    public static final String BY_DUE_UNTIL = "due_until";
+    /**
+     * The items overdue on a day: due strictly before it and not in the phase
+     * closed; an item without a due date is never among them.
+     */
+    public static final String BY_OVERDUE_ON = "overdue_on";
 
     @Inject EntityManager em;
     @Inject Clock clock;
@@ -121,7 +131,10 @@ public class ItemRepository {
      * {@link #BY_STATUS}, {@link #BY_MILESTONE}, {@link #BY_WORKSTREAM},
      * {@link #BY_PHASE}, {@link #BY_TAG}, which asks whether an assignment of
      * that tag stands for the item, and {@link #BY_CREATED_BEFORE}, a bound
-     * on the creation instant. A key not among them is a defect of the caller
+     * on the creation instant; besides them the bounds on the due date,
+     * {@link #BY_DUE_FROM} and {@link #BY_DUE_UNTIL}, both inclusive, and
+     * {@link #BY_OVERDUE_ON}, due before the day and not closed, none of which
+     * an item without a due date holds. A key not among them is a defect of the caller
      * above and fails loudly rather than being dropped, because a dropped
      * filter answers the whole set. The filters combine by AND.
      *
@@ -170,6 +183,10 @@ public class ItemRepository {
                 case BY_WORKSTREAM -> "i.workstreamNumber = :" + param;
                 case BY_PHASE -> "i.phaseToken = :" + param;
                 case BY_CREATED_BEFORE -> "i.createdAt < :" + param;
+                case BY_DUE_FROM -> "i.dueDate >= :" + param;
+                case BY_DUE_UNTIL -> "i.dueDate <= :" + param;
+                case BY_OVERDUE_ON -> "i.dueDate < :" + param
+                    + " AND i.phaseToken <> '" + Phase.CLOSED.token() + "'";
                 case BY_TAG -> "i.number IN (SELECT t.itemNumber FROM ItemTag t "
                     + "WHERE t.scopeId = i.scopeId AND t.tagId = :" + param + ")";
                 default -> throw new IllegalArgumentException(

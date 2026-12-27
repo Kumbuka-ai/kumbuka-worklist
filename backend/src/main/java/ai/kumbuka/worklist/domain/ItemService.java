@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -260,6 +261,12 @@ public class ItemService {
      * clock, so that a phase {@code draft} with an age lists the drafts left
      * standing.
      *
+     * <p>Nor does the due date: {@code due_from} and {@code due_until} keep
+     * the items due on the day named or after it, and on it or before it;
+     * {@code overdue} keeps the items not closed that are due before the
+     * current day, in UTC by the service's clock, so an item due today is not
+     * overdue yet. An item without a due date is kept by none of the three.
+     *
      * <p>The page continues after the position the cursor carries, by the
      * sort and not by whether the item there still passes the filter, so a
      * walk over pages is neither broken nor repeated by an item whose status
@@ -302,6 +309,15 @@ public class ItemService {
         request.value(QueryFilter.ITEM_OLDER_THAN_DAYS).ifPresent(days ->
             filter.put(ItemRepository.BY_CREATED_BEFORE,
                 clock.instant().minus(((Number) days).longValue(), ChronoUnit.DAYS)));
+        request.value(QueryFilter.ITEM_DUE_FROM).ifPresent(day ->
+            filter.put(ItemRepository.BY_DUE_FROM, day));
+        request.value(QueryFilter.ITEM_DUE_UNTIL).ifPresent(day ->
+            filter.put(ItemRepository.BY_DUE_UNTIL, day));
+        // Overdue is due before the current day, in UTC by the service's clock:
+        // on the day it is due an item is not overdue yet.
+        request.value(QueryFilter.ITEM_OVERDUE).ifPresent(flag ->
+            filter.put(ItemRepository.BY_OVERDUE_ON,
+                LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC)));
         request.value(QueryFilter.ITEM_MILESTONE).ifPresent(number ->
             filter.put(ItemRepository.BY_MILESTONE, milestoneFilter(scopeId, (Long) number)));
         request.value(QueryFilter.ITEM_WORKSTREAM).ifPresent(token ->
@@ -1708,6 +1724,14 @@ public class ItemService {
                 item.severity = severity;
                 return true;
             }
+            case DUE_DATE -> {
+                LocalDate due = ItemFields.dueDate(value).orElse(null);
+                if (Objects.equals(item.dueDate, due)) {
+                    return false;
+                }
+                item.dueDate = due;
+                return true;
+            }
             default -> throw new IllegalStateException(
                 field.canonicalName() + " is settable and has no application");
         }
@@ -2584,6 +2608,10 @@ public class ItemService {
         fields.put(Field.SEVERITY.canonicalName(),
             used.contains(ScopeUsage.Property.SEVERITY) ? item.severity : null);
         fields.put(Field.CLOSE_DATE.canonicalName(), item.closeDate);
+        // The due date in every scope, as the day its caller wrote it; absent
+        // where none is set, as a property without a value is.
+        fields.put(Field.DUE_DATE.canonicalName(),
+            item.dueDate == null ? null : item.dueDate.toString());
         fields.put(Field.CREATED_AT.canonicalName(), item.createdAt);
         fields.put(Field.CHANGED_AT.canonicalName(), item.changedAt);
         fields.put(Field.CONFLICT_TOKEN.canonicalName(), item.conflictToken().orElse(null));

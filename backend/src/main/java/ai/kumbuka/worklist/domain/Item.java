@@ -18,6 +18,7 @@ import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -250,6 +251,16 @@ public class Item extends AggregateRoot {
     /** One of {@link ItemFields#SEVERITIES}; absent where none was set. */
     @Column(name = "severity")
     public @Nullable String severity;
+
+    /**
+     * The calendar day the item is due, as a caller named it; absent where
+     * none was set, and on every item written before the column arrived. The
+     * service never derives one and acts on none: it holds the day and lists
+     * by it ({@link QueryFilter#ITEM_DUE_FROM}, {@link QueryFilter#ITEM_DUE_UNTIL},
+     * {@link QueryFilter#ITEM_OVERDUE}).
+     */
+    @Column(name = "due_date")
+    public @Nullable LocalDate dueDate;
 
     /**
      * When the item closed: set by the service when the item enters the

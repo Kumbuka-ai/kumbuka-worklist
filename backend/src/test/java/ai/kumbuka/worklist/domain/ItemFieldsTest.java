@@ -10,6 +10,7 @@ package ai.kumbuka.worklist.domain;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -320,6 +321,33 @@ class ItemFieldsTest {
      * The contributors keep the caller's order, drop a repeat and refuse an
      * entry that is no identity.
      */
+    /**
+     * {@code due_date} is a calendar day written {@code YYYY-MM-DD}, settable
+     * on an item alone; an empty text is the absence that removes a day, as it
+     * removes a priority; any other value is refused naming the field. The
+     * days and the refused values are written here, from the order.
+     */
+    @Test
+    void the_due_date_is_a_calendar_day_and_anything_else_is_refused_naming_the_field() {
+        assertThat(Field.settableNames(Addressed.ITEM)).contains("due_date");
+        assertThat(Field.byCanonicalName(Addressed.MILESTONE, "due_date")).isEmpty();
+
+        assertThat(ItemFields.dueDate("2026-12-27")).contains(LocalDate.of(2026, 12, 27));
+        assertThat(ItemFields.dueDate("2028-02-29")).contains(LocalDate.of(2028, 2, 29));
+        assertThat(ItemFields.dueDate("")).as("the empty text removes a day").isEmpty();
+        assertThat(ItemFields.dueDate(null)).isEmpty();
+
+        for (Object outside : List.of("2026-02-30", "2027-02-29", "2026-13-01", "2026-2-3",
+                "20261227", "27.12.2026", "2026-12-27T00:00", "2026-12-27Z", "+2026-12-27",
+                "0000-01-01", "tomorrow", 20261227, true, List.of("2026-12-27"))) {
+            WorklistException refusal = (WorklistException) catchThrowable(() ->
+                ItemFields.dueDate(outside));
+            assertThat(refusal).as("'%s' is no day of the form YYYY-MM-DD", outside).isNotNull();
+            assertThat(refusal.reason()).isEqualTo(WorklistException.Reason.INVALID_VALUE);
+            assertThat(refusal.offenders()).containsExactly("fields.due_date");
+        }
+    }
+
     @Test
     void contributors_keep_their_order_and_refuse_an_entry_that_is_no_identity() {
         assertThat(ItemFields.contributors(List.of("agent-b", " person-a ", "agent-b")))

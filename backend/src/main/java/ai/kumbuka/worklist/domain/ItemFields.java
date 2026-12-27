@@ -9,6 +9,8 @@ package ai.kumbuka.worklist.domain;
 
 import org.jspecify.annotations.Nullable;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -167,6 +169,43 @@ final class ItemFields {
                 List.of(field.path()));
         }
         return given;
+    }
+
+    /** The form of a calendar day as a caller writes it: four, two and two digits. */
+    private static final Pattern DAY_FORM = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
+
+    /**
+     * A calendar day written {@code YYYY-MM-DD}, if the text is one: the four,
+     * two and two digits of a day of the calendar, from the year 1 to 9999.
+     * Empty for any other text, a month or a day outside the calendar
+     * included ({@code 2026-02-30}).
+     */
+    static Optional<LocalDate> day(String text) {
+        if (!DAY_FORM.matcher(text).matches()) {
+            return Optional.empty();
+        }
+        try {
+            LocalDate day = LocalDate.parse(text);
+            return day.getYear() >= 1 ? Optional.of(day) : Optional.empty();
+        } catch (DateTimeParseException notADay) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * A caller's value of {@code due_date}: the day, empty where the caller
+     * gave the empty absence, which removes a day set as it removes a
+     * priority, or a refusal naming the field for any other value.
+     *
+     * @throws WorklistException {@code INVALID_VALUE} naming {@code fields.due_date}
+     *                           for a value that is no text or no day of the
+     *                           form {@code YYYY-MM-DD}
+     */
+    static Optional<LocalDate> dueDate(@Nullable Object raw) {
+        return text(Field.DUE_DATE, raw).map(text -> day(text)
+            .orElseThrow(() -> new WorklistException(
+                WorklistException.Reason.INVALID_VALUE,
+                List.of(Field.DUE_DATE.path()))));
     }
 
     /**
