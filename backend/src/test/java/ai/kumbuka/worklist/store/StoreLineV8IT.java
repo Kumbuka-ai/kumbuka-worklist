@@ -53,7 +53,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       a due date.</li>
  * </ul>
  *
- * <p>Every expectation is a literal written here. Before V8, R3 and R4 are
+ * <p>Every expectation is a literal written here, except that R1 compares the
+ * row with itself as it was read before V8. Before V8, R3 and R4 are
  * red: the column and the index do not exist. That is a claim; the class
  * needs a database and was not run where V8 was written.
  */

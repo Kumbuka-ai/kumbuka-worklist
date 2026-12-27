@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * {@code due_from} and {@code due_until} take a calendar day
  * {@code YYYY-MM-DD}, {@code overdue} takes {@code true}. A value of another
  * form is {@code ARGUMENT_INVALID} naming the filter, as for every other filter
- * of a listing; nothing of the value comes back.
+ * of a listing.
  */
 class DueFilterFormTest {
 
@@ -72,14 +72,24 @@ class DueFilterFormTest {
         }
     }
 
-    /** The three filters belong to the item view, and another view refuses them by name. */
+    /**
+     * The three filters belong to the item view: another view refuses them as
+     * a filter it does not declare, and the filters it lists in their place
+     * name none of the three.
+     */
     @Test
     void the_three_filters_narrow_the_item_view_alone() {
         for (String view : List.of(Selector.MILESTONE, Selector.ITERATION, Selector.WORKSTREAM)) {
-            WorklistException refusal = (WorklistException) catchThrowable(() ->
-                QueryFilter.parse(view, Map.of("due_until", "2026-03-31")));
-            assertThat(refusal.reason()).as(view)
-                .isEqualTo(WorklistException.Reason.PREDICATE_UNKNOWN);
+            for (String filter : List.of("due_from", "due_until", "overdue")) {
+                WorklistException refusal = (WorklistException) catchThrowable(() ->
+                    QueryFilter.parse(view, Map.of(filter, "true")));
+                assertThat(refusal.reason()).as("%s %s", view, filter)
+                    .isEqualTo(WorklistException.Reason.PREDICATE_UNKNOWN);
+                assertThat(refusal.offenders()).as("%s %s", view, filter)
+                    .containsExactly("filter");
+                assertThat(refusal.accepts()).as("%s %s", view, filter)
+                    .doesNotContain("filter.due_from", "filter.due_until", "filter.overdue");
+            }
         }
     }
 

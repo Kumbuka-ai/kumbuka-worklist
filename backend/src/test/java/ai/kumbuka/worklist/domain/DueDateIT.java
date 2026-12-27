@@ -33,7 +33,9 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  *
  * <p>The clock is the test's ({@link SettableClock}): today is 2031-03-10 in
  * UTC, at 23:30, when it is already the 11th from UTC+1 eastwards. Every expectation
- * is a title or a day written here.
+ * is written here -- a title, a day, a phase, a reason or an argument path --
+ * except in the two cases that compare an item with itself as read before a
+ * write, to show the write changed nothing.
  *
  * <p>The red state of the bounds is observed at unit speed in
  * {@code DueWindowTest}, that of the field class in {@code FieldClassTest}.

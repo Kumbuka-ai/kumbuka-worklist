@@ -76,6 +76,10 @@ class FieldClassTest {
      * The due date changes in the phases draft, open and in progress and is
      * frozen once the item is closed: planning, by the order that brought it.
      *
+     * <p>This shows the class alone. That an update of a closed item is
+     * refused, its due date included, is the update path's and is asserted
+     * against the database in {@code DueDateIT}.
+     *
      * <p>RED STATE, observed 2026-12-27: with {@code due_date} taken out of
      * the planning fields of {@link FieldClass#of}, this case failed at its
      * first assertion ({@code Expecting Optional to contain: PLANNING}).

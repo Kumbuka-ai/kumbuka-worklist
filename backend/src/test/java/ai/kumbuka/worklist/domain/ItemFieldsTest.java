@@ -915,8 +915,12 @@ class ItemFieldsTest {
     @Test
     void an_empty_due_date_is_the_absence_that_removes_it() {
         assertThat(ItemFields.dueDate(Field.DUE_DATE, "")).isEmpty();
+        assertThat(ItemFields.dueDate(Field.DUE_DATE, "   ")).as("blank").isEmpty();
         assertThat(ItemFields.oneOf(Field.PRIORITY, ItemFields.PRIORITIES, ""))
             .as("the same absence a priority takes")
+            .isEmpty();
+        assertThat(ItemFields.oneOf(Field.PRIORITY, ItemFields.PRIORITIES, "   "))
+            .as("blank, for a priority as well")
             .isEmpty();
     }
 
