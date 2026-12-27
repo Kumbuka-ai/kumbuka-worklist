@@ -47,6 +47,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>The same value written again leaves token, change time and acts, in
  *       an open item and in a draft; another value is written.</li>
  *   <li>The values of a read sent back are taken and write nothing.</li>
+ *   <li>A draft value of any shape, one that a replaced filter might answer
+ *       in place of a withheld value included, is written over; sent back
+ *       unchanged, it writes nothing (REA-0019 D23: the community filter
+ *       withholds nothing).</li>
  *   <li>The submit of a required list answers the exact code: {@code
  *       CONTRACT_FIELD_MISSING} for the empty list, {@code
  *       CONTRACT_FIELD_MISTYPED} for a value of another type, and its line
@@ -148,6 +152,29 @@ class CommunityWriteAnswersIT {
                     Map.of("values", new LinkedHashMap<>(shown))));
                 assertThat(calls.state(item)).as("%s: nothing written", what).isEqualTo(before);
             }
+        }
+    }
+
+    @Test
+    void a_draft_value_of_any_shape_is_written_over_and_sent_back_writes_nothing()
+            throws SQLException {
+        for (Way way : Way.values()) {
+            Map<String, Object> held = values("flag", Map.of("held-back", "yes"), "note", "n");
+            Response draft = calls.draft(PLAIN, held);
+            assertThat(calls.valuesOf(draft)).as("%s: the read answers the value", way)
+                .isEqualTo(values("flag", Map.of("held-back", "yes"), "note", "n"));
+            State before = calls.state(draft);
+
+            taken(way, calls.write(way, draft, before.token(),
+                Map.of("values", Map.of("flag", Map.of("held-back", "yes")))));
+            assertThat(calls.state(draft)).as("%s: sent back, nothing written", way)
+                .isEqualTo(before);
+
+            taken(way, calls.write(way, draft, before.token(),
+                Map.of("values", Map.of("flag", true))));
+            assertThat(calls.state(draft).token()).as("%s: written over", way)
+                .isNotEqualTo(before.token());
+            assertThat(calls.valuesOf(draft)).isEqualTo(values("flag", true, "note", "n"));
         }
     }
 
