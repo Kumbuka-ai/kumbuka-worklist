@@ -1715,16 +1715,7 @@ public class ItemService {
                 return true;
             }
             case DUE_DATE -> {
-                // A member sent as null is absent (C7.4): the due date stays.
-                if (value == null) {
-                    return false;
-                }
-                Optional<LocalDate> dueDate = ItemFields.dueDate(field, value);
-                if (Objects.equals(held, dueDate.map(LocalDate::toString).orElse(null))) {
-                    return false;
-                }
-                item.dueDate = dueDate.orElse(null);
-                return true;
+                return applyDueDate(item, held, field, value);
             }
             case SEVERITY -> {
                 String severity = ItemFields.oneOf(field, ItemFields.SEVERITIES, value).orElse(null);
@@ -1738,6 +1729,24 @@ public class ItemService {
             default -> throw new IllegalStateException(
                 field.canonicalName() + " is settable and has no application");
         }
+    }
+
+    /**
+     * The due date: a calendar day, compared with the one held in the form a
+     * read answers it, and the empty string removes it. A member sent as null
+     * is absent (C7.4), and the due date stays.
+     */
+    private static boolean applyDueDate(Item item, @Nullable Object held, Field field,
+            @Nullable Object value) {
+        if (value == null) {
+            return false;
+        }
+        Optional<LocalDate> dueDate = ItemFields.dueDate(field, value);
+        if (Objects.equals(held, dueDate.map(LocalDate::toString).orElse(null))) {
+            return false;
+        }
+        item.dueDate = dueDate.orElse(null);
+        return true;
     }
 
     /**
