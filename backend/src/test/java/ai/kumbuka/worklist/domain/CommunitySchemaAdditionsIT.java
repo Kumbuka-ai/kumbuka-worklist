@@ -60,14 +60,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  * declaration lists one message more under {@code ROLE_INSUFFICIENT}, beside
  * the code's own and the one of a refused listing: that of a refused write of
  * a control field whose value the read filter withholds (REA-0019 D21),
- * written word for word in {@link #ADDED_MESSAGE}. The independent check is
- * that the document served, without its member {@code version} and without
- * exactly that message, hashes to the released version, computed here with
+ * written word for word in {@link #ADDED_MESSAGE}; and the descriptions of
+ * the arguments {@code fields} and {@code filter} name the due date of an
+ * item and the three filters by it, in the words of {@link #ADDED_TEXTS},
+ * each inserted into the released description and nothing else changed there.
+ * The independent check is that the document served, without its member
+ * {@code version}, without exactly that message and without exactly those
+ * words, hashes to the released version, computed here with
  * the canonical form of RFC 8785 from the published implementation and
  * SHA-256, and not with the service's own code: so nothing else in the
  * declaration moved. {@link #BASE_VERSION}, the version the document carries
- * with the message, was taken from the version the community build of that
- * change served in its pull request check; it comes from the artefact it
+ * with the message and the words, was taken from the version the community
+ * build of the due date served in its pull request check; it comes from the artefact it
  * checks and is kept only to report a later change of the declaration, which
  * writes the new literal here with its reason. Against the real database
  * under the runtime role; a refused call is held to write nothing.
@@ -94,12 +98,27 @@ class CommunitySchemaAdditionsIT {
             + "this call.");
 
     /**
+     * The words added to the descriptions of {@code fields} and {@code filter}
+     * since 0.20.0 for the due date of an item, word for word, each standing
+     * in the released description right where it was inserted.
+     */
+    private static final List<String> ADDED_TEXTS = List.of(
+        "due_date (the calendar day the item is due, written YYYY-MM-DD; an empty text "
+            + "removes it), ",
+        "due_from and due_until (a calendar day, written YYYY-MM-DD: the items due on that day "
+            + "or later, and on that day or earlier), overdue (true: the items in the phases "
+            + "draft, open and in_progress whose due date lies before the current day in UTC, "
+            + "so an item due today counts from tomorrow; the three list the items that carry "
+            + "a due date), ");
+
+    /**
      * The version of the document of the base as the build of this change
-     * served it: the released one, moved by {@link #ADDED_MESSAGE}. A reporter
+     * served it: the released one, moved by {@link #ADDED_MESSAGE} and
+     * {@link #ADDED_TEXTS}. A reporter
      * of change, not the independent check (see the class).
      */
     private static final String BASE_VERSION =
-        "sha256:a2e4a43be9faffc268e77bc2a392cd32320685b22d66d4b8821bfb757eb88386";
+        "sha256:6c451be6cc034f7c6e92eae0d126d01950aa1197bc4ebbc9c259a0cdfd2cd831";
 
     /** Whether the type is declared, once for the class. */
     private static boolean declared;
@@ -175,6 +194,11 @@ class CommunitySchemaAdditionsIT {
         assertThat(places).as("the message added stands in the document word for word, once")
             .hasSize(1);
         messages.remove(places.get(0));
+        for (String text : ADDED_TEXTS) {
+            assertThat(withoutText(content, text))
+                .as("the words added for the due date stand in the document word for word")
+                .isPositive();
+        }
 
         String canonical = new JsonCanonicalizer(json.writeValueAsString(content))
             .getEncodedString();
@@ -182,6 +206,42 @@ class CommunitySchemaAdditionsIT {
             .digest(canonical.getBytes(StandardCharsets.UTF_8)));
         assertThat(version).as("the rest of the document is the one published for 0.20.0")
             .isEqualTo(RELEASED_VERSION);
+    }
+
+    /**
+     * Removes a text from every string of the document, at every depth, and
+     * answers how many strings carried it.
+     */
+    private static int withoutText(JsonNode node, String text) {
+        int carried = 0;
+        if (node instanceof ObjectNode object) {
+            for (String name : List.copyOf(iterable(object.fieldNames()))) {
+                JsonNode member = object.get(name);
+                if (member.isTextual() && member.asText().contains(text)) {
+                    object.put(name, member.asText().replace(text, ""));
+                    carried++;
+                } else {
+                    carried += withoutText(member, text);
+                }
+            }
+        } else if (node instanceof ArrayNode array) {
+            for (int i = 0; i < array.size(); i++) {
+                JsonNode element = array.get(i);
+                if (element.isTextual() && element.asText().contains(text)) {
+                    array.set(i, element.asText().replace(text, ""));
+                    carried++;
+                } else {
+                    carried += withoutText(element, text);
+                }
+            }
+        }
+        return carried;
+    }
+
+    private static List<String> iterable(java.util.Iterator<String> names) {
+        List<String> all = new ArrayList<>();
+        names.forEachRemaining(all::add);
+        return all;
     }
 
     @Test

@@ -31,19 +31,21 @@ import static org.assertj.core.api.Assertions.assertThat;
  * PostgreSQL under the runtime role. The version is the literal of the
  * document published for 0.20.0, moved by the message of a refused write of a
  * control field whose value the read filter withholds, listed under {@code
- * ROLE_INSUFFICIENT} (REA-0019 D21): the document the community build serves
- * unchanged by any build. That moved literal was taken from the version the
- * community build of that change served in its pull request check, so it
- * only reports a later change of the declaration; the check that nothing but
- * that message moved since 0.20.0 is {@code CommunitySchemaAdditionsIT}.
+ * ROLE_INSUFFICIENT} (REA-0019 D21), and by the descriptions of the due date
+ * of an item and the three filters by it in the arguments {@code fields} and
+ * {@code filter}: the document the community build serves unchanged by any
+ * build. That moved literal was taken from the version the community build of
+ * the due date served in its pull request check, so it only reports a later
+ * change of the declaration; the check that nothing but that message and
+ * those descriptions moved since 0.20.0 is {@code CommunitySchemaAdditionsIT}.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class CommunityBuildPermissionsIT {
 
-    /** The version of the document of 0.20.0, moved by the message of a refused write. */
+    /** The version of the document of 0.20.0, moved by the message of a refused write and the due date. */
     private static final String BASE_VERSION =
-        "sha256:a2e4a43be9faffc268e77bc2a392cd32320685b22d66d4b8821bfb757eb88386";
+        "sha256:6c451be6cc034f7c6e92eae0d126d01950aa1197bc4ebbc9c259a0cdfd2cd831";
 
     @Inject TestIdentityAssociation identity;
 
