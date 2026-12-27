@@ -9,6 +9,7 @@ package ai.kumbuka.worklist.tenancy;
 
 import org.flywaydb.core.Flyway;
 import org.postgresql.util.PSQLException;
+import org.postgresql.util.PSQLWarning;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -20,6 +21,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLWarning;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -96,8 +98,9 @@ public final class CutoverStock {
 
     static final String OLD_SCHEMA = "worklist";
     static final String LEGACY = "worklist_legacy";
-    static final String MARK = "cutover";
-    static final String MARK_TENANT = "cutover_tenant";
+
+    /** The schema of the two tables of the cut-over, beside the renamed stock. */
+    static final String CUTOVER = "worklist_cutover";
 
     static final UUID TENANT_A = UUID.fromString("0000000a-0000-4000-8000-00000000000a");
     static final UUID SCOPE_A1 = UUID.fromString("0000000a-0000-4000-8000-0000000000a1");
@@ -218,6 +221,43 @@ public final class CutoverStock {
         }
     }
 
+    /**
+     * Runs one statement and answers {@link #NOT_REFUSED} or the SQLSTATE it
+     * was refused with; for the cases where the class of the refusal is the
+     * observation.
+     */
+    static String refusalState(Connection c, String sql) throws SQLException {
+        try (Statement s = c.createStatement()) {
+            s.execute(sql);
+            return NOT_REFUSED;
+        } catch (SQLException refused) {
+            if (!c.getAutoCommit()) {
+                c.rollback();
+            }
+            return String.valueOf(refused.getSQLState());
+        }
+    }
+
+    /**
+     * Runs a script of migration/ like {@link #outcome} and answers the
+     * messages it raised as notices, in their order; a refusal stops the
+     * probe, since a refused script has no notice of its end to show.
+     */
+    static List<String> notices(Connection c, String script) throws SQLException {
+        String sql = read(script);
+        List<String> notices = new ArrayList<>();
+        try (Statement s = c.createStatement()) {
+            s.setEscapeProcessing(false);
+            s.execute(sql);
+            for (SQLWarning w = s.getWarnings(); w != null; w = w.getNextWarning()) {
+                notices.add(w instanceof PSQLWarning server && server.getServerErrorMessage() != null
+                    ? String.valueOf(server.getServerErrorMessage().getMessage())
+                    : String.valueOf(w.getMessage()));
+            }
+        }
+        return notices;
+    }
+
     /** The primary message the server raised, without the context PgJDBC appends. */
     private static String messageOf(SQLException refused) {
         if (refused instanceof PSQLException server && server.getServerErrorMessage() != null) {
@@ -323,27 +363,11 @@ public final class CutoverStock {
         return facts.stream().map(fact -> fact.replace(LEGACY + ".", OLD_SCHEMA + ".")).toList();
     }
 
-    /** Whether a fact of the catalogue is about one of the two tables the rename adds. */
-    static boolean aboutTheMark(String fact) {
-        for (String table : List.of(MARK, MARK_TENANT)) {
-            if (fact.startsWith("relation " + table + " ")
-                    || fact.startsWith("relation pk_" + table + " ")
-                    || fact.startsWith("column " + table + ".")
-                    || fact.startsWith("column pk_" + table + ".")
-                    || fact.startsWith("constraint " + table + " ")
-                    || fact.startsWith("index CREATE UNIQUE INDEX pk_" + table + " ")) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /**
      * A digest of every table of the stock in a schema: per table with a
      * column tenant_id one entry per tenant, read as the migrator with that
      * tenant bound; the history of Flyway, which belongs to no tenant, as the
-     * migrator with none. The two tables the rename adds are no table of the
-     * stock and are left out.
+     * migrator with none.
      */
     static Map<String, String> digests(String url, String schema) throws SQLException {
         Map<String, String> digests = new TreeMap<>();
@@ -389,7 +413,11 @@ public final class CutoverStock {
         return own + " own, " + foreign + " other";
     }
 
-    /** The base tables of a schema, by name, without the two tables the rename adds. */
+    /**
+     * The base tables of a schema, by name. The two tables of the cut-over lie
+     * in a schema of their own, so every base table of the renamed schema is
+     * one of the stock.
+     */
     static Set<String> stockTables(Connection c, String schema) throws SQLException {
         Set<String> tables = new TreeSet<>();
         try (PreparedStatement st = c.prepareStatement("""
@@ -404,8 +432,6 @@ public final class CutoverStock {
                 }
             }
         }
-        tables.remove(MARK);
-        tables.remove(MARK_TENANT);
         return tables;
     }
 
