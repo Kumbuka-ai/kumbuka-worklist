@@ -25,6 +25,12 @@ import java.util.Optional;
  * name {@code gone}. A caller whose facts name the right is answered every
  * value as it stands.
  *
+ * <p>It says so as well when asked whether it withholds a value (REA-0019
+ * D23): for {@code secret} from a caller without the right, whatever the
+ * value, and for {@code rec} where the value fills the member {@code b}, so
+ * that a value held that equals the form answered still counts as withheld
+ * ({@link WithholdsAskedIT}).
+ *
  * <p>Where {@link #inPlace} is set, the filter writes the withheld form of
  * {@code b} into the record it is handed and answers that record, in place of
  * a copy: a filter that breaks the duty not to change the value given, for the
@@ -69,6 +75,22 @@ public class WithheldReadFilter implements ControlFieldReadFilter {
             return shown;
         }
         return value;
+    }
+
+    /**
+     * Whether the value is withheld from the caller: {@code secret} whole and
+     * {@code rec} where it fills {@code b}, from a caller without the right;
+     * decided by the caller, the field and which members the value fills,
+     * never by what a withheld member holds.
+     */
+    @Override
+    public boolean withholds(ControlField field, CallerFacts caller, Object value) {
+        if (caller.rights().contains(RIGHT)) {
+            return false;
+        }
+        return "secret".equals(field.name)
+            || "rec".equals(field.name) && value instanceof Map<?, ?> members
+                && members.containsKey("b");
     }
 
     @Override

@@ -32,6 +32,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -77,7 +78,9 @@ import java.util.function.Predicate;
  *
  * A write and a submit tell a caller nothing of a value the read filter does
  * not answer it whole (REA-0019 D21), asking the filter as a read asks it.
- * Before an update writes or checks anything, a field whose value held is
+ * A value held is withheld where the filter answers it otherwise than as it
+ * is held, leaves its name out, or says that it withholds it though its
+ * answer is alike (REA-0019 D23, {@link #withheld}). Before an update writes or checks anything, a field whose value held is
  * withheld from the caller is left out where the caller sends it back in the
  * form the filter answered, and the whole write is refused otherwise, without
  * comparing the value sent with the one held ({@link #unwithheld}); a caller
@@ -317,7 +320,9 @@ public class ControlFieldService {
      * at a write of the workspace, is read unfiltered ({@link #draftValues}),
      * so that a value the filter hides is never written back in its place; a
      * write and a submit ask the filter the questions of this method as well
-     * ({@link #unwithheld}, {@link #firstAct}).
+     * ({@link #unwithheld}, {@link #firstAct}), and, of a value under a
+     * declared field whose answer is alike, whether the filter withholds it
+     * ({@link ControlFieldReadFilter#withholds}), which a read does not ask.
      */
     @Transactional
     public Map<String, Object> valuesOf(Item item) {
@@ -356,8 +361,10 @@ public class ControlFieldService {
      *
      * <p>Withheld is a value the filter answers the caller otherwise than as
      * it is held, asked as {@link #valuesOf} asks it, with the same facts and
-     * the value in the same form; for a name a draft carries that no field of
-     * the version declares, an empty answer as well. For each name the write
+     * the value in the same form, or one whose answer is alike that the filter
+     * says it withholds ({@link #withheld}, REA-0019 D23); for a name a draft
+     * carries that no field of the version declares, an empty answer as
+     * well. For each name the write
      * gives a value, in the order of the call:
      *
      * <ul>
@@ -467,19 +474,25 @@ public class ControlFieldService {
      * A value held, in the form a read answers it before the read filter, as a
      * JSON tree taken before the filter is asked, so that a filter that
      * changes the value it is handed does not change what its answer is
-     * compared with; and what the filter answers the caller of it: empty where
-     * it leaves the name out.
+     * compared with; what the filter answers the caller of it: empty where
+     * it leaves the name out; and the question whether the filter withholds
+     * it though its answer is alike ({@link ControlFieldReadFilter#withholds}),
+     * asked only by {@link #withheld}, never by a read.
      */
-    private record Shown(JsonNode held, Optional<Object> answer) {
+    private record Shown(JsonNode held, Optional<Object> answer, BooleanSupplier withholds) {
     }
 
     /**
      * Whether the read filter withholds a value held from the caller, whole or
-     * in part: it answers the value otherwise than as it is held, or leaves
-     * its name out.
+     * in part (REA-0019 D21, D23): it answers the value otherwise than as it
+     * is held, or leaves its name out, or -- for a value under a declared
+     * field whose answer is alike -- says that it withholds it. The one
+     * decision a write and a submit take of a value held, in a draft and in
+     * force.
      */
     private boolean withheld(Shown shown) {
-        return shown.answer().map(answer -> !shown.held().equals(ALIKE, json.valueToTree(answer)))
+        return shown.answer().map(answer -> !shown.held().equals(ALIKE, json.valueToTree(answer))
+                || shown.withholds().getAsBoolean())
             .orElse(true);
     }
 
@@ -497,11 +510,13 @@ public class ControlFieldService {
                                @Nullable Long itemTypeId, String name, Object value) {
         Optional<ControlField> field = version.flatMap(declared -> declared.field(name));
         JsonNode held = json.valueToTree(value);
-        Optional<Object> answer = field.isPresent()
-            ? Optional.of(readFilter.answered(field.get(), callerFacts(item.scopeId), value))
-            : readFilter.answeredUndeclared(callerFacts(item.scopeId), item.scopeId,
-                Optional.ofNullable(itemTypeId), name, value);
-        return new Shown(held, answer);
+        if (field.isPresent()) {
+            return new Shown(held,
+                Optional.of(readFilter.answered(field.get(), callerFacts(item.scopeId), value)),
+                () -> readFilter.withholds(field.get(), callerFacts(item.scopeId), value));
+        }
+        return new Shown(held, readFilter.answeredUndeclared(callerFacts(item.scopeId),
+            item.scopeId, Optional.ofNullable(itemTypeId), name, value), () -> false);
     }
 
     /**
@@ -514,7 +529,8 @@ public class ControlFieldService {
         Object value = answered(version, held);
         JsonNode taken = json.valueToTree(value);
         return new Shown(taken,
-            Optional.of(readFilter.answered(field, callerFacts(item.scopeId), value)));
+            Optional.of(readFilter.answered(field, callerFacts(item.scopeId), value)),
+            () -> readFilter.withholds(field, callerFacts(item.scopeId), value));
     }
 
     /** The version in force of the type of a draft; empty for a draft without one. */
