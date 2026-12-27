@@ -180,12 +180,15 @@ final class ControlFieldCalls {
      * </ul>
      *
      * <p>Every other member stays as answered, the values, the status, the
-     * phase and the calls under {@code next} among them.
+     * phase and the calls under {@code next} among them. An answer without
+     * an address fails here rather than being compared.
      */
     @SuppressWarnings("unchecked")
     static Map<String, Object> withoutIdentity(Map<String, Object> answer) {
         Map<String, Object> copy = new LinkedHashMap<>(answer);
-        String address = String.valueOf(copy.remove("address"));
+        Object item = copy.remove("address");
+        assertThat(item).as("the answer names its item: %s", answer).isInstanceOf(String.class);
+        String address = (String) item;
         copy.remove("conflict_token");
         if (copy.get("fields") instanceof Map<?, ?> fields) {
             Map<String, Object> rest = new LinkedHashMap<>((Map<String, Object>) fields);
