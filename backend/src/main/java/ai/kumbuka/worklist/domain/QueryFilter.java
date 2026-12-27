@@ -31,9 +31,9 @@ import java.util.regex.Pattern;
  * something the scope declared is the domain's question and is answered by the
  * view's service, because it needs the scope's vocabulary.
  *
- * <p>Only enumerated fields are filters. A free text would need a matching rule
- * the surface would have to publish; it is not offered, and a caller asking for
- * one is refused by name like any other undeclared filter.
+ * <p>No free text is a filter: it would need a matching rule the surface would
+ * have to publish. It is not offered, and a caller asking for one is refused by
+ * name like any other undeclared filter.
  */
 public enum QueryFilter {
 
@@ -61,6 +61,19 @@ public enum QueryFilter {
      * (REA-0011 D12).
      */
     ITEM_OLDER_THAN_DAYS(Selector.ITEM, "older_than_days", Form.NUMBER),
+
+    /** The items due on this calendar day or after it, {@code YYYY-MM-DD}. */
+    ITEM_DUE_FROM(Selector.ITEM, "due_from", Form.DAY),
+
+    /** The items due on this calendar day or before it, {@code YYYY-MM-DD}. */
+    ITEM_DUE_UNTIL(Selector.ITEM, "due_until", Form.DAY),
+
+    /**
+     * The items overdue: in a phase other than closed, and due before the
+     * service's day in UTC ({@link DueWindow}). Only {@code true}; an item due
+     * today is not yet overdue.
+     */
+    ITEM_OVERDUE(Selector.ITEM, "overdue", Form.TRUE),
 
     /** Whether an iteration is closed. */
     ITERATION_CLOSED(Selector.ITERATION, "closed", Form.BOOLEAN),
@@ -205,6 +218,34 @@ public enum QueryFilter {
                 }
                 if ("true".equals(raw) || "false".equals(raw)) {
                     return Boolean.valueOf((String) raw);
+                }
+                throw refused(filter);
+            }
+        };
+
+        /**
+         * A calendar day, a string of the form {@code YYYY-MM-DD} read as it
+         * is written ({@link ItemFields#calendarDay}).
+         */
+        static final Form DAY = new Form() {
+            @Override
+            Object read(QueryFilter filter, Object raw) {
+                if (!(raw instanceof String text)) {
+                    throw refused(filter);
+                }
+                return ItemFields.calendarDay(text).orElseThrow(() -> refused(filter));
+            }
+        };
+
+        /**
+         * {@code true}, as a boolean or as that word, and nothing else: the
+         * filter names one set, and {@code false} is no value of it.
+         */
+        static final Form TRUE = new Form() {
+            @Override
+            Object read(QueryFilter filter, Object raw) {
+                if (Boolean.TRUE.equals(raw) || "true".equals(raw)) {
+                    return Boolean.TRUE;
                 }
                 throw refused(filter);
             }

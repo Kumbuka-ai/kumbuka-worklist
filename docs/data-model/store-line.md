@@ -7,7 +7,7 @@ repository root for the full licence text.
 -->
 # The data model of the store line
 
-The tables of the schema `worklist` as the migrations V1 to V7 under
+The tables of the schema `worklist` as the migrations V1 to V8 under
 `backend/src/main/resources/db/migration/` create them, and a proposal of how
 the attribute tables of the line before them map onto this schema.
 
@@ -520,6 +520,7 @@ What a scope intends to do, one entry of it, addressed by its number in its scop
 | `conflict_token` | `text` | yes | The conflict token as text, for the image one release older, which compared against this column: the service writes it with every change, as the time of the change in ISO-8601, in `AggregateRoot.born` and `AggregateRoot.stamp` (field `storedToken`), and never reads it; it reads the token from the time of the last change itself. Default `(gen_random_uuid())::text`. |
 | `created_at` | `timestamp with time zone` | yes | When the item was created. Default `now()`. |
 | `changed_at` | `timestamp with time zone` | yes | When the item last changed effectively, written by the service from its clock; the conflict token of a write. |
+| `due_date` | `date` | no | The calendar day the item is due, as the caller wrote it; empty where none was set. Added by V8. |
 
 Keys:
 
@@ -1005,6 +1006,10 @@ Keys:
 ### V7: A choice and a ref unique under a parent per member
 
 V7 drops the two partial unique indexes that hold a choice and a ref once among the children of one parent element, and creates them again under their names with `member_field_id` in the key, right after `parent_element_id` (the two keys of `item_field_list_element` above with `member_field_id`). Under an element of kind `list` the writer of a tree gives every child the member of the list, so a repetition in a list stays refused (that a child fits its parent is kept by the writer before the write, not by the store); under an element of kind `record` the children are different members, and two members may now hold the same ref or the same choice. The new key is the old key with one column more and the same predicate and expression, so every row written before V7 satisfies it. V7 adds and changes no column, check, table, grant or policy; dropping and creating the two indexes again is an exception to the additive rule of the line, admitted for exactly this case, and the same change is V13 of the store line of the dispatch service.
+
+### V8: The due date of an item
+
+V8 adds the column `due_date` to `item` (above): a calendar day without time and without zone, nullable and without a default, written by the caller with `create` and `update` and derived by the service never. Every row written before V8 carries none, and the image before V8, which names the columns it writes, inserts and updates as before. A partial index `idx_item_due_date` on (`tenant_id`, `scope_id`, `due_date`) over the rows that carry a due date serves the listing by a range of due dates. V8 drops, renames and narrows nothing, and changes no key, grant or policy.
 
 ## Part 2: the attribute tables of the previous line (a proposal)
 

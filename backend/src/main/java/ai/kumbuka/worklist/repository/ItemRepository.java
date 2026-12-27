@@ -77,6 +77,12 @@ public class ItemRepository {
     public static final String BY_PHASE = "phase";
     /** The items created strictly before an instant. */
     public static final String BY_CREATED_BEFORE = "created_before";
+    /** The items due on a day or after it. */
+    public static final String BY_DUE_FROM = "due_from";
+    /** The items due strictly before a day. */
+    public static final String BY_DUE_BEFORE = "due_before";
+    /** The items in any phase but one, by its token. */
+    public static final String BY_PHASE_OTHER_THAN = "phase_other_than";
 
     @Inject EntityManager em;
     @Inject Clock clock;
@@ -116,12 +122,14 @@ public class ItemRepository {
      * obviously two: one for the whole set the domain reads for itself, and
      * one for a page a caller reads.
      *
-     * <p><strong>Enumerated columns only</strong>, each an equality on a key the
-     * domain resolved from the caller's name, number or token:
+     * <p><strong>Enumerated columns only</strong>, each compared with a value the
+     * domain resolved from the caller's name, number, token or day:
      * {@link #BY_STATUS}, {@link #BY_MILESTONE}, {@link #BY_WORKSTREAM},
      * {@link #BY_PHASE}, {@link #BY_TAG}, which asks whether an assignment of
-     * that tag stands for the item, and {@link #BY_CREATED_BEFORE}, a bound
-     * on the creation instant. A key not among them is a defect of the caller
+     * that tag stands for the item, {@link #BY_CREATED_BEFORE}, a bound
+     * on the creation instant, {@link #BY_DUE_FROM} and {@link #BY_DUE_BEFORE},
+     * bounds on the due date that no item without one passes, and
+     * {@link #BY_PHASE_OTHER_THAN}. A key not among them is a defect of the caller
      * above and fails loudly rather than being dropped, because a dropped
      * filter answers the whole set. The filters combine by AND.
      *
@@ -170,6 +178,9 @@ public class ItemRepository {
                 case BY_WORKSTREAM -> "i.workstreamNumber = :" + param;
                 case BY_PHASE -> "i.phaseToken = :" + param;
                 case BY_CREATED_BEFORE -> "i.createdAt < :" + param;
+                case BY_DUE_FROM -> "i.dueDate >= :" + param;
+                case BY_DUE_BEFORE -> "i.dueDate < :" + param;
+                case BY_PHASE_OTHER_THAN -> "i.phaseToken <> :" + param;
                 case BY_TAG -> "i.number IN (SELECT t.itemNumber FROM ItemTag t "
                     + "WHERE t.scopeId = i.scopeId AND t.tagId = :" + param + ")";
                 default -> throw new IllegalArgumentException(

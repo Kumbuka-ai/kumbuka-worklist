@@ -66,6 +66,11 @@ repository root for the full licence text.
   against stands at Kumbuka-ai/kumbuka-dispatch
   e0788ffeffb013953e7708c1d8a28a22c3c86751 (V1 to V13), where V13 makes the
   same change.
+- **Store line V8.** `V8__item_due_date.sql` adds the column
+  `worklist.item.due_date`, a nullable `date` without a default, and the
+  partial index `idx_item_due_date` on (`tenant_id`, `scope_id`, `due_date`)
+  over the items that carry one. Additive: every existing row carries no due
+  date, and the image before it inserts and updates items as before.
 - **The bootstrap script declares item types, not attributes.**
   `bootstrap-scope.sql` declares the item types `feature`, `bugfix`,
   `chore`, `test` and `doc`, each with version 1 of its schema in force and
@@ -78,6 +83,17 @@ repository root for the full licence text.
 
 ### Changes on the wire
 
+- **A due date on the item.** An item carries the optional field
+  `due_date`, one calendar day `YYYY-MM-DD`, written with `create` and
+  `update` on REST and MCP, changed in the phases `draft`, `open` and
+  `in_progress` and kept once the item is closed; an empty string removes
+  it. Every answer about an item names it where it is set. A listing of items
+  takes three new filters, `due_from`, `due_until` (both a day, both
+  inclusive) and `overdue` (`true` alone: due before today in UTC, in a phase
+  other than `closed`), which combine with each other and with the other
+  filters; an item without a due date matches none of them. A day of another
+  form is `INVALID_VALUE`, a filter value of another form `ARGUMENT_INVALID`,
+  each naming its argument.
 - **No attributes.** An item no longer carries `fields.attributes`, and the
   administration surface no longer has the resources `attributes`,
   `attributes/{key}` and `attributes/{key}/options`. The type of an item is
@@ -409,7 +425,7 @@ repository root for the full licence text.
 ### Documentation
 
 - **The data model of the store line.** `docs/data-model/store-line.md`
-  describes every table and column of V1 to V6, with its type, its keys and
+  describes every table and column of V1 to V8, with its type, its keys and
   the privileges of the runtime role.
 
 ## 0.17.0

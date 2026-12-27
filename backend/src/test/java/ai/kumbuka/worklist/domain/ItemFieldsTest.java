@@ -10,6 +10,7 @@ package ai.kumbuka.worklist.domain;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -62,7 +63,8 @@ class ItemFieldsTest {
     void the_settable_names_are_the_ones_a_caller_may_change() {
         assertThat(Field.settableNames(Addressed.ITEM))
             .contains("title", "description", "status", "milestone", "type", "values",
-                "references", "relations", "contributor", "parent", "priority", "severity")
+                "references", "relations", "contributor", "parent", "priority", "severity",
+                "due_date")
             .doesNotContain("id", "number", "selector", "created_at",
                 "conflict_token", "tags", "creator", "close_date", "schema_version",
                 "attributes");
@@ -887,6 +889,49 @@ class ItemFieldsTest {
             Field field = Field.byCanonicalName(Addressed.ITEM, name).orElseThrow();
             assertThat(field.settableOn(Addressed.ITEM)).as(name).isFalse();
             assertThat(Field.byCanonicalName(Addressed.MILESTONE, name)).as(name).isEmpty();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // The due date: a calendar day of the form YYYY-MM-DD.
+    // ------------------------------------------------------------------
+
+    @Test
+    void a_due_date_is_read_as_the_calendar_day_it_names() {
+        assertThat(ItemFields.dueDate(Field.DUE_DATE, "2026-12-31"))
+            .contains(LocalDate.of(2026, 12, 31));
+        assertThat(ItemFields.dueDate(Field.DUE_DATE, "2028-02-29"))
+            .as("a leap day of a leap year")
+            .contains(LocalDate.of(2028, 2, 29));
+        assertThat(ItemFields.dueDate(Field.DUE_DATE, "0001-01-01"))
+            .as("the first day the store holds")
+            .contains(LocalDate.of(1, 1, 1));
+        assertThat(ItemFields.dueDate(Field.DUE_DATE, "2026-12-31").map(LocalDate::toString))
+            .as("and answered in the form it was written in")
+            .contains("2026-12-31");
+    }
+
+    /** The empty string removes a due date, as it removes a priority. */
+    @Test
+    void an_empty_due_date_is_the_absence_that_removes_it() {
+        assertThat(ItemFields.dueDate(Field.DUE_DATE, "")).isEmpty();
+        assertThat(ItemFields.oneOf(Field.PRIORITY, ItemFields.PRIORITIES, ""))
+            .as("the same absence a priority takes")
+            .isEmpty();
+    }
+
+    @Test
+    void a_due_date_of_another_form_is_refused_naming_the_field() {
+        for (Object wrong : List.of("2026-02-30", "2027-02-29", "2026-13-01", "2026-00-10",
+                "2026-1-05", "26-01-05", "20260105", "2026/01/05", " 2026-01-05",
+                "2026-01-05 ", "2026-01-05T00:00:00Z", "0000-01-01", "+2026-01-05",
+                "２０２６-01-05", "tomorrow", 20260105, true, List.of("2026-01-05"))) {
+            WorklistException refusal = (WorklistException) catchThrowable(() ->
+                ItemFields.dueDate(Field.DUE_DATE, wrong));
+            assertThat(refusal).as("%s", wrong).isNotNull();
+            assertThat(refusal.reason()).as("%s", wrong)
+                .isEqualTo(WorklistException.Reason.INVALID_VALUE);
+            assertThat(refusal.offenders()).as("%s", wrong).containsExactly("fields.due_date");
         }
     }
 

@@ -73,6 +73,26 @@ class FieldClassTest {
     }
 
     /**
+     * The due date changes in the phases draft, open and in progress and is
+     * frozen once the item is closed: planning, by the order that brought it.
+     *
+     * <p>RED STATE, observed 2026-12-27: with {@code due_date} taken out of
+     * the planning fields of {@link FieldClass#of}, this case failed at its
+     * first assertion ({@code Expecting Optional to contain: PLANNING}).
+     */
+    @Test
+    void the_due_date_is_planning() {
+        assertThat(FieldClass.of(Field.DUE_DATE)).contains(FieldClass.PLANNING);
+        assertThat(List.of(Phase.DRAFT, Phase.OPEN, Phase.IN_PROGRESS))
+            .allSatisfy(phase -> assertThat(FieldClass.of(Field.DUE_DATE)
+                .filter(fieldClass -> fieldClass.writableIn(phase))).as("%s", phase).isPresent());
+        assertThat(FieldClass.of(Field.DUE_DATE)
+            .filter(fieldClass -> fieldClass.writableIn(Phase.CLOSED)))
+            .as("closed")
+            .isEmpty();
+    }
+
+    /**
      * References and relations belong to no class: they are appended and
      * cancelled rather than changed (REA-0011 D15), by a row of their own.
      */

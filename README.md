@@ -345,6 +345,19 @@ value under an undeclared name the read leaves out is
 value, and the draft stays as it was. With the community filter nothing is
 withheld.
 
+**The due date.** An item carries an optional `fields.due_date`, one calendar
+day written as `YYYY-MM-DD`, set with `create` and `update` and changed in the
+phases `draft`, `open` and `in_progress`; a closed item keeps it. An empty
+string removes it, as it removes a `priority`; the service derives none. A
+listing of items takes three filters over it, which combine with each other and
+with the other filters: `due_from` and `due_until` (a day `YYYY-MM-DD`: the
+items due on or after it, on or before it) and `overdue` (`true` alone: the
+items whose phase is other than `closed` and whose due date lies before today,
+the day in UTC by the service's clock; an item due today is not yet overdue).
+An item without a due date matches none of the three. A day of another form is
+`INVALID_VALUE` naming `fields.due_date`; a filter value of another form is
+`ARGUMENT_INVALID` naming `filter.<name>`.
+
 **Filtering.** A listing of items takes `fields.<name>` in its `filter`
 (`?filter.fields.<name>=<value>` on REST) with one value. The name is read on
 each item against the field of that name the item's version declares, and

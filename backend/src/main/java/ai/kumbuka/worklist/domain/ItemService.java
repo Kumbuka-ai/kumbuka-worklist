@@ -260,6 +260,12 @@ public class ItemService {
      * clock, so that a phase {@code draft} with an age lists the drafts left
      * standing.
      *
+     * <p>Nor do the due dates: {@code due_from} and {@code due_until} keep the
+     * items due on or after, on or before their day, and {@code overdue} the
+     * items in a phase other than closed that were due before the service's
+     * day in UTC ({@link DueWindow}). An item without a due date matches none
+     * of the three.
+     *
      * <p>The page continues after the position the cursor carries, by the
      * sort and not by whether the item there still passes the filter, so a
      * walk over pages is neither broken nor repeated by an item whose status
@@ -302,6 +308,15 @@ public class ItemService {
         request.value(QueryFilter.ITEM_OLDER_THAN_DAYS).ifPresent(days ->
             filter.put(ItemRepository.BY_CREATED_BEFORE,
                 clock.instant().minus(((Number) days).longValue(), ChronoUnit.DAYS)));
+        request.value(QueryFilter.ITEM_DUE_FROM).ifPresent(day ->
+            filter.put(ItemRepository.BY_DUE_FROM, day));
+        boolean overdue = request.value(QueryFilter.ITEM_OVERDUE).isPresent();
+        DueWindow.before(request.value(QueryFilter.ITEM_DUE_UNTIL).map(LocalDate.class::cast),
+                overdue, DueWindow.today(clock))
+            .ifPresent(day -> filter.put(ItemRepository.BY_DUE_BEFORE, day));
+        if (overdue) {
+            filter.put(ItemRepository.BY_PHASE_OTHER_THAN, Phase.CLOSED.token());
+        }
         request.value(QueryFilter.ITEM_MILESTONE).ifPresent(number ->
             filter.put(ItemRepository.BY_MILESTONE, milestoneFilter(scopeId, (Long) number)));
         request.value(QueryFilter.ITEM_WORKSTREAM).ifPresent(token ->
@@ -1699,6 +1714,18 @@ public class ItemService {
                 item.priority = priority;
                 return true;
             }
+            case DUE_DATE -> {
+                // A member sent as null is absent (C7.4): the due date stays.
+                if (value == null) {
+                    return false;
+                }
+                Optional<LocalDate> dueDate = ItemFields.dueDate(field, value);
+                if (Objects.equals(held, dueDate.map(LocalDate::toString).orElse(null))) {
+                    return false;
+                }
+                item.dueDate = dueDate.orElse(null);
+                return true;
+            }
             case SEVERITY -> {
                 String severity = ItemFields.oneOf(field, ItemFields.SEVERITIES, value).orElse(null);
                 refuseUnused(item, ScopeUsage.Property.SEVERITY, field, severity);
@@ -2583,6 +2610,8 @@ public class ItemService {
             used.contains(ScopeUsage.Property.PRIORITY) ? item.priority : null);
         fields.put(Field.SEVERITY.canonicalName(),
             used.contains(ScopeUsage.Property.SEVERITY) ? item.severity : null);
+        fields.put(Field.DUE_DATE.canonicalName(),
+            item.dueDate == null ? null : item.dueDate.toString());
         fields.put(Field.CLOSE_DATE.canonicalName(), item.closeDate);
         fields.put(Field.CREATED_AT.canonicalName(), item.createdAt);
         fields.put(Field.CHANGED_AT.canonicalName(), item.changedAt);
