@@ -42,9 +42,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the order.
  *
  * <p>Claimed, not seen: this class needs Docker and runs in the checks of the
- * pull request. With {@code ITEM_DUE_UNTIL} taken out of {@code QueryFilter}
- * both surfaces refuse {@code filter.due_until} as {@code PREDICATE_UNKNOWN},
- * and the listing cases turn red at their first status.
+ * pull request. With {@code BY_DUE_UNTIL} compared by {@code <} in place of
+ * {@code <=} ({@code ItemRepository.narrow}), the case of {@code due_until}
+ * turns red on both surfaces, the item due on the bound day missing.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)

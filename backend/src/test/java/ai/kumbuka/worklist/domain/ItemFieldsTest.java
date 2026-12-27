@@ -318,10 +318,6 @@ class ItemFieldsTest {
     }
 
     /**
-     * The contributors keep the caller's order, drop a repeat and refuse an
-     * entry that is no identity.
-     */
-    /**
      * {@code due_date} is a calendar day written {@code YYYY-MM-DD}, settable
      * on an item alone; an empty text is the absence that removes a day, as it
      * removes a priority; any other value is refused naming the field. The
@@ -348,6 +344,10 @@ class ItemFieldsTest {
         }
     }
 
+    /**
+     * The contributors keep the caller's order, drop a repeat and refuse an
+     * entry that is no identity.
+     */
     @Test
     void contributors_keep_their_order_and_refuse_an_entry_that_is_no_identity() {
         assertThat(ItemFields.contributors(List.of("agent-b", " person-a ", "agent-b")))

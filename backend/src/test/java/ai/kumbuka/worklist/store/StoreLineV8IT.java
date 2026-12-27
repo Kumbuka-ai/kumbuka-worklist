@@ -53,8 +53,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       nullable and without a default.</li>
  * </ul>
  *
- * <p>Every expectation is a literal written here. Before V8, N3 and N4 are red:
- * the column does not exist.
+ * <p>Every expectation is a literal written here. Before V8 every case is red:
+ * each reads or writes the column {@code due_date}, which does not exist.
  */
 class StoreLineV8IT {
 
