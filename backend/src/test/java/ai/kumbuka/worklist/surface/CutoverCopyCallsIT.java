@@ -37,11 +37,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * R9, the counter-probe of D6 after the copy of the cut-over: on a scope the
  * copy carried (one scope of the stock of {@code CutoverStock}, renamed, the
  * store line built by the service at its start, the copy run with psql as the
- * migrator), every create, submit, update, retype, type_declare, define and
- * activate over REST and over MCP writes an act that names the permission its
- * call was checked for, and none writes the kind or the path {@code import};
- * a call that names {@code import} writes no act; the acts of the copy stay
- * as the copy wrote them.
+ * migrator), create, submit, update, retype, type_declare, define and
+ * activate are called over REST and over MCP. Every act they write names the
+ * permission its call was checked for -- an intake, a submit, an update and a
+ * retype on an item, a declare, a define and an activate on a schema; the
+ * create of a draft writes no act -- and none of them writes the kind or the
+ * path {@code import}. An update that names the kind and the path {@code
+ * import} is refused over both channels. The acts of the copy are, after all
+ * these calls, the rows the copy wrote.
  *
  * <p>The acts are read by SQL under the runtime role with the tenant bound.
  * Every expectation is a literal: the kinds and permissions of the calls as
@@ -74,6 +77,8 @@ class CutoverCopyCallsIT {
     @Test
     void every_call_after_the_copy_names_its_permission_and_none_writes_import()
             throws SQLException {
+        List<String> copyActs = rows(COPY_ACTS);
+        List<String> copyTypeActs = rows(COPY_TYPE_ACTS);
         assertThat(rows("SELECT a.kind || ' ' || a.path || ' ' || a.actor_subject || ' ' "
                 + "|| coalesce(a.permission, '-') || ' ' || i.number FROM worklist.item_act a "
                 + "JOIN worklist.item i ON i.id = a.item_id WHERE a.scope_id = ? "
@@ -185,7 +190,18 @@ class CutoverCopyCallsIT {
         assertThat(rows("SELECT count(*) FROM worklist.item_type_act WHERE scope_id = ? "
                 + "AND (kind = 'import' OR path = 'import')"))
             .as("and on schemas the three of the copy").containsExactly("3");
+        assertThat(rows(COPY_ACTS)).as("each of them as the copy wrote it").isEqualTo(copyActs)
+            .hasSize(5);
+        assertThat(rows(COPY_TYPE_ACTS)).isEqualTo(copyTypeActs).hasSize(3);
     }
+
+    /** Every column of the acts import on items of the scope, one line per act. */
+    private static final String COPY_ACTS = "SELECT a::text FROM worklist.item_act a "
+        + "WHERE a.scope_id = ? AND a.kind = 'import' ORDER BY a.id";
+
+    /** Every column of the acts import on schemas of the scope, one line per act. */
+    private static final String COPY_TYPE_ACTS = "SELECT a::text FROM worklist.item_type_act a "
+        + "WHERE a.scope_id = ? AND a.kind = 'import' ORDER BY a.id";
 
     // ====================================================================
     // Mechanics

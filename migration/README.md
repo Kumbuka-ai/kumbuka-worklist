@@ -216,9 +216,11 @@ reason and no value of the stock, when:
 V35 and the treatment of every table and column of the store line at V8. In
 short:
 
-- every table both lines carry is copied row by row, column by column; every
-  surrogate key is mapped to a new one, none is carried;
-- `idempotency_key` starts empty;
+- every table both lines carry under the same name is copied row by row,
+  column by column, but `idempotency_key`, which starts empty, and
+  `flyway_schema_history`, which each line keeps for itself and the copy
+  reads for the versions it admits; every surrogate key is mapped to a new
+  one, none is carried;
 - per scope one item type per distinct value of the attribute `type`, and the
   type `item` for the items without one, with one of blanks only or over 200
   characters, and for a scope that declares attributes and holds no item;

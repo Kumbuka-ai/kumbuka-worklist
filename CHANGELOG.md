@@ -61,12 +61,14 @@ repository root for the full licence text.
   order of `cutover_tenant`, each tenant in one transaction that binds it
   before anything else, so forced row level security holds for every read
   and write; it creates no function and nothing with `SECURITY DEFINER`.
-  Every table both lines carry is copied column by column with new keys; the
+  Every table both lines carry under the same name is copied column by
+  column with new keys, but the ledger of spent idempotency keys, which
+  starts empty, and Flyway's history of each line, which the copy reads for
+  the versions it admits; the
   attribute declarations become per scope the item types the values of the
   attribute `type` name (and `item`), each with a version 1 in force marked
   `seed` and an act `import`; the values of an item become one act `import`
-  on the path `import` without permission, or the workspace of a draft; the
-  spent idempotency keys are not carried. A value the rules cannot carry is
+  on the path `import` without permission, or the workspace of a draft. A value the rules cannot carry is
   left out and reported. Each tenant run first empties the tenant in the
   store line, so a second run writes the same rows; a failing tenant stops
   the run and stays untouched. It refuses, before writing, a run without an

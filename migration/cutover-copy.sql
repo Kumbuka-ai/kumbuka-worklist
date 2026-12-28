@@ -59,10 +59,12 @@
 -- line; migration/README.md explains them):
 --
 --   - every table both lines carry under the same name is copied row by row,
---     column by column (D4); every surrogate key (pk, id, and the columns
---     that hold one) is mapped to a new key, none is carried (D4, D14);
---   - idempotency_key starts empty; keys younger than 24 hours at the copy
---     are counted (D9);
+--     column by column (D4), but idempotency_key, which starts empty, its
+--     keys younger than 24 hours at the copy counted (D9), and
+--     flyway_schema_history, which each line keeps for itself and the copy
+--     reads for the versions it admits (D11); every surrogate key (pk, id,
+--     and the columns that hold one) is mapped to a new key, none is carried
+--     (D4, D14);
 --   - per scope, one item type per distinct value of the attribute type, and
 --     the type item where an item carries none, carries one that names no
 --     type (blanks only, over 200 characters, no text) or where the scope

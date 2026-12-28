@@ -37,7 +37,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       blank one, a store whose opening is set, a previous line at V34 and at
  *       V36, a store line at V7 and at a planted V9, and an empty
  *       cutover_tenant: psql ends with an error that names the reason, and no
- *       row stands in the schema worklist.</li>
+ *       row stands in the schema worklist. So does it refuse a mark that is
+ *       not one row, a failed migration in either history, a database the
+ *       rename has not run on and one where the store line is not built.</li>
  *   <li>R7, second half: a run that fails in the second tenant, by a planted
  *       check that refuses its items, leaves the first tenant copied and the
  *       second as it was: empty before any run, and with the rows of the run
@@ -163,6 +165,58 @@ class CutoverCopyRefusalIT {
             "cutover copy refused: worklist_cutover.cutover_tenant holds no tenant",
             "with an empty cutover_tenant");
         assertNothingWritten(url);
+    }
+
+    @Test
+    void a_run_against_a_mark_or_a_history_not_as_the_cutover_leaves_them_is_refused()
+            throws SQLException {
+        String noMark = renamedStock("refuse_no_mark");
+        CutoverStock.newLine(noMark);
+        try (Connection admin = CutoverStock.asAdmin(harness, noMark)) {
+            CutoverStock.exec(admin, "DELETE FROM worklist_cutover.cutover");
+        }
+        assertRefused(CutoverStock.copy(harness, "refuse_no_mark", STOP, ACTOR),
+            "cutover copy refused: worklist_cutover.cutover holds 0 rows, expected 1",
+            "against a mark without its row");
+        assertNothingWritten(noMark);
+
+        String failedOld = renamedStock("refuse_failed_legacy");
+        CutoverStock.newLine(failedOld);
+        try (Connection admin = CutoverStock.asAdmin(harness, failedOld)) {
+            CutoverStock.exec(admin, "UPDATE worklist_legacy.flyway_schema_history "
+                + "SET success = false WHERE version = '35'");
+        }
+        assertRefused(CutoverStock.copy(harness, "refuse_failed_legacy", STOP, ACTOR),
+            "cutover copy refused: worklist_legacy.flyway_schema_history records a failed "
+                + "migration", "against a failed migration of the previous line");
+        assertNothingWritten(failedOld);
+
+        String failedNew = renamedStock("refuse_failed_new");
+        CutoverStock.newLine(failedNew);
+        try (Connection admin = CutoverStock.asAdmin(harness, failedNew)) {
+            CutoverStock.exec(admin, "UPDATE worklist.flyway_schema_history "
+                + "SET success = false WHERE version = '8'");
+        }
+        assertRefused(CutoverStock.copy(harness, "refuse_failed_new", STOP, ACTOR),
+            "cutover copy refused: worklist.flyway_schema_history records a failed migration",
+            "against a failed migration of the store line");
+        assertNothingWritten(failedNew);
+
+        String unrenamed = CutoverStock.legacyLine(harness, "refuse_unrenamed", null);
+        CutoverStock.stageAll(unrenamed);
+        Map<String, String> stock = CutoverStock.digests(unrenamed, "worklist");
+        assertRefused(CutoverStock.copy(harness, "refuse_unrenamed", STOP, ACTOR),
+            "cutover copy refused: there is no schema worklist_cutover with the tables cutover "
+                + "and cutover_tenant; run cutover-rename.sql first",
+            "on a database the rename has not run on");
+        assertThat(CutoverStock.digests(unrenamed, "worklist"))
+            .as("and leaves the schema worklist of the previous line as it was").isEqualTo(stock);
+
+        String unbuilt = renamedStock("refuse_unbuilt");
+        assertRefused(CutoverStock.copy(harness, "refuse_unbuilt", STOP, ACTOR),
+            "cutover copy refused: there is no schema worklist with its flyway_schema_history; "
+                + "start the image of the store line first",
+            "where the store line is not built");
     }
 
     @Test
