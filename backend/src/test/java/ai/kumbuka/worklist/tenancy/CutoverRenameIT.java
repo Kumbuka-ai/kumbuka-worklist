@@ -681,18 +681,25 @@ class CutoverRenameIT {
         cases.put("ALTER TABLE worklist_cutover.cutover_tenant OWNER TO kumbuka_worklist_migrator",
             "cutover way back refused: the table worklist_cutover.cutover_tenant is missing or "
                 + "does not belong to the role running it");
+        // Every case runs before anything is asserted, so a failure names the
+        // outcome of each of them, not only of the first.
+        Map<String, String> outcomes = new LinkedHashMap<>();
+        List<String> changed = new ArrayList<>();
         int n = 0;
-        for (Map.Entry<String, String> c : cases.entrySet()) {
+        for (String setUp : cases.keySet()) {
             String url = renamed("way_back_guard_" + n++);
-            CutoverStock.asAdmin(harness, url, c.getKey());
+            CutoverStock.asAdmin(harness, url, setUp);
             Snapshot before = Snapshot.of(url, LEGACY);
             try (Connection admin = CutoverStock.asAdmin(harness, url)) {
-                assertThat(CutoverStock.outcome(admin, REVERSE))
-                    .as("the way back after: " + c.getKey()).isEqualTo(c.getValue());
+                outcomes.put(setUp, CutoverStock.outcome(admin, REVERSE));
             }
-            assertThat(Snapshot.of(url, LEGACY)).as("and changes nothing after: " + c.getKey())
-                .isEqualTo(before);
+            if (!Snapshot.of(url, LEGACY).equals(before)) {
+                changed.add(setUp);
+            }
         }
+        assertThat(outcomes).as("the way back after each set-up")
+            .containsExactlyEntriesOf(cases);
+        assertThat(changed).as("and changes nothing after any of them").isEmpty();
     }
 
     @Test
