@@ -124,8 +124,9 @@ released without a section of their own.
   enforces neither.
   The service writes the kinds and paths of its acts from enumerations, and
   none of them names `import`; no answer of the service changes.
-- **The runtime role is created by `V1__schema_and_roles.sql`**, with the
-  placeholder password `V2__service_role.sql` set before; rotate it as
+- **The runtime role is created by `V1__schema_and_roles.sql`**, which also
+  sets its placeholder password, the same one the previous line set in its
+  migration `V2__service_role.sql`, absent from this line; rotate it as
   before. The refusal of a migrator carrying `SUPERUSER` or `BYPASSRLS`
   stands in `V1__schema_and_roles.sql` too. The runtime role holds `SELECT`
   and `INSERT` alone on the acts and the values they wrote, `SELECT`,
