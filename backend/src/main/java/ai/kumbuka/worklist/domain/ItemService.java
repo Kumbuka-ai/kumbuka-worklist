@@ -357,7 +357,7 @@ public class ItemService {
      * page alone, and not at all without {@code overdue}.
      */
     private PageRequest overdueFixed(PageRequest request) {
-        if (request.value(QueryFilter.ITEM_OVERDUE).isEmpty() || request.overdueOn() != null) {
+        if (request.value(QueryFilter.ITEM_OVERDUE).isEmpty()) {
             return request;
         }
         return request.withOverdueOn(DueWindow.today(clock));
