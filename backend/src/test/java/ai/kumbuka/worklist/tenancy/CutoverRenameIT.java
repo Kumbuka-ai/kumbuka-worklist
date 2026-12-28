@@ -753,12 +753,13 @@ class CutoverRenameIT {
     /**
      * The rows the stock holds per tenant, as planted: two scopes, each of 5
      * selectors, 4 number spaces, 3 workstreams, 5 statuses, 4 relation
-     * types, 4 milestones, 2 iterations, 9 attributes, 4 options, 6 items, 4
-     * memberships, 2 references, 3 relations, 3 criteria, 3 fulfilments, 2
-     * addenda, 3 tags, 1 setting, 3 usages, 1 view preference and 1
-     * idempotency key: 72 rows a scope.
+     * types, 4 milestones, 2 iterations, 12 attributes, 5 options, 10 items,
+     * 4 memberships, 2 references, 3 relations, 3 criteria, 3 fulfilments, 2
+     * addenda, 3 tags, 1 setting, 3 usages, 1 view preference and 2
+     * idempotency keys: 81 rows a scope; and a third scope of 2 attributes
+     * and 2 options, which holds no item: 4 rows.
      */
-    private static final int STOCK_ROWS_PER_TENANT = 144;
+    private static final int STOCK_ROWS_PER_TENANT = 166;
 
     // ------------------------------------------------------------------
     // R8

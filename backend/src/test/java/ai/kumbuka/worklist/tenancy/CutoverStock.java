@@ -56,17 +56,22 @@ import java.util.UUID;
  * value is written here; the probes compare what the scripts leave with what
  * stood before, and expect nothing read from a script.
  *
- * <p>The stock is built in two layers so that the cut of a later piece of
- * work can add cases without rebuilding it: {@link #stageBeforeV35} writes
+ * <p>The stock is built in layers so that the cut of a later piece of work
+ * can add cases without rebuilding it: {@link #stageBeforeV35} writes
  * everything the line knows up to V34, and {@link #stage} adds the cancelled
- * edges of V35 on top. A further case is one more call in {@link #stage}.
+ * edges of V35 on top, and the cases of the copy ({@link #stageCopyCases}).
+ * A further case is one more call in {@link #stage}. {@link #stageAll} adds
+ * to each tenant a third scope that declares attributes and holds no item
+ * ({@link #stageDeclarationsOnly}).
  *
  * <h2>The scripts</h2>
  *
  * {@link #outcome} reads a script from {@code migration/} of the repository,
  * as it is run with psql, and runs it through one JDBC statement with its own
  * BEGIN and COMMIT; a missing file stops the probe instead of passing it. A
- * refusal is answered as its message.
+ * refusal is answered as its message. The copy uses psql's meta-commands, so
+ * {@link #copy} runs it with psql itself, inside the database container, as
+ * the migrator; {@link #report} and {@link #error} read what psql wrote.
  *
  * <h2>Reading</h2>
  *
@@ -92,6 +97,7 @@ public final class CutoverStock {
 
     static final String RENAME = "cutover-rename.sql";
     static final String REVERSE = "cutover-rename-reverse.sql";
+    static final String COPY = "cutover-copy.sql";
 
     /** What {@link #outcome} answers for a script that ran to its end. */
     static final String NOT_REFUSED = "not refused: the script ran";
@@ -108,6 +114,10 @@ public final class CutoverStock {
     static final UUID TENANT_B = UUID.fromString("0000000b-0000-4000-8000-00000000000b");
     static final UUID SCOPE_B1 = UUID.fromString("0000000b-0000-4000-8000-0000000000b1");
     static final UUID SCOPE_B2 = UUID.fromString("0000000b-0000-4000-8000-0000000000b2");
+
+    /** Per tenant a third scope that declares attributes and holds no item. */
+    static final UUID SCOPE_A3 = UUID.fromString("0000000a-0000-4000-8000-0000000000a3");
+    static final UUID SCOPE_B3 = UUID.fromString("0000000b-0000-4000-8000-0000000000b3");
 
     private CutoverStock() {
     }
@@ -148,9 +158,33 @@ public final class CutoverStock {
         migrate(url, List.of(NEW_LINE), null);
     }
 
+    /**
+     * The store line into the empty schema worklist, to {@code target} or,
+     * where it is null, to its latest version; further locations add their
+     * migrations to the run.
+     */
+    static void newLine(String url, String target, String... moreLocations) {
+        List<String> locations = new ArrayList<>(List.of(NEW_LINE));
+        locations.addAll(List.of(moreLocations));
+        migrate(url, locations, target);
+    }
+
+    /**
+     * The previous line, V1 to V35, into the schema worklist of a database
+     * another harness set up, under its migrator.
+     */
+    static void legacyLine(String url, String migrator, String password) {
+        migrate(url, migrator, password, List.of(LEGACY_LINE), null);
+    }
+
     private static void migrate(String url, List<String> locations, String target) {
+        migrate(url, MIGRATOR, MIGRATOR_PASSWORD, locations, target);
+    }
+
+    private static void migrate(String url, String migrator, String password,
+                                List<String> locations, String target) {
         var configuration = Flyway.configure()
-            .dataSource(url, MIGRATOR, MIGRATOR_PASSWORD)
+            .dataSource(url, migrator, password)
             .schemas(OLD_SCHEMA)
             .defaultSchema(OLD_SCHEMA)
             .createSchemas(true)
@@ -258,12 +292,55 @@ public final class CutoverStock {
         return notices;
     }
 
+    /**
+     * Runs the copy of migration/ with psql inside the database container,
+     * against the database {@code database}, as the migrator, with the given
+     * {@code -v} variables; as the copy is run in a cut-over.
+     */
+    static MigrationHarness.Psql copy(MigrationHarness harness, String database,
+                                      String... variables) {
+        try {
+            return harness.psql(database, MIGRATOR, MIGRATOR_PASSWORD, read(COPY), variables);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * The lines of the report of the copy in what psql wrote to its standard
+     * output: every line that begins with the field {@code cutover copy}, its
+     * fields split at the tab.
+     */
+    static List<List<String>> report(String stdout) {
+        return stdout.lines()
+            .filter(line -> line.startsWith("cutover copy\t"))
+            .map(line -> List.of(line.split("\t", -1)))
+            .toList();
+    }
+
+    /** The message of the first ERROR psql wrote to its standard error, without its prefix. */
+    static String error(String stderr) {
+        return stderr.lines()
+            .filter(line -> line.contains("ERROR:  "))
+            .map(line -> line.substring(line.indexOf("ERROR:  ") + "ERROR:  ".length()))
+            .findFirst()
+            .orElse("no error: " + stderr);
+    }
+
     /** The primary message the server raised, without the context PgJDBC appends. */
     private static String messageOf(SQLException refused) {
         if (refused instanceof PSQLException server && server.getServerErrorMessage() != null) {
             return String.valueOf(server.getServerErrorMessage().getMessage());
         }
         return String.valueOf(refused.getMessage());
+    }
+
+    /** A script of migration/, as it is run with psql. */
+    static String script(String script) {
+        return read(script);
     }
 
     private static String read(String script) {
@@ -494,13 +571,18 @@ public final class CutoverStock {
     // The stock.
     // -----------------------------------------------------------------------
 
-    /** The whole stock: two tenants, two scopes each, as the migrator. */
+    /**
+     * The whole stock: two tenants, two scopes each with items, and a third
+     * scope each that declares attributes and holds no item, as the migrator.
+     */
     static void stageAll(String url) throws SQLException {
         try (Connection c = asMigrator(url)) {
             stage(c, TENANT_A, SCOPE_A1, "a1");
             stage(c, TENANT_A, SCOPE_A2, "a2");
+            stageDeclarationsOnly(c, TENANT_A, SCOPE_A3);
             stage(c, TENANT_B, SCOPE_B1, "b1");
             stage(c, TENANT_B, SCOPE_B2, "b2");
+            stageDeclarationsOnly(c, TENANT_B, SCOPE_B3);
         }
     }
 
@@ -516,6 +598,90 @@ public final class CutoverStock {
         l.endReference(ended, "lead-" + tag, "the spec moved");
         l.relation(2, 4, l.relationType("relates"), "withdrawn");
         l.endRelation(2, 4, l.relationType("relates"), "lead-" + tag, "no longer related");
+        stageCopyCases(l, tag);
+    }
+
+    /** A key of the old grammar longer than the 63 characters of control_field.name. */
+    private static final String LONG_KEY =
+        "an_attribute_key_that_is_longer_than_the_sixty_three_characters_of_a_field";
+
+    /**
+     * The cases of the copy, on top of what {@link #stageBeforeV35} wrote in
+     * the same scope:
+     *
+     * <pre>
+     *   attributes  type (text); retired (withdrawn, no value); a key of 74
+     *               characters, outside the name grammar of control_field.name
+     *   options     an option of colour whose name has 201 characters
+     *   items       7 draft of type story with values; 8 closed done of type
+     *               bug with values: a withdrawn option, a multi-choice list
+     *               with a duplicate, a ref in address form, a value of the
+     *               long key and a value under a key no definition has;
+     *               9 open with a type of blanks only and the long option;
+     *               10 in progress with a type of 201 characters and a value
+     *               outside the options of colour
+     *   numbers     the high-water mark of item raised to 10
+     *   settings    an idempotency key spent an hour before the copy
+     * </pre>
+     *
+     * Items 1 to 6 carry no value of type.
+     */
+    static void stageCopyCases(Legacy l, String tag) throws SQLException {
+        String lead = "lead-" + tag;
+        long open = l.statusNamed("open");
+        long doing = l.statusNamed("doing");
+        long done = l.statusNamed("done");
+        long summary = l.attributeKeyed("summary");
+        long effort = l.attributeKeyed("effort");
+        long urgent = l.attributeKeyed("urgent");
+        long colour = l.attributeKeyed("colour");
+        long labels = l.attributeKeyed("labels");
+        long blocker = l.attributeKeyed("blocker_ref");
+        long notes = l.attributeKeyed("notes");
+        long red = l.optionNamed(colour, "red");
+        long green = l.optionNamed(colour, "green");
+        long alpha = l.optionNamed(labels, "alpha");
+        long beta = l.optionNamed(labels, "beta");
+
+        long type = l.attribute("type", "Type", "text", false, "declared");
+        l.attribute("retired", "Retired", "text", false, "withdrawn");
+        long longKey = l.attribute(LONG_KEY, "Long", "text", false, "declared");
+        long longOption = l.option(colour, "o".repeat(201), 3, "declared");
+
+        l.item(7, "A draft with values of " + tag, "draft", open, 1).creator(lead)
+            .attributes("{\"" + type + "\": \"story\", \"" + summary + "\": \"A draft summary of "
+                + tag + "\", \"" + colour + "\": \"" + red + "\", \"" + labels + "\": [\"" + beta
+                + "\"], \"" + notes + "\": [\"draft note\"]}").insert();
+        l.item(8, "A closed item with values of " + tag, "closed", done, 1).creator(lead)
+            .closeDate("2026-11-17T10:00:00Z")
+            .attributes("{\"" + type + "\": \"bug\", \"" + summary + "\": \"A closed summary of "
+                + tag + "\", \"" + effort + "\": 2, \"" + colour + "\": \"" + green + "\", \""
+                + labels + "\": [\"" + alpha + "\", \"" + beta + "\", \"" + alpha + "\"], \""
+                + blocker + "\": \"worklist://" + tag + "/item/2\", \"" + longKey
+                + "\": \"a value under a long key\", \"999999\": \"a value of no definition\"}")
+            .insert();
+        l.item(9, "An item of a blank type of " + tag, "open", open, 2)
+            .attributes("{\"" + type + "\": \"   \", \"" + colour + "\": \"" + longOption
+                + "\", \"" + urgent + "\": false}").insert();
+        l.item(10, "An item of an overlong type of " + tag, "in_progress", doing, 2)
+            .attributes("{\"" + type + "\": \"" + "t".repeat(201) + "\", \"" + colour
+                + "\": \"0\", \"" + summary + "\": \"An overlong summary of " + tag + "\"}")
+            .insert();
+        l.raiseNumberSpace("item", 10);
+        l.recentIdempotencyKey("recent-key-" + tag, "create", "recent-digest-" + tag, "item", 7);
+    }
+
+    /**
+     * A scope that declares attributes and holds no item: a text attribute
+     * and a choice with two options, and nothing else.
+     */
+    static void stageDeclarationsOnly(Connection c, UUID tenant, UUID scope) throws SQLException {
+        bind(c, tenant);
+        Legacy l = new Legacy(c, tenant, scope);
+        l.attribute("summary", "Summary", "text", false, "declared");
+        long size = l.attribute("size", "Size", "choice", false, "declared");
+        l.option(size, "small", 1, "declared");
+        l.option(size, "large", 2, "declared");
     }
 
     /**
@@ -815,6 +981,35 @@ public final class CutoverStock {
         void viewPreference(String actor, String columns) throws SQLException {
             write("INSERT INTO worklist.view_preference (tenant_id, scope_id, actor, columns) "
                 + "VALUES (?, ?, ?, ?::text[])", actor, columns);
+        }
+
+        long statusNamed(String name) throws SQLException {
+            return id("SELECT pk FROM worklist.item_status WHERE tenant_id = ? AND scope_id = ? "
+                + "AND name = ?", name);
+        }
+
+        long attributeKeyed(String key) throws SQLException {
+            return id("SELECT pk FROM worklist.attribute_definition WHERE tenant_id = ? "
+                + "AND scope_id = ? AND key = ?", key);
+        }
+
+        long optionNamed(long definition, String name) throws SQLException {
+            return id("SELECT pk FROM worklist.attribute_option WHERE tenant_id = ? "
+                + "AND scope_id = ? AND definition_pk = ? AND name = ?", definition, name);
+        }
+
+        void raiseNumberSpace(String view, long highWaterMark) throws SQLException {
+            update("UPDATE worklist.number_space SET high_water_mark = ? WHERE tenant_id = ? "
+                + "AND scope_id = ? AND view = ?", highWaterMark, tenant, scope, view);
+        }
+
+        /** A spent key an hour old when it is written, so younger than 24 hours at the copy. */
+        void recentIdempotencyKey(String key, String call, String digest, String view, long number)
+                throws SQLException {
+            write("INSERT INTO worklist.idempotency_key (tenant_id, scope_id, idempotency_key, "
+                + "call_name, argument_digest, produced_view, produced_number, first_seen_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, now() - interval '1 hour')",
+                key, call, digest, view, number);
         }
 
         void idempotencyKey(String key, String call, String digest, String view, long number)
