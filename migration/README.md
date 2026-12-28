@@ -159,8 +159,9 @@ tenants it recorded; the way back names the time and the role.
 
 ## Tests
 
-`CutoverRenameIT` and `ImportActMigrationIT` in the package `tenancy` run both
-scripts from this directory, as they are run with psql. Their database is the
+`CutoverRenameIT` in the package `tenancy` runs both scripts from this
+directory and `ImportActMigrationIT` runs the rename, each file whole with its
+own `BEGIN` and `COMMIT`, through one JDBC statement. Their database is the
 previous line, applied from its copy in
 `backend/src/test/resources/db/legacy-line/`, with the stock of two tenants
 that `CutoverStock` plants.
