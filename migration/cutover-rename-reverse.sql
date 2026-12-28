@@ -18,7 +18,9 @@
 -- Not a migration. It is run with psql as the administrative role of the
 -- installation, the role that ran the rename, after the schema worklist of
 -- the new line is dropped; dropping the new schemas is a step of the
--- runbook, not of this script:
+-- runbook, not of this script. The copy (cutover-copy.sql) writes the schema
+-- worklist alone and leaves worklist_legacy and worklist_cutover as it found
+-- them, so the way back is the same after a copy:
 --
 --     psql -v ON_ERROR_STOP=1 -U <administrative role> -d <database> -f cutover-rename-reverse.sql
 --

@@ -1016,7 +1016,9 @@ V8 replaces the checks `ck_item_act_kind`, `ck_item_act_path`, `ck_item_type_act
 an existing stock could carry the declared attributes of the previous
 migration line into the schema of Part 1. The move is a piece of work of its
 own; whoever writes it decides its rules, and may depart from every line
-below.
+below. The move has been written: the rules of its copy stand in
+`migration/cutover-rules.md` of this repository, which decides this part;
+the tables below stay as the proposal they were.
 
 The previous line declared the attributes of a scope in two tables,
 `attribute_definition` and `attribute_option`, as its V4 and V14 created them

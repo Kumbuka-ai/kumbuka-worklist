@@ -74,6 +74,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       them, so the way back stays as it was: after the schema worklist is
  *       dropped, the reverse of the rename restores the previous line, its
  *       catalogue and its rows (on a database of its own).</li>
+ *   <li>The copy leaves no function or procedure behind, in any schema but the
+ *       catalogue's own, and none with {@code SECURITY DEFINER}.</li>
  *   <li>R8: every table the copy writes carries tenant_id; a read of the new
  *       store under one tenant shows no row of the other; the migrator sees no
  *       row of the previous line without a bound tenant and still copied both
@@ -97,6 +99,7 @@ class CutoverCopyIT {
     private static String url;
     private static MigrationHarness.Psql firstRun;
     private static List<List<String>> report;
+    private static List<String> functionsBefore;
 
     @BeforeAll
     static void copyTheStock() throws SQLException {
@@ -109,6 +112,7 @@ class CutoverCopyIT {
                 .isEqualTo(NOT_REFUSED);
         }
         CutoverStock.newLine(url);
+        functionsBefore = functions();
         firstRun = CutoverStock.copy(harness, DATABASE, "ON_ERROR_STOP=1", "actor=" + ACTOR);
         report = CutoverStock.report(firstRun.stdout());
     }
@@ -510,6 +514,26 @@ class CutoverCopyIT {
         for (UUID tenant : List.of(TENANT_A, TENANT_B)) {
             assertThat(rows(tenant, "SELECT count(*) FROM worklist.item"))
                 .as("yet the copy carried every item of " + tenant).containsExactly("20");
+        }
+    }
+
+    @Test
+    void the_copy_leaves_no_function_or_procedure_behind() throws SQLException {
+        assertThat(firstRun.exitCode()).as("the copy ran: " + firstRun.stderr()).isZero();
+        assertThat(functions()).as("the functions and procedures of every schema outside the "
+            + "catalogue are those before the copy").isEqualTo(functionsBefore);
+        assertThat(functionsBefore).as("of which none is a security definer")
+            .noneMatch(function -> function.endsWith(" definer"));
+    }
+
+    /** Every function and procedure outside pg_catalog and information_schema. */
+    private static List<String> functions() throws SQLException {
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            return CutoverStock.column(admin, "SELECT n.nspname || '.' || p.proname || '(' "
+                + "|| pg_get_function_identity_arguments(p.oid) || ') ' || p.prokind::text "
+                + "|| CASE WHEN p.prosecdef THEN ' definer' ELSE ' invoker' END "
+                + "FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+                + "WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1");
         }
     }
 

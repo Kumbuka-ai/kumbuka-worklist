@@ -24,7 +24,8 @@
 -- the build run it against databases of their own); it is run with psql
 -- after the service is stopped and the backup is taken, and before the new
 -- image starts and builds its line in an empty schema worklist. Its way back
--- is cutover-rename-reverse.sql. Run it as the administrative role of the
+-- is cutover-rename-reverse.sql. The copy of the stock into that schema,
+-- tenant by tenant in the order of cutover_tenant, is cutover-copy.sql. Run it as the administrative role of the
 -- installation, the role the backup runs as (in the tests the superuser of
 -- the database container):
 --
