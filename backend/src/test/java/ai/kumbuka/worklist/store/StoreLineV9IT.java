@@ -31,21 +31,24 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * V8 of the store line: the due date of an item, a nullable column without a
- * default, and a partial index over it. The image before V8 keeps running on
- * the schema V8 leaves.
+ * V9 of the store line: the due date of an item, a nullable column without a
+ * default, and a partial index over it. The image before V9 keeps running on
+ * the schema V9 leaves.
  *
- * <p>A database of this class's own is migrated by the real chain to V7, an
- * item is planted as the image before V8 writes it, and the chain is then run
- * to its end. The probes write under the runtime role {@code kumbuka_worklist},
- * logged in as itself, with the tenant bound and row level security forced.
+ * <p>A database of this class's own is migrated by the real chain to V8, the
+ * act kind import, an item is planted as the image before V9 writes it, and
+ * the chain is then run to its end, which applies V9 and nothing else. The
+ * probes write under the runtime role {@code kumbuka_worklist}, logged in as
+ * itself, with the tenant bound and row level security forced.
  *
  * <ul>
- *   <li>R1 the item written before V8 comes through it unchanged in every
+ *   <li>R1 the chain stood at V8 when the item was planted and applied V9
+ *       alone; the item written before V9 comes through it unchanged in every
  *       column it had, and carries no due date;</li>
- *   <li>R2 the statements of the image before V8, which name the columns they
- *       write and know no due date, insert, update and read an item under the
- *       runtime role as before, and leave the due date empty;</li>
+ *   <li>R2 the statements of the image before V9, which name the columns they
+ *       write and read and know no due date, insert, update and read an item
+ *       under the runtime role as before; a read of its own shows the due date
+ *       of that item empty;</li>
  *   <li>R3 the runtime role writes, reads and removes a due date as a calendar
  *       day;</li>
  *   <li>R4 the catalogue shows the column as a nullable {@code date} without a
@@ -54,14 +57,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * </ul>
  *
  * <p>Every expectation is a literal written here, except that R1 compares the
- * row with itself as it was read before V8. Before V8, R3 and R4 are
- * red: the column and the index do not exist. That is a claim; the class
- * needs a database and was not run where V8 was written.
+ * row with itself as it was read before V9. Without V9 the chain ends at V8,
+ * and R1, R3 and R4 are red: no version 9 is applied, and the column and the
+ * index do not exist.
  */
-class StoreLineV8IT {
+class StoreLineV9IT {
 
-    private static final String MIGRATOR = "store_line_v8_migrator";
-    private static final String MIGRATOR_PASSWORD = "test-only-store-line-v8-password";
+    private static final String MIGRATOR = "store_line_v9_migrator";
+    private static final String MIGRATOR_PASSWORD = "test-only-store-line-v9-password";
     private static final String SERVICE = SubstrateDatabaseResource.SERVICE_ROLE;
 
     private static final String INDEX = "idx_item_due_date";
@@ -70,29 +73,32 @@ class StoreLineV8IT {
     private static String tenant;
     private static String url;
 
-    /** The scope of the item the image before V8 wrote. */
+    /** The scope of the item the image before V9 wrote. */
     private static final UUID BEFORE = UUID.randomUUID();
-    private static String itemBeforeV8;
+    private static String itemBeforeV9;
+    private static String versionBefore;
     private static MigrateResult toTheEnd;
     private static int pendingAfter;
 
     @BeforeAll
-    static void aStoreOfV7WithAnItemMigratedToTheEnd() throws SQLException {
+    static void aStoreOfV8WithAnItemMigratedToTheEnd() throws SQLException {
         postgres = MigrationHarness.start();
         tenant = ConfigProvider.getConfig().getValue("worklist.tenant-id", String.class);
         asSuperuser(postgres.jdbcUrl(), "CREATE ROLE " + MIGRATOR + " LOGIN CREATEROLE "
             + "NOSUPERUSER NOBYPASSRLS PASSWORD '" + MIGRATOR_PASSWORD + "'");
-        url = freshDatabase("store_line_v8");
+        url = freshDatabase("store_line_v9");
 
-        migrate("7");
+        migrate("8");
+        versionBefore = one("SELECT max(version::int)::text FROM worklist.flyway_schema_history "
+            + "WHERE success AND version IS NOT NULL");
         try (Connection c = superuser()) {
             long status = scaffold(c, BEFORE);
             execute(c, "INSERT INTO worklist.item (tenant_id, scope_id, title, number, "
                 + "status_pk, workstream_number, changed_at, phase, priority) VALUES "
-                + "(?::uuid, ?, 'written before V8', 1, ?, 1, now(), 'open', 'high')",
+                + "(?::uuid, ?, 'written before V9', 1, ?, 1, now(), 'open', 'high')",
                 tenant, BEFORE, status);
         }
-        itemBeforeV8 = one("SELECT to_jsonb(i)::text FROM worklist.item i WHERE scope_id = ?",
+        itemBeforeV9 = one("SELECT to_jsonb(i)::text FROM worklist.item i WHERE scope_id = ?",
             BEFORE);
 
         toTheEnd = migrate("latest");
@@ -107,13 +113,16 @@ class StoreLineV8IT {
     }
 
     @Test
-    void r1_the_item_written_before_v8_comes_through_it_unchanged() throws SQLException {
-        assertThat(toTheEnd.success).as("the chain ran from V7 to its end").isTrue();
+    void r1_the_item_written_before_v9_comes_through_it_unchanged() throws SQLException {
+        assertThat(versionBefore).as("the item was planted on the chain at V8").isEqualTo("8");
+        assertThat(toTheEnd.success).as("the chain ran from V8 to its end").isTrue();
+        assertThat(toTheEnd.migrations.stream().map(m -> m.version).toList())
+            .as("and applied V9 alone").containsExactly("9");
         assertThat(pendingAfter).as("and leaves no migration pending").isZero();
         assertThat(one("SELECT (to_jsonb(i) - 'due_date')::text FROM worklist.item i "
                 + "WHERE scope_id = ?", BEFORE))
             .as("every column it had keeps its value")
-            .isEqualTo(itemBeforeV8);
+            .isEqualTo(itemBeforeV9);
         assertThat(one("SELECT coalesce(due_date::text, 'none') FROM worklist.item "
                 + "WHERE scope_id = ?", BEFORE))
             .as("and it carries no due date")
@@ -121,7 +130,7 @@ class StoreLineV8IT {
     }
 
     @Test
-    void r2_the_statements_of_the_image_before_v8_run_as_before() throws SQLException {
+    void r2_the_statements_of_the_image_before_v9_run_as_before() throws SQLException {
         UUID scope = UUID.randomUUID();
         long status;
         try (Connection c = superuser()) {
@@ -130,13 +139,18 @@ class StoreLineV8IT {
         try (Connection c = asService()) {
             String id = text(c, "INSERT INTO worklist.item (tenant_id, scope_id, title, number, "
                 + "status_pk, workstream_number, changed_at, phase, priority, creator) VALUES "
-                + "(?::uuid, ?, 'written by the image before V8', 1, ?, 1, now(), 'draft', "
+                + "(?::uuid, ?, 'written by the image before V9', 1, ?, 1, now(), 'draft', "
                 + "'low', 'subject') RETURNING id::text", tenant, scope, status);
             execute(c, "UPDATE worklist.item SET title = 'changed by it', priority = 'medium', "
                 + "changed_at = now() WHERE id = ?::uuid", id);
-            assertThat(text(c, "SELECT title || ' ' || priority || ' ' || "
-                    + "coalesce(due_date::text, 'none') FROM worklist.item WHERE id = ?::uuid", id))
-                .isEqualTo("changed by it medium none");
+            assertThat(text(c, "SELECT title || ' ' || priority FROM worklist.item "
+                    + "WHERE id = ?::uuid", id))
+                .as("read by the image before V9")
+                .isEqualTo("changed by it medium");
+            assertThat(text(c, "SELECT coalesce(due_date::text, 'none') FROM worklist.item "
+                    + "WHERE id = ?::uuid", id))
+                .as("and the due date of the item it wrote is empty")
+                .isEqualTo("none");
         }
     }
 

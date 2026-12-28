@@ -271,10 +271,10 @@ reason and no value of the stock, when:
   latest version is not 35: `cutover copy refused: the schema
   worklist_legacy stands at version <v>, expected 35`;
 - `worklist.flyway_schema_history` records a failed migration, or its latest
-  version is not 8, the version the copy is built and tested against (a
+  version is not 9, the version the copy is built and tested against (a
   constant in the script, raised with the next migration of the store line
   together with `cutover-rules.md`): `cutover copy refused: the schema
-  worklist stands at version <v>, expected 8`;
+  worklist stands at version <v>, expected 9`;
 - `worklist_cutover.cutover_tenant` holds no tenant: `cutover copy refused:
   worklist_cutover.cutover_tenant holds no tenant`;
 - the schema `worklist_cutover` with its two tables, or the history of
@@ -291,7 +291,7 @@ the tenants before it stay copied.
 ### The rules
 
 `cutover-rules.md` names the rule of every column of the previous line at
-V35 and the treatment of every table and column of the store line at V8. In
+V35 and the treatment of every table and column of the store line at V9. In
 short:
 
 - every table both lines carry under the same name is copied row by row,

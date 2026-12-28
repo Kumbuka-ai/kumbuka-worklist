@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       {@code same}, {@code mapped}, {@code not carried} or a decision D5 to
  *       D14; and every rule names a column the catalogue holds. Shown red by
  *       a column planted on {@code item}.</li>
- *   <li>(b) Every table of the store line at V8, read from the catalogue, is
+ *   <li>(b) Every table of the store line at V9, read from the catalogue, is
  *       {@code copied}, {@code starts empty} or Flyway's history ({@code
  *       D11}), and every column of a copied table is {@code written}, a
  *       {@code new key}, left to its {@code default} or {@code generated};
@@ -69,7 +69,7 @@ class CutoverRulesIT {
 
     private static final Path RULES = Path.of("..", "migration", "cutover-rules.md");
     private static final String PREVIOUS = "## The previous line at V35";
-    private static final String STORE = "## The store line at V8";
+    private static final String STORE = "## The store line at V9";
 
     private static final Set<String> RULE_WORDS = Set.of("same", "mapped", "not carried",
         "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "D14");
@@ -158,7 +158,7 @@ class CutoverRulesIT {
                     + "table: " + entry).isEqualTo("copied");
             }
         }
-        assertThat(tables).as("the store line at V8 has 33 tables").hasSize(33);
+        assertThat(tables).as("the store line at V9 has 33 tables").hasSize(33);
 
         assertThat(missing(tablesOf(url), tables.keySet())).as("every table of the store line "
             + "is copied, starts empty or is Flyway's history").isEmpty();

@@ -9,7 +9,7 @@
 --
 -- The copy of the cut-over: carries the stock of the previous line (V1 to
 -- V35 of 0.16.0, renamed to worklist_legacy by cutover-rename.sql) into the
--- schema worklist of the store line (V1 to V8), tenant by tenant.
+-- schema worklist of the store line (V1 to V9), tenant by tenant.
 --
 -- Not a migration. No service runs it and no image contains it (the tests of
 -- the build run it against databases of their own). It runs after the rename
@@ -80,7 +80,7 @@
 --   - worklist_legacy.flyway_schema_history records a failed migration, or
 --     its latest version is not 35 (D11);
 --   - worklist.flyway_schema_history records a failed migration, or its
---     latest version is not 8, the version this copy is built and tested
+--     latest version is not 9, the version this copy is built and tested
 --     against (D11; the constant new_line_version below);
 --   - worklist_cutover.cutover_tenant holds no tenant.
 --
@@ -243,7 +243,7 @@ CREATE TEMPORARY TABLE cutover_copy_run (
 -- A later migration of the store line raises it here, together with the
 -- treatment of every table and column it adds in migration/cutover-rules.md.
 INSERT INTO pg_temp.cutover_copy_run (actor, new_line_version, started_at)
-VALUES (:'actor', 8, clock_timestamp());
+VALUES (:'actor', 9, clock_timestamp());
 
 -- The file of the scope names, as COPY reads text: per line tenant_id,
 -- scope_id and name, separated by a tab (D15). psql interpolates no

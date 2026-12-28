@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The copy of the cut-over ({@code migration/cutover-copy.sql}) on the stock
  * of {@link CutoverStock}: the previous line at V35 with two tenants, renamed
  * by the rename script under the superuser of the container, the store line
- * V1 to V8 built beside it, and the copy run once with psql as the migrator
+ * V1 to V9 built beside it, and the copy run once with psql as the migrator
  * ({@code CREATEROLE}, neither {@code SUPERUSER} nor {@code BYPASSRLS}), with
  * row level security forced on both schemas, and with the file of the scope
  * names of the stock ({@link CutoverStock#scopes}).

@@ -9,7 +9,7 @@ repository root for the full licence text.
 
 `cutover-copy.sql` carries the stock of the previous line (`V1__init.sql` to
 `V35__cancelled_edges.sql`, in `worklist_legacy` after the rename) into the
-store line (`V1__schema_and_roles.sql` to `V8__import_act.sql`, in
+store line (`V1__schema_and_roles.sql` to `V9__item_due_date.sql`, in
 `worklist`). This file gives every column of the previous line its rule, and
 every table and column of the store line the way the copy treats it. It is
 the source of the two catalogue tests (`CutoverRulesIT` in the package
@@ -267,9 +267,9 @@ one of:
 | `workstream` | `created_at` | same | copied column for column (D4) |
 | `workstream` | `updated_at` | same | copied column for column (D4) |
 
-## The store line at V8
+## The store line at V9
 
-Read from the catalogue of `worklist` at V8. A table is one of:
+Read from the catalogue of `worklist` at V9. A table is one of:
 
 - `copied` -- the copy writes it, empties it for each tenant before it
   writes, and counts its rows in the report;
@@ -326,7 +326,7 @@ Every column of a copied table is one of:
 | `field_value` | `date_value` | written | the carried value of a field not marked many (D14) |
 | `field_value` | `text_value` | written | the carried value of a field not marked many (D14) |
 | `field_value` | `choice_value_id` | written | the carried value of a field not marked many (D14) |
-| `flyway_schema_history` | | D11 | Flyway's history of the store line, read for the version the copy admits (exactly V8); written by Flyway alone |
+| `flyway_schema_history` | | D11 | Flyway's history of the store line, read for the version the copy admits (exactly V9); written by Flyway alone |
 | `idempotency_key` | | starts empty | D9; emptied per tenant and counted like every table |
 | `item` | | copied | written, emptied per tenant and counted by the copy |
 | `item` | `id` | new key | drawn by gen_random_uuid(); the old key maps to it |
@@ -350,6 +350,7 @@ Every column of a copied table is one of:
 | `item` | `conflict_token` | written | the old column (D4) |
 | `item` | `created_at` | written | the old column (D4) |
 | `item` | `changed_at` | written | the old column (D4) |
+| `item` | `due_date` | default | empty: the previous line has no due date column; a declared attribute that holds a date is carried as a control field (D14) and does not fill it |
 | `item_act` | | copied | written, emptied per tenant and counted by the copy |
 | `item_act` | `id` | new key | the identity of the store line |
 | `item_act` | `tenant_id` | written | one act import per item outside draft that held a value of a carried definition in the stock, refused or not (D6, D8) |

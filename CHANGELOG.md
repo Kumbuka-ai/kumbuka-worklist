@@ -21,9 +21,9 @@ the text of the GitHub release.
 
 ### Deployment
 
-- **A new store line, V1 to V8, in place of V1 to V37.** The migrations of
+- **A new store line, V1 to V9, in place of V1 to V37.** The migrations of
   the schema `worklist` start again on an empty schema:
-  `V1__schema_and_roles.sql` to `V8__import_act.sql`
+  `V1__schema_and_roles.sql` to `V9__item_due_date.sql`
   replace the line `V1` to `V37` of 0.17.0, and nothing bridges the two. The
   new line carries every table, column, check, key, index, policy and grant
   of the old line in its end state, except the attribute declarations
@@ -97,7 +97,7 @@ the text of the GitHub release.
   the session; before writing, a run without an actor, with a control
   character in the actor or without a readable file of scope names, a name outside the
   grammar of a scope name or a scope named twice, an opened store, a
-  previous line not at V35, a store line not at V8 and an empty
+  previous line not at V35, a store line not at V9 and an empty
   `cutover_tenant`; and before writing a tenant, a tenant one of whose
   scopes the file does not name. Its report, one line per entry on
   standard output, opens with the start of the run and its actor, and names
@@ -161,11 +161,13 @@ the text of the GitHub release.
   against stands at Kumbuka-ai/kumbuka-dispatch
   e0788ffeffb013953e7708c1d8a28a22c3c86751 (V1 to V13), where V13 makes the
   same change.
-- **Store line V8.** `V8__item_due_date.sql` adds the column
+- **Store line V9.** `V9__item_due_date.sql` adds the column
   `worklist.item.due_date`, a nullable `date` without a default, and the
   partial index `idx_item_due_date` on (`tenant_id`, `scope_id`, `due_date`)
   over the items that carry one. Additive: every existing row carries no due
-  date, and the image before it inserts and updates items as before.
+  date, and the image before it inserts and updates items as before. The copy
+  of the cut-over admits the store line at V9 and leaves the due date of
+  every item it carries empty.
 - **The bootstrap script declares item types, not attributes.**
   `bootstrap-scope.sql` declares the item types `feature`, `bugfix`,
   `chore`, `test` and `doc`, each with version 1 of its schema in force and
@@ -524,7 +526,7 @@ the text of the GitHub release.
 ### Documentation
 
 - **The data model of the store line.** `docs/data-model/store-line.md`
-  describes every table and column of V1 to V8, with its type, its keys and
+  describes every table and column of V1 to V9, with its type, its keys and
   the privileges of the runtime role.
 
 ## 0.17.0

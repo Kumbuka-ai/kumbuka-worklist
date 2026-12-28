@@ -5,13 +5,13 @@
 -- repository root for the full licence text.
 
 -- ===========================================================================
--- V8 of the store line: the due date of an item.
+-- V9 of the store line: the due date of an item.
 --
 -- One calendar day, without time and without zone, or none. The caller
 -- writes it with create and update; the service derives none. The column is
--- nullable and has no default, so every row written before V8 carries none,
--- and the image before V8, which names the columns it writes, inserts and
--- updates as before. V8 drops, renames and narrows nothing; the grants of
+-- nullable and has no default, so every row written before V9 carries none,
+-- and the image before V9, which names the columns it writes, inserts and
+-- updates as before. V9 drops, renames and narrows nothing; the grants of
 -- V4 on worklist.item cover the column.
 --
 -- The index serves a listing of the items of a scope by a range of due
