@@ -181,6 +181,10 @@ class CutoverCopyIT {
             assertThat(rows(tenant, "SELECT count(*) FROM worklist.item GROUP BY scope_id, number "
                     + "HAVING count(*) <> 1"))
                 .as("and no number twice").isEmpty();
+            assertThat(rows(tenant, "SELECT count(*) FROM worklist.item "
+                    + "WHERE due_date IS NOT NULL"))
+                .as("and none carries a due date, not even one whose attribute due holds a day")
+                .containsExactly("0");
         }
     }
 

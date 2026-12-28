@@ -58,8 +58,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Every expectation is a literal written here, except that R1 compares the
  * row with itself as it was read before V9. Without V9 the chain ends at V8,
- * and R1, R3 and R4 are red: no version 9 is applied, and the column and the
- * index do not exist.
+ * and all four are red: R1 finds no version 9 applied, R2 and R3 find no
+ * column {@code due_date}, and R4 finds the column missing from the catalogue.
  */
 class StoreLineV9IT {
 
