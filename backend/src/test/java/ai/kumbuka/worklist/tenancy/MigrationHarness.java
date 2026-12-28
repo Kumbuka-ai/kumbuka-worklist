@@ -7,7 +7,14 @@
  */
 package ai.kumbuka.worklist.tenancy;
 
+import org.testcontainers.containers.Container;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.images.builder.Transferable;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 /**
  * An empty PostgreSQL of the production major, for a probe that drives the
@@ -53,6 +60,67 @@ public final class MigrationHarness implements AutoCloseable {
 
     public String password() {
         return postgres.getPassword();
+    }
+
+    /** What psql answered: its exit status and what it wrote to its two streams. */
+    public record Psql(int exitCode, String stdout, String stderr) {
+    }
+
+    /**
+     * Runs a psql script inside the database container against one of its
+     * databases, as the role given, with the given {@code -v name=value}
+     * variables.
+     *
+     * <p>Through psql itself rather than JDBC, because a script written for
+     * psql uses its meta-commands and variable interpolation, which a JDBC
+     * statement would not parse. The client is the container's own, so the
+     * probe needs nothing installed on the machine running it.
+     */
+    public Psql psql(String database, String role, String password, String script,
+                     String... variables) throws IOException, InterruptedException {
+        return psql(database, role, password, List.of(), script, variables);
+    }
+
+    /**
+     * Runs a psql script as {@link #psql(String, String, String, String, String...)}
+     * does, after the statements {@code before}, each given to psql with
+     * {@code -c} ahead of the {@code -f} of the script. psql runs its
+     * {@code -c} and {@code -f} options in their order in one session, so a
+     * transaction a statement before opens, and what it sets locally, is still
+     * open when the script starts.
+     */
+    public Psql psql(String database, String role, String password, List<String> before,
+                     String script, String... variables)
+            throws IOException, InterruptedException {
+        String path = "/tmp/script-" + UUID.randomUUID() + ".sql";
+        postgres.copyFileToContainer(Transferable.of(script), path);
+        List<String> command = new ArrayList<>(List.of(
+            "env", "PGPASSWORD=" + password,
+            "psql", "-X", "-h", "localhost", "-U", role, "-d", database));
+        for (String variable : variables) {
+            command.add("-v");
+            command.add(variable);
+        }
+        for (String statement : before) {
+            command.add("-c");
+            command.add(statement);
+        }
+        command.add("-f");
+        command.add(path);
+        Container.ExecResult result = postgres.execInContainer(command.toArray(String[]::new));
+        return new Psql(result.getExitCode(), result.getStdout(), result.getStderr());
+    }
+
+    /**
+     * Writes a file into the database container and answers its path there,
+     * for a script that psql reads beside it (the file of the scope names of
+     * the copy). The client runs in the container, so that is where the file
+     * has to lie.
+     */
+    public String file(String content) {
+        String path = "/tmp/file-" + UUID.randomUUID() + ".tsv";
+        postgres.copyFileToContainer(Transferable.of(content), path);
+        return path;
     }
 
     @Override

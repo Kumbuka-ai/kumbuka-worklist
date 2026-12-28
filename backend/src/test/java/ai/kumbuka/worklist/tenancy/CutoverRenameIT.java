@@ -80,6 +80,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>R11: owner and privileges of {@code worklist_legacy} and of every
  *       relation in it are those of {@code worklist} before the rename, and it
  *       holds no relation the previous line did not bring.</li>
+ *   <li>R14, first half (D16; numbered after the probes of the copy): the
+ *       rename sets {@code renamed_at}, a column {@code timestamptz NOT NULL}
+ *       of {@code cutover}, to the time of its transaction; the trigger
+ *       refuses every change of it by the administrative role, before the
+ *       opening and after, and the migrator holds no privilege to write it.
+ *       That the copy counts the idempotency keys from it is shown by
+ *       {@code CutoverCopyIT}.</li>
  *   <li>R12: an overload the migrator plants in a schema of the default
  *       search path of the administrative role -- a format(text, text) that
  *       adds a grant option, a count(timestamptz) that answers 0 -- changes
@@ -108,6 +115,10 @@ class CutoverRenameIT {
         "cutover refused: opened_at is set already and is set once";
     private static final String NEVER_NULL =
         "cutover refused: opened_at is set to a point in time, never to NULL";
+
+    /** The message of the trigger that keeps the time of the rename. */
+    private static final String RENAMED_ONCE =
+        "cutover refused: renamed_at is the time of the rename and is never changed";
 
     /** A role beside the runtime role and the migrator, for a default privilege towards it. */
     private static final String OTHER_ROLE = "kumbuka_cutover_other";
@@ -317,12 +328,16 @@ class CutoverRenameIT {
                     "0000000d-0000-4000-8000-00000000000d");
         }
         try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            // renamed_at is NOT NULL without a default (R14), so the two rows
+            // name it; otherwise the insert stops at it before the key.
             assertThat(CutoverStock.attempt(admin,
-                    "INSERT INTO worklist_cutover.cutover (opened_at) VALUES (NULL)"))
+                    "INSERT INTO worklist_cutover.cutover (renamed_at, opened_at) "
+                        + "VALUES (now(), NULL)"))
                 .as("and cutover takes no second row, not even from its owner")
                 .startsWith("duplicate key value violates unique constraint \"pk_cutover\"");
             assertThat(CutoverStock.attempt(admin,
-                    "INSERT INTO worklist_cutover.cutover (singleton) VALUES (false)"))
+                    "INSERT INTO worklist_cutover.cutover (singleton, renamed_at) "
+                        + "VALUES (false, now())"))
                 .as("nor one beside it")
                 .startsWith("new row for relation \"cutover\" violates check constraint "
                     + "\"ck_cutover_singleton\"");
@@ -753,12 +768,15 @@ class CutoverRenameIT {
     /**
      * The rows the stock holds per tenant, as planted: two scopes, each of 5
      * selectors, 4 number spaces, 3 workstreams, 5 statuses, 4 relation
-     * types, 4 milestones, 2 iterations, 9 attributes, 4 options, 6 items, 4
-     * memberships, 2 references, 3 relations, 3 criteria, 3 fulfilments, 2
-     * addenda, 3 tags, 1 setting, 3 usages, 1 view preference and 1
-     * idempotency key: 72 rows a scope.
+     * types, 4 milestones, 2 iterations, 12 attributes, 5 options, 14 items,
+     * 4 memberships, 2 references, 3 relations, 3 criteria, 3 fulfilments, 2
+     * addenda, 3 tags, 1 setting, 3 usages, 1 view preference and 2
+     * idempotency keys: 85 rows a scope; a third scope of 2 attributes and 2
+     * options, which holds no item: 4 rows; and a fourth of 1 status, 1
+     * workstream, 1 attribute, 5 options (one of them in the third scope)
+     * and 4 items: 12 rows.
      */
-    private static final int STOCK_ROWS_PER_TENANT = 144;
+    private static final int STOCK_ROWS_PER_TENANT = 186;
 
     // ------------------------------------------------------------------
     // R8
@@ -1046,6 +1064,66 @@ class CutoverRenameIT {
         }
         assertThat(Snapshot.of(url, LEGACY)).as("and changes neither catalogue nor stock")
             .isEqualTo(before);
+    }
+
+    // ------------------------------------------------------------------
+    // R14, first half
+    // ------------------------------------------------------------------
+
+    @Test
+    void the_rename_sets_renamed_at_to_its_own_time_and_no_role_changes_it()
+            throws SQLException {
+        String url = CutoverStock.legacyLine(harness, "rename_time", null);
+        CutoverStock.stageAll(url);
+        String renamed;
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            String before = CutoverStock.scalar(admin, "SELECT clock_timestamp()::text");
+            assertThat(CutoverStock.outcome(admin, RENAME)).as("the rename ran")
+                .isEqualTo(NOT_REFUSED);
+            assertThat(CutoverStock.column(admin, "SELECT a.attname || ' ' "
+                    + "|| format_type(a.atttypid, a.atttypmod) || ' notnull=' || a.attnotnull "
+                    + "|| ' default=' || coalesce(pg_get_expr(d.adbin, d.adrelid), '') "
+                    + "FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid "
+                    + "AND d.adnum = a.attnum WHERE a.attrelid = 'worklist_cutover.cutover'::regclass "
+                    + "AND a.attname = 'renamed_at'"))
+                .as("cutover carries renamed_at, a point in time, never empty, without a default")
+                .containsExactly("renamed_at timestamp with time zone notnull=true default=");
+            assertThat(CutoverStock.scalar(admin, "SELECT renamed_at >= '" + before
+                    + "'::timestamptz AND renamed_at <= clock_timestamp() "
+                    + "FROM worklist_cutover.cutover"))
+                .as("set by the rename to a time within its run").isEqualTo("t");
+            renamed = CutoverStock.scalar(admin, "SELECT renamed_at::text FROM "
+                + "worklist_cutover.cutover");
+
+            assertThat(CutoverStock.attempt(admin, "UPDATE worklist_cutover.cutover "
+                    + "SET renamed_at = renamed_at - interval '30 hours'"))
+                .as("the trigger refuses a change of renamed_at by the administrative role")
+                .isEqualTo(RENAMED_ONCE);
+            assertThat(CutoverStock.attempt(admin, "UPDATE worklist_cutover.cutover "
+                    + "SET renamed_at = NULL"))
+                .as("and its removal").isEqualTo(RENAMED_ONCE);
+        }
+        try (Connection migrator = CutoverStock.asMigrator(url)) {
+            assertThat(CutoverStock.attempt(migrator, "UPDATE worklist_cutover.cutover "
+                    + "SET renamed_at = now()"))
+                .as("the migrator holds no privilege to write renamed_at")
+                .isEqualTo("permission denied for table cutover");
+            assertThat(CutoverStock.attempt(migrator, "UPDATE worklist_cutover.cutover "
+                    + "SET opened_at = now(), renamed_at = now()"))
+                .as("not even beside the opening").isEqualTo("permission denied for table cutover");
+            assertThat(CutoverStock.attempt(migrator, "UPDATE worklist_cutover.cutover "
+                    + "SET opened_at = now()"))
+                .as("while the opening alone stays its to take").isEqualTo(NOT_REFUSED);
+        }
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            assertThat(CutoverStock.attempt(admin, "UPDATE worklist_cutover.cutover "
+                    + "SET renamed_at = renamed_at + interval '1 hour'"))
+                .as("after the opening the trigger still refuses a change of renamed_at, with its "
+                    + "own reason").isEqualTo(RENAMED_ONCE);
+            assertThat(CutoverStock.scalar(admin, "SELECT renamed_at::text FROM "
+                    + "worklist_cutover.cutover"))
+                .as("renamed_at stands as the rename set it").isEqualTo(renamed);
+        }
     }
 
     // ------------------------------------------------------------------

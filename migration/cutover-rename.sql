@@ -11,9 +11,11 @@
 -- migration line V1 to V35 of 0.16.0) becomes worklist_legacy, and a schema
 -- of its own, worklist_cutover, gets two tables:
 --
---   worklist_cutover.cutover         one row; opened_at is empty until the new
---                                    store opens, is set once, and the copy
---                                    refuses once it is set.
+--   worklist_cutover.cutover         one row; renamed_at is the time of the
+--                                    rename, set by this script and never
+--                                    changed; opened_at is empty until the
+--                                    new store opens, is set once, and the
+--                                    copy refuses once it is set.
 --   worklist_cutover.cutover_tenant  the distinct tenant identifiers of the
 --                                    stock, and nothing else.
 --
@@ -24,7 +26,8 @@
 -- the build run it against databases of their own); it is run with psql
 -- after the service is stopped and the backup is taken, and before the new
 -- image starts and builds its line in an empty schema worklist. Its way back
--- is cutover-rename-reverse.sql. Run it as the administrative role of the
+-- is cutover-rename-reverse.sql. The copy of the stock into that schema,
+-- tenant by tenant in the order of cutover_tenant, is cutover-copy.sql. Run it as the administrative role of the
 -- installation, the role the backup runs as (in the tests the superuser of
 -- the database container):
 --
@@ -70,7 +73,12 @@
 -- another point in time, or the same again), and every update that leaves
 -- opened_at NULL. An update from NULL to NULL is refused as well: it changes
 -- nothing, so it is no opening, and a runbook step that writes NULL is a
--- mistake to be heard, not a step to pass in silence. The migrator can
+-- mistake to be heard, not a step to pass in silence. It refuses, first,
+-- every update that changes renamed_at, whoever writes it: the copy counts
+-- the idempotency keys of the last 24 hours before the rename from it (D9,
+-- D16), and a moved time would move that count. The migrator holds no
+-- privilege on renamed_at in the first place (see WHO MAY DO WHAT). The
+-- migrator can
 -- neither drop nor replace trigger or function: it owns neither the table,
 -- nor the function, nor the schema, and has no CREATE on the schema. That
 -- the opening is once is a promise towards the migrator and the runtime
@@ -193,18 +201,21 @@ ALTER SCHEMA worklist RENAME TO worklist_legacy;
 CREATE SCHEMA worklist_cutover;
 
 CREATE TABLE worklist_cutover.cutover (
-    singleton  BOOLEAN      NOT NULL DEFAULT true,
-    opened_at  TIMESTAMPTZ,
+    singleton   BOOLEAN      NOT NULL DEFAULT true,
+    renamed_at  TIMESTAMPTZ  NOT NULL,
+    opened_at   TIMESTAMPTZ,
 
     CONSTRAINT pk_cutover PRIMARY KEY (singleton),
     CONSTRAINT ck_cutover_singleton CHECK (singleton)
 );
 
 COMMENT ON TABLE worklist_cutover.cutover IS
-    'The mark of the cut-over, one row: opened_at is set once, when the new store opens, and '
-    'the copy of the stock refuses from then on.';
+    'The mark of the cut-over, one row: renamed_at is the time of the rename and never changes; '
+    'opened_at is set once, when the new store opens, and the copy of the stock refuses from '
+    'then on.';
 
-INSERT INTO worklist_cutover.cutover (opened_at) VALUES (NULL);
+-- renamed_at is the time of this transaction, the time of the rename.
+INSERT INTO worklist_cutover.cutover (renamed_at, opened_at) VALUES (now(), NULL);
 
 CREATE TABLE worklist_cutover.cutover_tenant (
     tenant_id  UUID  NOT NULL,
@@ -219,6 +230,10 @@ CREATE FUNCTION worklist_cutover.cutover_opens_once() RETURNS trigger
     LANGUAGE plpgsql
 AS $opens_once$
 BEGIN
+    IF NEW.renamed_at IS DISTINCT FROM OLD.renamed_at THEN
+        RAISE EXCEPTION 'cutover refused: renamed_at is the time of the rename and is never '
+            'changed';
+    END IF;
     IF OLD.opened_at IS NOT NULL THEN
         RAISE EXCEPTION 'cutover refused: opened_at is set already and is set once';
     END IF;
