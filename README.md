@@ -741,7 +741,7 @@ Such a copy is never changed by hand.
 |---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | `mvn verify`, image build from the tested build, image scan, code quality |
 | [`security.yml`](.github/workflows/security.yml) | The shared security gates of [workflows](https://github.com/Kumbuka-ai/workflows) |
-| [`release.yml`](.github/workflows/release.yml) | On a `vX.Y.Z` tag: the suite at the tag, then the image to `ghcr.io/kumbuka-ai/kumbuka-worklist` and the library jar `ai.kumbuka:kumbuka-worklist` with its `declaration.json` to GitHub Packages; a published version is never published again |
+| [`release.yml`](.github/workflows/release.yml) | On a `vX.Y.Z` tag: the suite at the tag, then the image to `ghcr.io/kumbuka-ai/kumbuka-worklist` and the library jar `ai.kumbuka:kumbuka-worklist` with its `declaration.json` to GitHub Packages, then the GitHub release with the tag's section of [`CHANGELOG.md`](CHANGELOG.md); a tag without that section is refused before anything is built, and a published version is never published again |
 | [`docs-fragment-check.yml`](.github/workflows/docs-fragment-check.yml) | Checks the release's documentation fragment when the release workflow changes |
 
 ## Project layout
