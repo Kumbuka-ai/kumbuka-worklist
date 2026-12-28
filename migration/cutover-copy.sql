@@ -57,7 +57,11 @@
 --     readable file, a line of it holds no tenant and scope identifier, a
 --     name in it lies outside the grammar of a scope name (a DNS label: 1
 --     to 63 characters of a-z, 0-9 and -, neither beginning nor ending with
---     -), or two of its lines name the same scope_id (D15);
+--     -), or two of its lines name the same scope_id (D15); a line with
+--     another number of fields than three, or one COPY cannot read as text,
+--     is refused by COPY itself, with its own message and a context line
+--     that names the line of the file and may quote it (the file holds no
+--     content of a tenant);
 --   - the variable actor is missing or blank (D6);
 --   - worklist_cutover.cutover does not hold exactly one row, or its
 --     opened_at is set: the store is opened (DEC-0067/C7);
@@ -98,7 +102,8 @@
 --     declares attributes and holds no item (D5, D12); per item type one
 --     schema version 1, active, seed, holding as optional control fields
 --     every declared attribute of the scope and every withdrawn one an item
---     of the scope holds a value for, but type; per item type one act import
+--     of the scope holds a value for, but type and every attribute whose key
+--     lies outside the name grammar of control_field.name; per item type one act import
 --     (D5, D6);
 --   - per item outside phase draft that holds in the stock at least one
 --     value of a carried definition, one act import on the path import by

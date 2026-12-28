@@ -130,7 +130,8 @@ final class CutoverContent {
                 "enumeration", ENUMERATION.formatted("t.enumeration_id"),
                 "choice", CHOICE.formatted("t.choice_value_id"),
                 "parent", PARENT.formatted("t.parent_element_id"),
-                "member", FIELD.formatted("t.member_field_id")))),
+                "member", FIELD.formatted("t.member_field_id"),
+                "typed", FIELD.formatted("t.typed_field_id")))),
         Map.entry("item_field_value", new Shape(
             Set.of("id", "item_id", "control_field_id", "field_value_id", "act_id",
                 "choice_value_id", "item_type_id"),

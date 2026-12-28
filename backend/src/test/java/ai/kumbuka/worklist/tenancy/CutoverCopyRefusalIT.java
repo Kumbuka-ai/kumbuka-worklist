@@ -47,10 +47,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       anything of it: the first tenant so leaves no row at all, the second
  *       leaves the first copied and itself without a row.</li>
  *   <li>R13 (D3): the copy refuses a run under a superuser and under a role
- *       that carries BYPASSRLS, before it reads or writes anything; no row
- *       stands in the schema worklist. The role with BYPASSRLS is a member of
- *       the migrator, so it holds every privilege the copy needs: without
- *       the refusal it would copy, unbound by row level security.</li>
+ *       that carries BYPASSRLS: psql ends with the error that names the
+ *       reason, and no row stands in the schema worklist. The role with
+ *       BYPASSRLS is a member of the migrator and so holds every privilege
+ *       the copy needs; what stops it is the refusal, not a missing
+ *       privilege. That the refusal comes before every other read is the
+ *       order of the script, which the probe does not observe.</li>
  *   <li>R6: the copy refuses a run without an actor, with an empty and with a
  *       blank one, a store whose opening is set, a previous line at V34 and at
  *       V36, a store line at V7 and at a planted V9, and an empty

@@ -240,6 +240,10 @@ reason and no value of the stock, when:
   ending with -)`;
 - two lines name the same `scope_id`: `cutover copy refused: line <n> of the
   file of the scope names names a scope_id an earlier line names`;
+- a line holds another number of fields than three, or cannot be read as
+  `COPY` reads text: `COPY` itself refuses it, with its own message (such as
+  `missing data for column` or `extra data after last expected column`) and
+  a context line that names the line of the file and may quote it;
 - the variable `actor` is missing or blank: `cutover copy refused: no actor;
   run psql with -v actor=<identity of the person running the cut-over>`;
 - `worklist_cutover.cutover` does not hold exactly one row, or its
@@ -282,7 +286,8 @@ short:
   characters, and for a scope that declares attributes and holds no item;
   per type one schema version 1, in force, marked `seed`, with every
   declared attribute and every withdrawn one an item of the scope holds a
-  value for as optional control fields, never `type`; per type one act
+  value for as optional control fields, never `type` and never an attribute
+  whose key lies outside the name grammar of `control_field.name`; per type one act
   `import`. A value of `type` that names an option the copy does not carry
   (of another scope, repeated after trimming, over 200 characters) names no
   type: it is reported, and the item comes to the type `item`;

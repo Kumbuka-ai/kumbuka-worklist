@@ -728,8 +728,9 @@ class CutoverCopyIT {
      * the other. So the probe moves the time of the rename 30 hours back
      * instead, as the administrative role, the owner of the table, with the
      * trigger that keeps {@code renamed_at} switched off for that one update
-     * and on again: the trigger binds every role, its owner included, and only
-     * its owner may switch it off. That the trigger refuses every change of
+     * and on again: the trigger binds every role, its owner included, and
+     * switching it off takes its owner (or a superuser, which the probe does
+     * not use). That the trigger refuses every change of
      * {@code renamed_at} is shown by {@code CutoverRenameIT}; here it is the
      * count. On a database of its own, so the moved time touches no other
      * case.
