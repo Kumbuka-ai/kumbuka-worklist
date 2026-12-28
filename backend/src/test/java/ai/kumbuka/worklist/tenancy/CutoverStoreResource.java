@@ -53,12 +53,20 @@ public class CutoverStoreResource extends SubstrateDatabaseResource {
     }
 
     /**
+     * The name of the scope of the stock, as the file of the scope names of
+     * the copy gives it; the probe publishes the scope under the same name.
+     */
+    public static final String SCOPE_NAME = "copied-c9";
+
+    /**
      * Runs the copy of migration/ with psql inside the database container,
-     * as the migrator, with the actor given; as the copy is run in a
-     * cut-over.
+     * as the migrator, with the actor given and the file of the scope names
+     * of the stock: one line, the tenant of the tests, {@link #SCOPE} and
+     * {@link #SCOPE_NAME}; as the copy is run in a cut-over.
      */
     public static Container.ExecResult copy(String actor) throws IOException, InterruptedException {
+        String scopes = fileInContainer(TENANT_ID + "\t" + SCOPE + "\t" + SCOPE_NAME + "\n");
         return psqlAsMigrator(CutoverStock.script(CutoverStock.COPY), "ON_ERROR_STOP=1",
-            "actor=" + actor);
+            "actor=" + actor, "scopes=" + scopes);
     }
 }

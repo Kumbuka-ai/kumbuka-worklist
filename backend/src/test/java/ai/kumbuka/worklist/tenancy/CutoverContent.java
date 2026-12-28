@@ -20,7 +20,9 @@ import java.util.UUID;
  * runs of the copy can be compared in: every row as JSON without its
  * surrogate keys, each key replaced by what identifies the row it points at
  * (a status by its name, an act by the number of its item, a field by its
- * type and name, a choice by its value), and without the times the copy
+ * type and name, a choice by its value, the parent of an element of a list
+ * by the places from the top of its list down to it, in the list of the
+ * element itself), and without the times the copy
  * stamps with its own run (the time an item type is declared, its version
  * defined and put in force, and an act taken).
  *
@@ -56,6 +58,19 @@ final class CutoverContent {
         "(SELECT " + TYPE_OF_VERSION.formatted("e.definition_version_id") + " || '.' || e.name "
             + "FROM worklist.enumeration e WHERE e.id = %s)";
     private static final String TYPE = "(SELECT it.name FROM worklist.item_type it WHERE it.id = %s)";
+    /**
+     * The parent of an element: a parent lies in the list of its child, so
+     * the item and the field of the child name its list, and the places from
+     * the top of the list down to the parent name it within the list (a place
+     * is unique among the children of one parent).
+     */
+    private static final String PARENT =
+        "(WITH RECURSIVE up (id, parent_id, places) AS ("
+            + "SELECT p.id, p.parent_element_id, p.ordinal::text "
+            + "FROM worklist.item_field_list_element p WHERE p.id = %s "
+            + "UNION ALL SELECT q.id, q.parent_element_id, q.ordinal || '.' || up.places "
+            + "FROM worklist.item_field_list_element q JOIN up ON q.id = up.parent_id) "
+            + "SELECT up.places FROM up WHERE up.parent_id IS NULL)";
 
     private static final Map<String, Shape> SHAPES = Map.ofEntries(
         Map.entry("selector", new Shape(Set.of("pk"), Map.of())),
@@ -114,7 +129,7 @@ final class CutoverContent {
                 "field", FIELD.formatted("t.control_field_id"),
                 "enumeration", ENUMERATION.formatted("t.enumeration_id"),
                 "choice", CHOICE.formatted("t.choice_value_id"),
-                "parent", "(t.parent_element_id IS NOT NULL)",
+                "parent", PARENT.formatted("t.parent_element_id"),
                 "member", FIELD.formatted("t.member_field_id")))),
         Map.entry("item_field_value", new Shape(
             Set.of("id", "item_id", "control_field_id", "field_value_id", "act_id",

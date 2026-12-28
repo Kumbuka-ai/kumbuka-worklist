@@ -21,11 +21,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.UUID;
 
 import static ai.kumbuka.worklist.tenancy.CutoverStock.NOT_REFUSED;
 import static ai.kumbuka.worklist.tenancy.CutoverStock.RENAME;
 import static ai.kumbuka.worklist.tenancy.CutoverStock.TENANT_A;
+import static ai.kumbuka.worklist.tenancy.CutoverStock.TENANT_B;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -49,6 +52,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       report and holds rows of the tenant, every table that starts empty is
  *       counted with none. Shown red by a planted table and a planted
  *       column.</li>
+ *   <li>(b), the emptying: before that run, every table of the store
+ *       line holds rows of both tenants of the stock, planted by a first run
+ *       of the copy and, in the one table the copy leaves empty
+ *       ({@code idempotency_key}), by an insert; after the run no planted row
+ *       is left in any table. A row is told by the transaction that wrote it
+ *       ({@code xmin}): the copy deletes and writes again, so a row it wrote
+ *       in an earlier run is gone and its successor carries the new
+ *       transaction, whatever its content. Shown red by a planted table that
+ *       holds a row of a tenant and that the copy does not empty.</li>
  * </ul>
  *
  * <p>Both tests read the catalogue and the file, never the script.
@@ -158,9 +170,33 @@ class CutoverRulesIT {
         assertThat(missing(declared, copiedColumns)).as("and every declared column is one of the "
             + "line").isEmpty();
 
+        MigrationHarness.Psql planting = CutoverStock.copy(harness, "rules_store",
+            "ON_ERROR_STOP=1", "actor=cutover-operator", CutoverStock.scopes(harness));
+        assertThat(planting.exitCode()).as("a first run plants rows: " + planting.stderr())
+            .isZero();
+        try (Connection migrator = CutoverStock.asMigrator(url)) {
+            for (UUID tenant : List.of(TENANT_A, TENANT_B)) {
+                CutoverStock.bind(migrator, tenant);
+                CutoverStock.exec(migrator, "INSERT INTO worklist.idempotency_key (tenant_id, "
+                    + "scope_id, idempotency_key, call_name, argument_digest, produced_view, "
+                    + "produced_number, first_seen_at) VALUES ('" + tenant + "', '" + tenant
+                    + "', 'planted', 'create', 'planted', 'item', 1, now())");
+            }
+        }
+        Map<String, Map<String, Set<String>>> planted = plantedRows(url);
+        assertThat(planted.keySet()).as("rows are planted in every table of the store line but "
+            + "Flyway's history").hasSize(32);
+        assertThat(planted.entrySet().stream()
+                .filter(table -> !table.getValue().keySet().equals(
+                    Set.of(TENANT_A.toString(), TENANT_B.toString())))
+                .map(Map.Entry::getKey).toList())
+            .as("each of them holds rows of both tenants of the stock").isEmpty();
+
         MigrationHarness.Psql run = CutoverStock.copy(harness, "rules_store", "ON_ERROR_STOP=1",
-            "actor=cutover-operator");
+            "actor=cutover-operator", CutoverStock.scopes(harness));
         assertThat(run.exitCode()).as("the copy ran: " + run.stderr()).isZero();
+        assertThat(remaining(url, planted)).as("and after the run no planted row is left in any "
+            + "table: the copy empties each for every tenant before it writes").isEmpty();
         Map<String, Long> counted = new LinkedHashMap<>();
         for (List<String> line : CutoverStock.report(run.stdout())) {
             if (line.get(1).equals(TENANT_A.toString()) && line.get(2).equals("table new")) {
@@ -195,6 +231,19 @@ class CutoverRulesIT {
             .containsExactly("planted_table");
         assertThat(missing(copiedColumns(url, tables), declared))
             .as("and a column planted on a copied table").containsExactly("item.planted_column");
+
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            CutoverStock.exec(admin, "INSERT INTO worklist.planted_table (tenant_id, scope_id) "
+                + "VALUES ('" + TENANT_A + "', '" + TENANT_A + "')");
+        }
+        Map<String, Map<String, Set<String>>> plantedAgain = plantedRows(url);
+        MigrationHarness.Psql again = CutoverStock.copy(harness, "rules_store", "ON_ERROR_STOP=1",
+            "actor=cutover-operator", CutoverStock.scopes(harness));
+        assertThat(again.exitCode()).as("the copy ran beside the planted table: "
+            + again.stderr()).isZero();
+        assertThat(remaining(url, plantedAgain))
+            .as("the red state: the planted table, which the copy does not empty, is the one "
+                + "whose planted row is left").containsExactly("planted_table");
     }
 
     // ------------------------------------------------------------------
@@ -259,6 +308,55 @@ class CutoverRulesIT {
             }
         }
         return columns;
+    }
+
+    /**
+     * Per table of the schema worklist but Flyway's history, per tenant of
+     * the stock, the transactions that wrote its rows, read as the
+     * administrative role from the catalogue and the tables.
+     */
+    private static Map<String, Map<String, Set<String>>> plantedRows(String url)
+            throws SQLException {
+        Map<String, Map<String, Set<String>>> planted = new TreeMap<>();
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            for (String table : CutoverStock.stockTables(admin, "worklist")) {
+                if (table.equals("flyway_schema_history")) {
+                    continue;
+                }
+                Map<String, Set<String>> perTenant = new TreeMap<>();
+                for (String row : CutoverStock.column(admin, "SELECT DISTINCT tenant_id || ' ' "
+                        + "|| xmin FROM worklist." + table + " WHERE tenant_id IN ('" + TENANT_A
+                        + "', '" + TENANT_B + "')")) {
+                    String[] fields = row.split(" ");
+                    perTenant.computeIfAbsent(fields[0], tenant -> new TreeSet<>()).add(fields[1]);
+                }
+                planted.put(table, perTenant);
+            }
+        }
+        return planted;
+    }
+
+    /** The tables that still hold a row one of the planted transactions wrote. */
+    private static List<String> remaining(String url, Map<String, Map<String, Set<String>>> planted)
+            throws SQLException {
+        List<String> tables = new ArrayList<>();
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            for (Map.Entry<String, Map<String, Set<String>>> table : planted.entrySet()) {
+                Set<String> transactions = new TreeSet<>();
+                table.getValue().values().forEach(transactions::addAll);
+                if (transactions.isEmpty()) {
+                    continue;
+                }
+                long left = Long.parseLong(CutoverStock.scalar(admin, "SELECT count(*) FROM "
+                    + "worklist." + table.getKey() + " WHERE tenant_id IN ('" + TENANT_A + "', '"
+                    + TENANT_B + "') AND xmin::text IN ('" + String.join("', '", transactions)
+                    + "')"));
+                if (left > 0) {
+                    tables.add(table.getKey());
+                }
+            }
+        }
+        return tables;
     }
 
     private static long rowsOf(String url, String table) throws SQLException {

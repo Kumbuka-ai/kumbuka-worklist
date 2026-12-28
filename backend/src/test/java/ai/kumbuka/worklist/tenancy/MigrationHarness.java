@@ -93,6 +93,18 @@ public final class MigrationHarness implements AutoCloseable {
         return new Psql(result.getExitCode(), result.getStdout(), result.getStderr());
     }
 
+    /**
+     * Writes a file into the database container and answers its path there,
+     * for a script that psql reads beside it (the file of the scope names of
+     * the copy). The client runs in the container, so that is where the file
+     * has to lie.
+     */
+    public String file(String content) {
+        String path = "/tmp/file-" + UUID.randomUUID() + ".tsv";
+        postgres.copyFileToContainer(Transferable.of(content), path);
+        return path;
+    }
+
     @Override
     public void close() {
         postgres.stop();

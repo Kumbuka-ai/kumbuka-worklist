@@ -61,8 +61,18 @@ import java.util.UUID;
  * everything the line knows up to V34, and {@link #stage} adds the cancelled
  * edges of V35 on top, and the cases of the copy ({@link #stageCopyCases}).
  * A further case is one more call in {@link #stage}. {@link #stageAll} adds
- * to each tenant a third scope that declares attributes and holds no item
- * ({@link #stageDeclarationsOnly}).
+ * to each scope with items the cases of the correction of the copy ({@link
+ * #stageCorrectionCases}), and to each tenant a third scope that declares
+ * attributes and holds no item ({@link #stageDeclarationsOnly}) and a fourth
+ * whose attribute type is a choice ({@link #stageChoiceType}); the stock of
+ * a service probe ({@link CutoverStoreResource}) is {@link #stage} alone.
+ *
+ * <h2>The names of the scopes</h2>
+ *
+ * The copy takes the name of every scope from a file (D15), which the
+ * platform's scope directory gives in a cut-over. Here {@link #SCOPES} names
+ * each scope {@link #stageAll} plants, and {@link #scopes} writes the file
+ * from it into the database container.
  *
  * <h2>The scripts</h2>
  *
@@ -118,6 +128,25 @@ public final class CutoverStock {
     /** Per tenant a third scope that declares attributes and holds no item. */
     static final UUID SCOPE_A3 = UUID.fromString("0000000a-0000-4000-8000-0000000000a3");
     static final UUID SCOPE_B3 = UUID.fromString("0000000b-0000-4000-8000-0000000000b3");
+
+    /** Per tenant a fourth scope, whose attribute type is a choice. */
+    static final UUID SCOPE_A4 = UUID.fromString("0000000a-0000-4000-8000-0000000000a4");
+    static final UUID SCOPE_B4 = UUID.fromString("0000000b-0000-4000-8000-0000000000b4");
+
+    /** A scope of the stock, its tenant and the name the platform gives it. */
+    record StockScope(UUID tenant, UUID scope, String name) {
+    }
+
+    /** Every scope {@link #stageAll} plants, with its name. */
+    static final List<StockScope> SCOPES = List.of(
+        new StockScope(TENANT_A, SCOPE_A1, "scope-a1"),
+        new StockScope(TENANT_A, SCOPE_A2, "scope-a2"),
+        new StockScope(TENANT_A, SCOPE_A3, "scope-a3"),
+        new StockScope(TENANT_A, SCOPE_A4, "scope-a4"),
+        new StockScope(TENANT_B, SCOPE_B1, "scope-b1"),
+        new StockScope(TENANT_B, SCOPE_B2, "scope-b2"),
+        new StockScope(TENANT_B, SCOPE_B3, "scope-b3"),
+        new StockScope(TENANT_B, SCOPE_B4, "scope-b4"));
 
     private CutoverStock() {
     }
@@ -307,6 +336,27 @@ public final class CutoverStock {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
         }
+    }
+
+    /**
+     * The file of the scope names of {@link #SCOPES}, as the copy reads it:
+     * one line per scope, tenant_id, scope_id and name separated by a tab.
+     */
+    static String scopesFile(List<StockScope> scopes) {
+        StringBuilder file = new StringBuilder();
+        for (StockScope scope : scopes) {
+            file.append(scope.tenant()).append('\t').append(scope.scope()).append('\t')
+                .append(scope.name()).append('\n');
+        }
+        return file.toString();
+    }
+
+    /**
+     * Writes the file of the scope names of the whole stock into the database
+     * container and answers the psql variable that names it.
+     */
+    static String scopes(MigrationHarness harness) {
+        return "scopes=" + harness.file(scopesFile(SCOPES));
     }
 
     /**
@@ -572,17 +622,37 @@ public final class CutoverStock {
     // -----------------------------------------------------------------------
 
     /**
-     * The whole stock: two tenants, two scopes each with items, and a third
-     * scope each that declares attributes and holds no item, as the migrator.
+     * The whole stock: two tenants, two scopes each with items and the cases
+     * of the correction of the copy, a third scope each that declares
+     * attributes and holds no item, and a fourth whose attribute type is a
+     * choice, as the migrator.
      */
     static void stageAll(String url) throws SQLException {
         try (Connection c = asMigrator(url)) {
-            stage(c, TENANT_A, SCOPE_A1, "a1");
-            stage(c, TENANT_A, SCOPE_A2, "a2");
+            stageCorrectionCases(stage(c, TENANT_A, SCOPE_A1, "a1"));
+            stageCorrectionCases(stage(c, TENANT_A, SCOPE_A2, "a2"));
             stageDeclarationsOnly(c, TENANT_A, SCOPE_A3);
-            stage(c, TENANT_B, SCOPE_B1, "b1");
-            stage(c, TENANT_B, SCOPE_B2, "b2");
+            stageChoiceType(c, TENANT_A, SCOPE_A4, SCOPE_A3, "a4");
+            stageCorrectionCases(stage(c, TENANT_B, SCOPE_B1, "b1"));
+            stageCorrectionCases(stage(c, TENANT_B, SCOPE_B2, "b2"));
             stageDeclarationsOnly(c, TENANT_B, SCOPE_B3);
+            stageChoiceType(c, TENANT_B, SCOPE_B4, SCOPE_B3, "b4");
+        }
+    }
+
+    /**
+     * Two spent idempotency keys in the first scope with items of each
+     * tenant, first seen 40 and 60 hours before they are written; for the
+     * count of the keys younger than 24 hours at the rename (D9, D16).
+     */
+    static void stageAgedKeys(String url) throws SQLException {
+        try (Connection c = asMigrator(url)) {
+            for (StockScope scope : List.of(SCOPES.get(0), SCOPES.get(4))) {
+                bind(c, scope.tenant());
+                Legacy l = new Legacy(c, scope.tenant(), scope.scope());
+                l.agedIdempotencyKey("aged-40-hours", 40);
+                l.agedIdempotencyKey("aged-60-hours", 60);
+            }
         }
     }
 
@@ -591,7 +661,7 @@ public final class CutoverStock {
      * {@link #stageBeforeV35}, and the cancelled edges of V35 (an ended
      * reference and an ended relation, with who ended them and why).
      */
-    static void stage(Connection c, UUID tenant, UUID scope, String tag) throws SQLException {
+    static Legacy stage(Connection c, UUID tenant, UUID scope, String tag) throws SQLException {
         Legacy l = stageBeforeV35(c, tenant, scope, tag);
         long ended = l.reference(2, 1, "superseded spec " + tag, "https://example.org/" + tag
             + "/old-spec", "withdrawn");
@@ -599,6 +669,7 @@ public final class CutoverStock {
         l.relation(2, 4, l.relationType("relates"), "withdrawn");
         l.endRelation(2, 4, l.relationType("relates"), "lead-" + tag, "no longer related");
         stageCopyCases(l, tag);
+        return l;
     }
 
     /** A key of the old grammar longer than the 63 characters of control_field.name. */
@@ -621,7 +692,7 @@ public final class CutoverStock {
      *               10 in progress with a type of 201 characters and a value
      *               outside the options of colour
      *   numbers     the high-water mark of item raised to 10
-     *   settings    an idempotency key spent an hour before the copy
+     *   settings    an idempotency key spent an hour before it is written
      * </pre>
      *
      * Items 1 to 6 carry no value of type.
@@ -669,6 +740,79 @@ public final class CutoverStock {
             .insert();
         l.raiseNumberSpace("item", 10);
         l.recentIdempotencyKey("recent-key-" + tag, "create", "recent-digest-" + tag, "item", 7);
+    }
+
+    /**
+     * The cases of the correction of the copy, on top of {@link #stage} in the
+     * same scope:
+     *
+     * <pre>
+     *   items  11 open, whose values are all refused: a colour outside the
+     *          options and a reference in no form of an address;
+     *          12 closed done, whose values are all refused: an effort that
+     *          is no number and a reference whose scope is no name;
+     *          13 open with an empty multi-choice and an empty text list and
+     *          a reference by number alone;
+     *          14 draft with an empty text list and a reference item/6
+     *   numbers the high-water mark of item raised to 14
+     * </pre>
+     */
+    static void stageCorrectionCases(Legacy l) throws SQLException {
+        long open = l.statusNamed("open");
+        long done = l.statusNamed("done");
+        long effort = l.attributeKeyed("effort");
+        long colour = l.attributeKeyed("colour");
+        long labels = l.attributeKeyed("labels");
+        long blocker = l.attributeKeyed("blocker_ref");
+        long notes = l.attributeKeyed("notes");
+
+        l.item(11, "An item with refused values only", "open", open, 1)
+            .attributes("{\"" + colour + "\": \"0\", \"" + blocker + "\": \"see item four\"}")
+            .insert();
+        l.item(12, "A closed item with refused values only", "closed", done, 1)
+            .closeDate("2026-11-18T10:00:00Z")
+            .attributes("{\"" + effort + "\": \"a lot\", \"" + blocker
+                + "\": \"worklist://Not_A_Label/item/3\"}").insert();
+        l.item(13, "An item with empty lists", "open", open, 2)
+            .attributes("{\"" + labels + "\": [], \"" + notes + "\": [], \"" + blocker
+                + "\": \"5\"}").insert();
+        l.item(14, "A draft with an empty list", "draft", open, 2)
+            .attributes("{\"" + notes + "\": [], \"" + blocker + "\": \"item/6\"}").insert();
+        l.raiseNumberSpace("item", 14);
+    }
+
+    /**
+     * A scope whose attribute type is a choice, with an option the copy
+     * carries and the three it does not:
+     *
+     * <pre>
+     *   statuses   open
+     *   workstreams 1 default
+     *   attributes type (choice)
+     *   options    task; one of 201 characters; epic and " epic", equal after
+     *              trimming; spike, which lies in the scope {@code foreign}
+     *   items      1 of type task; 2 of the option of 201 characters; 3 of
+     *              epic; 4 of spike; none holds another value
+     * </pre>
+     */
+    static void stageChoiceType(Connection c, UUID tenant, UUID scope, UUID foreign, String tag)
+            throws SQLException {
+        bind(c, tenant);
+        Legacy l = new Legacy(c, tenant, scope);
+        long open = l.status("open", 1, true, false, false, false, false, "declared");
+        l.workstream(1, "default", "The default workstream of " + tag, true, "declared");
+        long type = l.attribute("type", "Type", "choice", false, "declared");
+        long task = l.option(type, "task", 1, "declared");
+        long overlong = l.option(type, "p".repeat(201), 2, "declared");
+        long epic = l.option(type, "epic", 3, "declared");
+        l.option(type, " epic", 4, "declared");
+        long spike = new Legacy(c, tenant, foreign).option(type, "spike", 5, "declared");
+        int number = 1;
+        for (long option : List.of(task, overlong, epic, spike)) {
+            l.item(number, "An item of a chosen type of " + tag, "open", open, 1)
+                .attributes("{\"" + type + "\": \"" + option + "\"}").insert();
+            number++;
+        }
     }
 
     /**
@@ -1003,13 +1147,21 @@ public final class CutoverStock {
                 + "AND scope_id = ? AND view = ?", highWaterMark, tenant, scope, view);
         }
 
-        /** A spent key an hour old when it is written, so younger than 24 hours at the copy. */
+        /** A spent key an hour old when it is written, so younger than 24 hours at the rename. */
         void recentIdempotencyKey(String key, String call, String digest, String view, long number)
                 throws SQLException {
             write("INSERT INTO worklist.idempotency_key (tenant_id, scope_id, idempotency_key, "
                 + "call_name, argument_digest, produced_view, produced_number, first_seen_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, now() - interval '1 hour')",
                 key, call, digest, view, number);
+        }
+
+        /** A spent key first seen the given number of hours before it is written. */
+        void agedIdempotencyKey(String key, int hours) throws SQLException {
+            write("INSERT INTO worklist.idempotency_key (tenant_id, scope_id, idempotency_key, "
+                + "call_name, argument_digest, produced_view, produced_number, first_seen_at) "
+                + "VALUES (?, ?, ?, 'create', ?, 'item', 1, now() - make_interval(hours => ?))",
+                key, "digest-" + key, hours);
         }
 
         void idempotencyKey(String key, String call, String digest, String view, long number)

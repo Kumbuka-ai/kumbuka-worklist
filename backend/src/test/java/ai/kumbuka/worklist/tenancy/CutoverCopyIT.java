@@ -32,6 +32,10 @@ import static ai.kumbuka.worklist.tenancy.CutoverStock.REVERSE;
 import static ai.kumbuka.worklist.tenancy.CutoverStock.SCOPE_A1;
 import static ai.kumbuka.worklist.tenancy.CutoverStock.SCOPE_A2;
 import static ai.kumbuka.worklist.tenancy.CutoverStock.SCOPE_A3;
+import static ai.kumbuka.worklist.tenancy.CutoverStock.SCOPE_A4;
+import static ai.kumbuka.worklist.tenancy.CutoverStock.SCOPE_B1;
+import static ai.kumbuka.worklist.tenancy.CutoverStock.SCOPE_B3;
+import static ai.kumbuka.worklist.tenancy.CutoverStock.SCOPE_B4;
 import static ai.kumbuka.worklist.tenancy.CutoverStock.TENANT_A;
 import static ai.kumbuka.worklist.tenancy.CutoverStock.TENANT_B;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,9 +46,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * by the rename script under the superuser of the container, the store line
  * V1 to V8 built beside it, and the copy run once with psql as the migrator
  * ({@code CREATEROLE}, neither {@code SUPERUSER} nor {@code BYPASSRLS}), with
- * row level security forced on both schemas.
+ * row level security forced on both schemas, and with the file of the scope
+ * names of the stock ({@link CutoverStock#scopes}).
  *
  * <ul>
+ *   <li>R3 to R5 hold for tenant B as they hold for tenant A, each with
+ *       literals of its own.</li>
  *   <li>R1: every old item has exactly one new one with the same tenant,
  *       scope, number, title, description, phase, status word, milestone,
  *       workstream, parent, creator, contributors, priority, severity, close
@@ -80,6 +87,25 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       store under one tenant shows no row of the other; the migrator sees no
  *       row of the previous line without a bound tenant and still copied both
  *       tenants whole.</li>
+ *   <li>R12, second half (D15): a reference item/&lt;n&gt; or &lt;n&gt; becomes
+ *       worklist://&lt;name of the scope&gt;/item/&lt;n&gt;, by the name in the
+ *       file of the scope names, in an act and in a draft, and is counted
+ *       under D15; one that is an address already stays as it is; every other
+ *       is not carried and reported; the report names no scope name.</li>
+ *   <li>R14, second half (D16): the keys first seen less than 24 hours before
+ *       the rename are counted, not those of the 24 hours before the copy; on
+ *       a database of its own (see the case).</li>
+ *   <li>R15 (D14): an empty multi-choice or text list is carried as the empty
+ *       list, a list without element in the act and [] in the draft, and
+ *       counted under D14 empty list.</li>
+ *   <li>R16: a value of type that names an option the copy does not carry
+ *       gives no type: it is reported and the item comes to the type
+ *       item.</li>
+ *   <li>R17 (D6, D8): an item outside draft whose values in the stock are all
+ *       refused, open or closed, gets one act import, without a value, and
+ *       is bound to version 1 of its type.</li>
+ *   <li>The report opens with its head: when the run started, and its
+ *       actor.</li>
  * </ul>
  *
  * <p>Every expected value is a literal written here from the order and the
@@ -94,6 +120,9 @@ class CutoverCopyIT {
 
     private static final String DATABASE = "copy_stock";
     private static final String ACTOR = "cutover-operator";
+
+    /** How far the probe moves the time of the rename back (R14). */
+    private static final String RENAMED_EARLIER = "30 hours";
 
     private static MigrationHarness harness;
     private static String url;
@@ -113,7 +142,8 @@ class CutoverCopyIT {
         }
         CutoverStock.newLine(url);
         functionsBefore = functions();
-        firstRun = CutoverStock.copy(harness, DATABASE, "ON_ERROR_STOP=1", "actor=" + ACTOR);
+        firstRun = CutoverStock.copy(harness, DATABASE, "ON_ERROR_STOP=1", "actor=" + ACTOR,
+            CutoverStock.scopes(harness));
         report = CutoverStock.report(firstRun.stdout());
     }
 
@@ -143,8 +173,8 @@ class CutoverCopyIT {
         for (UUID tenant : List.of(TENANT_A, TENANT_B)) {
             List<String> old = rows(tenant, core.formatted(LEGACY, LEGACY));
             List<String> copied = rows(tenant, core.formatted(OLD_SCHEMA, OLD_SCHEMA));
-            assertThat(old).as("the stock holds ten items in each of the two scopes with items")
-                .hasSize(20);
+            assertThat(old).as("the stock holds fourteen items in each of the two scopes with "
+                + "items and four in the scope of a chosen type").hasSize(32);
             assertThat(copied).as("each old item of tenant " + tenant + " stands once in the new "
                 + "store with the same core").isEqualTo(old);
             assertThat(rows(tenant, "SELECT count(*) FROM worklist.item GROUP BY scope_id, number "
@@ -161,13 +191,13 @@ class CutoverCopyIT {
     void every_row_of_every_table_both_lines_carry_is_carried_by_its_rule_and_counted()
             throws SQLException {
         Map<String, Long> perTenant = new LinkedHashMap<>();
-        perTenant.put("item", 20L);
+        perTenant.put("item", 32L);
         perTenant.put("item_addendum", 4L);
         perTenant.put("item_criterion", 6L);
         perTenant.put("item_fulfilment", 6L);
         perTenant.put("item_reference", 4L);
         perTenant.put("item_relation", 6L);
-        perTenant.put("item_status", 10L);
+        perTenant.put("item_status", 11L);
         perTenant.put("item_tag", 6L);
         perTenant.put("iteration", 4L);
         perTenant.put("iteration_membership", 8L);
@@ -178,7 +208,7 @@ class CutoverCopyIT {
         perTenant.put("scope_usage", 6L);
         perTenant.put("selector", 10L);
         perTenant.put("view_preference", 2L);
-        perTenant.put("workstream", 6L);
+        perTenant.put("workstream", 7L);
 
         for (UUID tenant : List.of(TENANT_A, TENANT_B)) {
             for (Map.Entry<String, Long> table : perTenant.entrySet()) {
@@ -204,14 +234,15 @@ class CutoverCopyIT {
                 .as("the key spent an hour before, in each scope with items, is counted")
                 .isEqualTo(2L);
             assertThat(entry(tenant, "table old", "attribute_definition"))
-                .as("twelve definitions in each scope with items, two in the third")
-                .isEqualTo(26L);
+                .as("twelve definitions in each scope with items, two in the third, one in the "
+                    + "fourth").isEqualTo(27L);
             assertThat(entry(tenant, "table old", "attribute_option"))
-                .as("five options in each scope with items, two in the third").isEqualTo(12L);
+                .as("five options in each scope with items, two in the third, five in the "
+                    + "fourth").isEqualTo(17L);
             assertThat(entry(tenant, "rule", "D9 idempotency key not carried")).isEqualTo(4L);
         }
         assertThat(entry("run", "table new", "item")).as("the run sums both tenants")
-            .isEqualTo(40L);
+            .isEqualTo(64L);
         assertThat(entry("run", "tenants copied", "cutover_tenant")).isEqualTo(2L);
     }
 
@@ -251,34 +282,67 @@ class CutoverCopyIT {
             .containsExactly("bug colour: red@1, green@2", "bug labels: alpha@1, beta@2",
                 "item colour: red@1, green@2", "item labels: alpha@1, beta@2",
                 "story colour: red@1, green@2", "story labels: alpha@1, beta@2");
-        assertThat(rows(TENANT_A, "SELECT t.name || ' ' || a.sequence || ' ' || a.kind || ' ' "
-                + "|| a.actor_subject || ' ' || a.path || ' v' || v.version || ' ' "
-                + "|| coalesce(a.permission, '-') || ' ' || coalesce(a.authentication_level, '-') "
-                + "|| ' ' || coalesce(a.actor_owner_subject, '-') FROM worklist.item_type_act a "
-                + "JOIN worklist.item_type t ON t.id = a.item_type_id "
-                + "JOIN worklist.type_schema_version v ON v.id = a.definition_version_id "
-                + "WHERE a.scope_id = '" + SCOPE_A1 + "' ORDER BY 1"))
+        assertThat(rows(TENANT_A, TYPE_ACTS.formatted(SCOPE_A1)))
             .as("per type one act import by the actor on the path import, naming version 1, "
                 + "without permission and level")
             .containsExactly("bug 1 import cutover-operator import v1 - - -",
                 "item 1 import cutover-operator import v1 - - -",
                 "story 1 import cutover-operator import v1 - - -");
-        assertThat(rows(TENANT_A, "SELECT i.number || ' ' || t.name || ' ' "
-                + "|| coalesce('v' || v.version, 'unversioned') FROM worklist.item i "
-                + "JOIN worklist.item_type t ON t.id = i.item_type_id "
-                + "LEFT JOIN worklist.type_schema_version v ON v.id = i.type_schema_version_id "
-                + "WHERE i.scope_id = '" + SCOPE_A1 + "' ORDER BY i.number"))
+        assertThat(rows(TENANT_A, TYPED_ITEMS.formatted(SCOPE_A1)))
             .as("every item carries its type; the drafts no version, every other item version 1, "
                 + "the closed ones included")
             .containsExactly("1 item unversioned", "2 item v1", "3 item v1", "4 item v1",
                 "5 item v1", "6 item v1", "7 story unversioned", "8 bug v1", "9 item v1",
-                "10 item v1");
+                "10 item v1", "11 item v1", "12 item v1", "13 item v1", "14 item unversioned");
         assertThat(entry(TENANT_A, "rule", "D5 item type")).as("three types in a1 and a2, one "
-            + "in a3").isEqualTo(7L);
-        assertThat(entry(TENANT_A, "table new", "type_schema_version")).isEqualTo(7L);
-        assertThat(entry(TENANT_A, "table new", "item_type_act")).isEqualTo(7L);
+            + "in a3, two in a4").isEqualTo(9L);
+        assertThat(entry(TENANT_A, "table new", "type_schema_version")).isEqualTo(9L);
+        assertThat(entry(TENANT_A, "table new", "item_type_act")).isEqualTo(9L);
         assertThat(entry(TENANT_A, "rule", "D12 type taken as item"))
-            .as("the blank and the overlong type of a1 and a2").isEqualTo(4L);
+            .as("the blank and the overlong type of a1 and a2, and the three refused options of "
+                + "a4").isEqualTo(7L);
+
+        String fieldsOfB = "blocker_ref:ref:one:optional:-, colour:choice:one:optional:colour, "
+            + "due:date:one:optional:-, effort:number:one:optional:-, "
+            + "labels:choice:many:optional:labels, legacy:text:one:optional:-, "
+            + "notes:text:many:optional:-, summary:text:one:optional:-, "
+            + "urgent:boolean:one:optional:-";
+        assertThat(rows(TENANT_B, schemaOf(SCOPE_B1)))
+            .as("scope b1 of tenant B: the types story, bug and item, each version 1, active, "
+                + "seed, with the same fields")
+            .containsExactly(
+                "bug v1 active seed | " + fieldsOfB,
+                "item v1 active seed | " + fieldsOfB,
+                "story v1 active seed | " + fieldsOfB);
+        assertThat(rows(TENANT_B, schemaOf(SCOPE_B3)))
+            .as("scope b3 declares two attributes and holds no item: the type item")
+            .containsExactly("item v1 active seed | size:choice:one:optional:size, "
+                + "summary:text:one:optional:-");
+        assertThat(rows(TENANT_B, "SELECT t.name || ' ' || e.name || ': ' || string_agg(ev.value "
+                + "|| '@' || ev.ordinal, ', ' ORDER BY ev.ordinal) FROM worklist.enumeration e "
+                + "JOIN worklist.type_schema_version v ON v.id = e.definition_version_id "
+                + "JOIN worklist.item_type t ON t.id = v.item_type_id "
+                + "JOIN worklist.enumeration_value ev ON ev.enumeration_id = e.id "
+                + "WHERE e.scope_id = '" + SCOPE_B1 + "' GROUP BY t.name, e.name ORDER BY 1"))
+            .as("the enumerations of b1")
+            .containsExactly("bug colour: red@1, green@2", "bug labels: alpha@1, beta@2",
+                "item colour: red@1, green@2", "item labels: alpha@1, beta@2",
+                "story colour: red@1, green@2", "story labels: alpha@1, beta@2");
+        assertThat(rows(TENANT_B, TYPE_ACTS.formatted(SCOPE_B1)))
+            .as("per type of b1 one act import naming version 1")
+            .containsExactly("bug 1 import cutover-operator import v1 - - -",
+                "item 1 import cutover-operator import v1 - - -",
+                "story 1 import cutover-operator import v1 - - -");
+        assertThat(rows(TENANT_B, TYPED_ITEMS.formatted(SCOPE_B1)))
+            .as("every item of b1 carries its type, the drafts no version")
+            .containsExactly("1 item unversioned", "2 item v1", "3 item v1", "4 item v1",
+                "5 item v1", "6 item v1", "7 story unversioned", "8 bug v1", "9 item v1",
+                "10 item v1", "11 item v1", "12 item v1", "13 item v1", "14 item unversioned");
+        assertThat(entry(TENANT_B, "rule", "D5 item type")).as("the same nine types in B")
+            .isEqualTo(9L);
+        assertThat(entry(TENANT_B, "table new", "type_schema_version")).isEqualTo(9L);
+        assertThat(entry(TENANT_B, "table new", "item_type_act")).isEqualTo(9L);
+        assertThat(entry(TENANT_B, "rule", "D12 type taken as item")).isEqualTo(7L);
     }
 
     // ------------------------------------------------------------------
@@ -288,23 +352,23 @@ class CutoverCopyIT {
     @Test
     void the_values_go_to_one_import_act_per_item_and_a_draft_keeps_them_in_its_workspace()
             throws SQLException {
-        assertThat(rows(TENANT_A, "SELECT i.number || ' ' || a.kind || ' ' || a.path || ' ' "
-                + "|| a.actor_subject || ' ' || coalesce(a.permission, '-') || ' ' "
-                + "|| coalesce(a.authentication_level, '-') || ' ' "
-                + "|| coalesce(a.actor_owner_subject, '-') FROM worklist.item_act a "
-                + "JOIN worklist.item i ON i.id = a.item_id "
-                + "WHERE a.scope_id = '" + SCOPE_A1 + "' ORDER BY i.number"))
-            .as("one act import per item outside draft with a carried value, the closed item 8 "
-                + "included; none for the drafts 1 and 7 and for 3, 4 and 5 without values")
+        assertThat(rows(TENANT_A, ITEM_ACTS.formatted(SCOPE_A1)))
+            .as("one act import per item outside draft that holds a value of a carried "
+                + "definition, the closed items 8 and 12 included; none for the drafts 1, 7 and "
+                + "14 and for 3, 4 and 5 without values")
             .containsExactly("2 import import cutover-operator - - -",
                 "6 import import cutover-operator - - -",
                 "8 import import cutover-operator - - -",
                 "9 import import cutover-operator - - -",
-                "10 import import cutover-operator - - -");
+                "10 import import cutover-operator - - -",
+                "11 import import cutover-operator - - -",
+                "12 import import cutover-operator - - -",
+                "13 import import cutover-operator - - -");
         assertThat(rows(TENANT_A, VALUES.formatted(SCOPE_A1)))
             .as("the carried values of a1 in the acts: multi_choice as choice many without the "
                 + "duplicate, text_list as text many in its order, item_reference as ref")
             .containsExactly(
+                "2 blocker_ref = worklist://scope-a1/item/4",
                 "2 colour = red",
                 "2 due = 2026-11-30",
                 "2 effort = 3.5",
@@ -319,11 +383,13 @@ class CutoverCopyIT {
                 "8 labels = [alpha, beta]",
                 "8 summary = A closed summary of a1",
                 "9 urgent = false",
-                "10 summary = An overlong summary of a1");
+                "10 summary = An overlong summary of a1",
+                "13 blocker_ref = worklist://scope-a1/item/5");
         assertThat(rows(TENANT_A, PROJECTED.formatted(SCOPE_A1)))
             .as("the projection of each value not marked many, with the number, type and field "
                 + "of its item and the place of a choice")
             .containsExactly(
+                "2 item blocker_ref = worklist://scope-a1/item/4",
                 "2 item colour = red #1",
                 "2 item due = 2026-11-30",
                 "2 item effort = 3.5",
@@ -335,7 +401,8 @@ class CutoverCopyIT {
                 "8 bug effort = 2",
                 "8 bug summary = A closed summary of a1",
                 "9 item urgent = false",
-                "10 item summary = An overlong summary of a1");
+                "10 item summary = An overlong summary of a1",
+                "13 item blocker_ref = worklist://scope-a1/item/5");
         assertThat(rows(TENANT_A, MEMBERS.formatted(SCOPE_A1)))
             .as("and of each element of a list")
             .containsExactly(
@@ -346,16 +413,83 @@ class CutoverCopyIT {
                 "2 item notes 2 = first",
                 "8 bug labels 0 = alpha",
                 "8 bug labels 1 = beta");
-        assertThat(rows(TENANT_A, "SELECT i.number || ' ' || d.document::text "
-                + "FROM worklist.item_draft_fields d JOIN worklist.item i ON i.id = d.item_id "
-                + "WHERE d.scope_id = '" + SCOPE_A1 + "' ORDER BY i.number"))
-            .as("the draft 7 keeps its values by field name in its workspace, without type")
+        assertThat(rows(TENANT_A, DRAFTS.formatted(SCOPE_A1)))
+            .as("the drafts 7 and 14 keep their values by field name in their workspace, "
+                + "without type")
             .containsExactly("7 {\"notes\": [\"draft note\"], \"colour\": \"red\", "
-                + "\"labels\": [\"beta\"], \"summary\": \"A draft summary of a1\"}");
-        assertThat(entry(TENANT_A, "rule", "D6 item act")).as("five acts in a1 and in a2")
-            .isEqualTo(10L);
-        assertThat(entry(TENANT_A, "rule", "D7 draft")).isEqualTo(2L);
-        assertThat(entry(TENANT_A, "rule", "D8 closed with act")).isEqualTo(2L);
+                    + "\"labels\": [\"beta\"], \"summary\": \"A draft summary of a1\"}",
+                "14 {\"notes\": [], \"blocker_ref\": \"worklist://scope-a1/item/6\"}");
+        assertThat(entry(TENANT_A, "rule", "D6 item act")).as("eight acts in a1 and in a2")
+            .isEqualTo(16L);
+        assertThat(entry(TENANT_A, "rule", "D7 draft")).isEqualTo(4L);
+        assertThat(entry(TENANT_A, "rule", "D8 closed with act")).isEqualTo(4L);
+
+        assertThat(rows(TENANT_B, ITEM_ACTS.formatted(SCOPE_B1)))
+            .as("in b1 of tenant B the same acts import, the closed items 8 and 12 included")
+            .containsExactly("2 import import cutover-operator - - -",
+                "6 import import cutover-operator - - -",
+                "8 import import cutover-operator - - -",
+                "9 import import cutover-operator - - -",
+                "10 import import cutover-operator - - -",
+                "11 import import cutover-operator - - -",
+                "12 import import cutover-operator - - -",
+                "13 import import cutover-operator - - -");
+        assertThat(rows(TENANT_B, VALUES.formatted(SCOPE_B1)))
+            .as("the carried values of b1 in the acts")
+            .containsExactly(
+                "2 blocker_ref = worklist://scope-b1/item/4",
+                "2 colour = red",
+                "2 due = 2026-11-30",
+                "2 effort = 3.5",
+                "2 labels = [alpha, beta]",
+                "2 notes = [first, second, first]",
+                "2 summary = A summary of b1",
+                "2 urgent = true",
+                "6 legacy = a kept value",
+                "8 blocker_ref = worklist://b1/item/2",
+                "8 colour = green",
+                "8 effort = 2",
+                "8 labels = [alpha, beta]",
+                "8 summary = A closed summary of b1",
+                "9 urgent = false",
+                "10 summary = An overlong summary of b1",
+                "13 blocker_ref = worklist://scope-b1/item/5");
+        assertThat(rows(TENANT_B, PROJECTED.formatted(SCOPE_B1)))
+            .as("their projections")
+            .containsExactly(
+                "2 item blocker_ref = worklist://scope-b1/item/4",
+                "2 item colour = red #1",
+                "2 item due = 2026-11-30",
+                "2 item effort = 3.5",
+                "2 item summary = A summary of b1",
+                "2 item urgent = true",
+                "6 item legacy = a kept value",
+                "8 bug blocker_ref = worklist://b1/item/2",
+                "8 bug colour = green #2",
+                "8 bug effort = 2",
+                "8 bug summary = A closed summary of b1",
+                "9 item urgent = false",
+                "10 item summary = An overlong summary of b1",
+                "13 item blocker_ref = worklist://scope-b1/item/5");
+        assertThat(rows(TENANT_B, MEMBERS.formatted(SCOPE_B1)))
+            .as("and the elements of the lists of b1")
+            .containsExactly(
+                "2 item labels 0 = alpha",
+                "2 item labels 1 = beta",
+                "2 item notes 0 = first",
+                "2 item notes 1 = second",
+                "2 item notes 2 = first",
+                "8 bug labels 0 = alpha",
+                "8 bug labels 1 = beta");
+        assertThat(rows(TENANT_B, DRAFTS.formatted(SCOPE_B1)))
+            .as("the drafts 7 and 14 of b1 in their workspace")
+            .containsExactly("7 {\"notes\": [\"draft note\"], \"colour\": \"red\", "
+                    + "\"labels\": [\"beta\"], \"summary\": \"A draft summary of b1\"}",
+                "14 {\"notes\": [], \"blocker_ref\": \"worklist://scope-b1/item/6\"}");
+        assertThat(entry(TENANT_B, "rule", "D6 item act")).as("eight acts in b1 and in b2")
+            .isEqualTo(16L);
+        assertThat(entry(TENANT_B, "rule", "D7 draft")).isEqualTo(4L);
+        assertThat(entry(TENANT_B, "rule", "D8 closed with act")).isEqualTo(4L);
     }
 
     // ------------------------------------------------------------------
@@ -366,20 +500,19 @@ class CutoverCopyIT {
     void every_value_not_carried_is_absent_and_reported_by_address_and_surrogate_key()
             throws SQLException {
         String a1 = "worklist://" + SCOPE_A1 + "/item/";
-        long blocker = definition(SCOPE_A1, "blocker_ref");
-        long labels = definition(SCOPE_A1, "labels");
-        long colour = definition(SCOPE_A1, "colour");
-        long type = definition(SCOPE_A1, "type");
-        long longKey = definition(SCOPE_A1,
+        long blocker = definition(TENANT_A, SCOPE_A1, "blocker_ref");
+        long labels = definition(TENANT_A, SCOPE_A1, "labels");
+        long colour = definition(TENANT_A, SCOPE_A1, "colour");
+        long effort = definition(TENANT_A, SCOPE_A1, "effort");
+        long type = definition(TENANT_A, SCOPE_A1, "type");
+        long longKey = definition(TENANT_A, SCOPE_A1,
             "an_attribute_key_that_is_longer_than_the_sixty_three_characters_of_a_field");
-        long legacy = definition(SCOPE_A1, "legacy");
-        long retired = definition(SCOPE_A1, "retired");
-        long green = option(colour, "green");
-        long longOption = option(colour, "o".repeat(201));
+        long legacy = definition(TENANT_A, SCOPE_A1, "legacy");
+        long retired = definition(TENANT_A, SCOPE_A1, "retired");
+        long green = option(TENANT_A, colour, "green");
+        long longOption = option(TENANT_A, colour, "o".repeat(201));
 
-        assertThat(entries(TENANT_A).stream()
-                .filter(e -> e.get(2).startsWith("refused value ") && e.get(3).startsWith(a1))
-                .map(e -> e.get(2) + " | " + e.get(3) + " | " + e.get(4)).sorted().toList())
+        assertThat(refusedValues(TENANT_A, a1))
             .as("each refused value of a1 by item address and the surrogate key of its old "
                 + "definition")
             .containsExactly(
@@ -387,16 +520,33 @@ class CutoverCopyIT {
                 "refused value key outside grammar | " + a1 + "8 definition " + longKey + " | 1",
                 "refused value no definition | " + a1 + "8 definition none | 1",
                 "refused value not an option | " + a1 + "10 definition " + colour + " | 1",
+                "refused value not an option | " + a1 + "11 definition " + colour + " | 1",
+                "refused value not of its type | " + a1 + "12 definition " + effort + " | 1",
                 "refused value option over 200 | " + a1 + "9 definition " + colour + " | 1",
-                "refused value ref not an address | " + a1 + "2 definition " + blocker + " | 1",
+                "refused value ref not an address | " + a1 + "11 definition " + blocker + " | 1",
+                "refused value ref not an address | " + a1 + "12 definition " + blocker + " | 1",
                 "refused value type blank | " + a1 + "9 definition " + type + " | 1",
                 "refused value type over 200 | " + a1 + "10 definition " + type + " | 1");
-        for (String reason : List.of("duplicate", "key outside grammar", "no definition",
-                "not an option", "option over 200", "ref not an address", "type blank",
-                "type over 200")) {
-            assertThat(entry(TENANT_A, "refusals", reason))
-                .as("the reason " + reason + " counted once in a1 and once in a2").isEqualTo(2L);
+        Map<String, Long> reasons = new LinkedHashMap<>();
+        reasons.put("duplicate", 2L);
+        reasons.put("key outside grammar", 2L);
+        reasons.put("no definition", 2L);
+        reasons.put("not an option", 4L);
+        reasons.put("not of its type", 2L);
+        reasons.put("option over 200", 2L);
+        reasons.put("ref not an address", 4L);
+        reasons.put("type blank", 2L);
+        reasons.put("type over 200", 2L);
+        reasons.put("type option over 200", 1L);
+        reasons.put("type option name repeated", 1L);
+        reasons.put("type option of another scope", 1L);
+        for (Map.Entry<String, Long> reason : reasons.entrySet()) {
+            assertThat(entry(TENANT_A, "refusals", reason.getKey()))
+                .as("the reason " + reason.getKey() + " counted over a1, a2 and a4")
+                .isEqualTo(reason.getValue());
         }
+        assertThat(entries(TENANT_A).stream().filter(e -> e.get(2).equals("refusals")))
+            .as("and no other reason").hasSize(reasons.size());
         assertThat(entry(TENANT_A, "withdrawn definition carried", "definition " + legacy))
             .as("the withdrawn definition with a value, carried, with its one value")
             .isEqualTo(1L);
@@ -409,18 +559,81 @@ class CutoverCopyIT {
         assertThat(entry(TENANT_A, "option not carried option over 200",
                 "definition " + colour + " option " + longOption)).isEqualTo(1L);
 
-        assertThat(rows(TENANT_A, "SELECT count(*) FROM worklist.field_value WHERE text_value "
-                + "IN ('a value under a long key', 'a value of no definition', 'item/4')"))
-            .as("no refused value stands in the store").containsExactly("0");
-        assertThat(rows(TENANT_A, "SELECT count(*) FROM worklist.enumeration_value "
-                + "WHERE char_length(value) > 200"))
-            .as("nor the option of 201 characters").containsExactly("0");
-        assertThat(rows(TENANT_A, "SELECT count(*) FROM worklist.item_type "
-                + "WHERE btrim(name) = '' OR char_length(name) > 200"))
-            .as("nor a type of blanks or over 200 characters").containsExactly("0");
-        assertThat(rows(TENANT_A, "SELECT count(*) FROM worklist.control_field "
-                + "WHERE name IN ('type', 'retired') OR char_length(name) > 63"))
-            .as("nor a field type, retired or the long key").containsExactly("0");
+        for (UUID tenant : List.of(TENANT_A, TENANT_B)) {
+            assertThat(rows(tenant, "SELECT count(*) FROM worklist.field_value WHERE text_value "
+                    + "IN ('a value under a long key', 'a value of no definition', 'item/4', '5', "
+                    + "'see item four', 'worklist://Not_A_Label/item/3')"))
+                .as("no refused value stands in the store of " + tenant).containsExactly("0");
+            assertThat(rows(tenant, "SELECT count(*) FROM worklist.enumeration_value "
+                    + "WHERE char_length(value) > 200"))
+                .as("nor the option of 201 characters").containsExactly("0");
+            assertThat(rows(tenant, "SELECT count(*) FROM worklist.item_type "
+                    + "WHERE btrim(name) = '' OR char_length(name) > 200"))
+                .as("nor a type of blanks or over 200 characters").containsExactly("0");
+            assertThat(rows(tenant, "SELECT count(*) FROM worklist.control_field "
+                    + "WHERE name IN ('type', 'retired') OR char_length(name) > 63"))
+                .as("nor a field type, retired or the long key").containsExactly("0");
+        }
+
+        String b1 = "worklist://" + SCOPE_B1 + "/item/";
+        long blockerOfB = definition(TENANT_B, SCOPE_B1, "blocker_ref");
+        long labelsOfB = definition(TENANT_B, SCOPE_B1, "labels");
+        long colourOfB = definition(TENANT_B, SCOPE_B1, "colour");
+        long effortOfB = definition(TENANT_B, SCOPE_B1, "effort");
+        long typeOfB = definition(TENANT_B, SCOPE_B1, "type");
+        long longKeyOfB = definition(TENANT_B, SCOPE_B1,
+            "an_attribute_key_that_is_longer_than_the_sixty_three_characters_of_a_field");
+        long legacyOfB = definition(TENANT_B, SCOPE_B1, "legacy");
+        long retiredOfB = definition(TENANT_B, SCOPE_B1, "retired");
+        long greenOfB = option(TENANT_B, colourOfB, "green");
+        long longOptionOfB = option(TENANT_B, colourOfB, "o".repeat(201));
+        assertThat(refusedValues(TENANT_B, b1))
+            .as("each refused value of b1 of tenant B by item address and surrogate key")
+            .containsExactly(
+                "refused value duplicate | " + b1 + "8 definition " + labelsOfB + " | 1",
+                "refused value key outside grammar | " + b1 + "8 definition " + longKeyOfB
+                    + " | 1",
+                "refused value no definition | " + b1 + "8 definition none | 1",
+                "refused value not an option | " + b1 + "10 definition " + colourOfB + " | 1",
+                "refused value not an option | " + b1 + "11 definition " + colourOfB + " | 1",
+                "refused value not of its type | " + b1 + "12 definition " + effortOfB + " | 1",
+                "refused value option over 200 | " + b1 + "9 definition " + colourOfB + " | 1",
+                "refused value ref not an address | " + b1 + "11 definition " + blockerOfB
+                    + " | 1",
+                "refused value ref not an address | " + b1 + "12 definition " + blockerOfB
+                    + " | 1",
+                "refused value type blank | " + b1 + "9 definition " + typeOfB + " | 1",
+                "refused value type over 200 | " + b1 + "10 definition " + typeOfB + " | 1");
+        Map<String, Long> reasonsOfB = new LinkedHashMap<>();
+        reasonsOfB.put("duplicate", 2L);
+        reasonsOfB.put("key outside grammar", 2L);
+        reasonsOfB.put("no definition", 2L);
+        reasonsOfB.put("not an option", 4L);
+        reasonsOfB.put("not of its type", 2L);
+        reasonsOfB.put("option over 200", 2L);
+        reasonsOfB.put("ref not an address", 4L);
+        reasonsOfB.put("type blank", 2L);
+        reasonsOfB.put("type over 200", 2L);
+        reasonsOfB.put("type option over 200", 1L);
+        reasonsOfB.put("type option name repeated", 1L);
+        reasonsOfB.put("type option of another scope", 1L);
+        for (Map.Entry<String, Long> reason : reasonsOfB.entrySet()) {
+            assertThat(entry(TENANT_B, "refusals", reason.getKey()))
+                .as("the reason " + reason.getKey() + " counted over b1, b2 and b4")
+                .isEqualTo(reason.getValue());
+        }
+        assertThat(entries(TENANT_B).stream().filter(e -> e.get(2).equals("refusals")))
+            .as("and no other reason in B").hasSize(reasonsOfB.size());
+        assertThat(entry(TENANT_B, "withdrawn definition carried", "definition " + legacyOfB))
+            .isEqualTo(1L);
+        assertThat(entry(TENANT_B, "withdrawn definition not carried", "definition " + retiredOfB))
+            .isZero();
+        assertThat(entry(TENANT_B, "definition not carried key outside grammar",
+                "definition " + longKeyOfB)).isEqualTo(1L);
+        assertThat(entry(TENANT_B, "withdrawn option carried",
+                "definition " + colourOfB + " option " + greenOfB)).isEqualTo(1L);
+        assertThat(entry(TENANT_B, "option not carried option over 200",
+                "definition " + colourOfB + " option " + longOptionOfB)).isEqualTo(1L);
 
         List<String> words = new ArrayList<>();
         for (List<String> line : report) {
@@ -435,14 +648,235 @@ class CutoverCopyIT {
                 "An open item of a1", "A closed item with values of b2", "The goal of a1",
                 "The first criterion of a1", "An addendum to the open item of a1",
                 "an_attribute_key_that_is_longer_than_the_sixty_three_characters_of_a_field",
-                "o".repeat(201), "t".repeat(201), "worklist://a1/item/2")) {
-            assertThat(text).as("the report holds no title, text, value or key: " + literal)
-                .doesNotContain(literal);
+                "o".repeat(201), "t".repeat(201), "p".repeat(201), "worklist://a1/item/2",
+                "A summary of b1", "A closed summary of b1", "An open item of b1",
+                "see item four", "Not_A_Label", "An item with refused values only",
+                "An item of a chosen type of a4", "scope-a1", "scope-b1", "scope-a4")) {
+            assertThat(text).as("the report holds no title, text, value, key or scope name: "
+                + literal).doesNotContain(literal);
         }
         assertThat(words).as("nor any attribute key, option name or single-word value")
             .doesNotContain("summary", "effort", "due", "urgent", "colour", "labels",
                 "blocker_ref", "notes", "legacy", "retired", "red", "green", "alpha", "beta",
-                "small", "large", "first", "second", "story", "bug");
+                "small", "large", "first", "second", "story", "bug", "task", "epic", "spike");
+    }
+
+    /** The refused values of the report of a tenant whose address begins as given. */
+    private static List<String> refusedValues(UUID tenant, String address) {
+        return entries(tenant).stream()
+            .filter(e -> e.get(2).startsWith("refused value ") && e.get(3).startsWith(address))
+            .map(e -> e.get(2) + " | " + e.get(3) + " | " + e.get(4)).sorted().toList();
+    }
+
+    // ------------------------------------------------------------------
+    // R12, second half
+    // ------------------------------------------------------------------
+
+    @Test
+    void a_short_reference_becomes_the_address_in_the_scope_of_its_item_and_others_stay_or_are_reported()
+            throws SQLException {
+        assertThat(rows(TENANT_A, REFS.formatted(SCOPE_A1)))
+            .as("in the acts of a1: item/4 and 5 become addresses by the name scope-a1, the "
+                + "address of item 8 stays as it stands")
+            .containsExactly("2 worklist://scope-a1/item/4", "8 worklist://a1/item/2",
+                "13 worklist://scope-a1/item/5");
+        assertThat(rows(TENANT_A, DRAFT_REFS.formatted(SCOPE_A1)))
+            .as("and in the draft 14: item/6 becomes the address")
+            .containsExactly("14 worklist://scope-a1/item/6");
+        assertThat(rows(TENANT_B, REFS.formatted(SCOPE_B1)))
+            .as("in the acts of b1 of tenant B, by the name scope-b1")
+            .containsExactly("2 worklist://scope-b1/item/4", "8 worklist://b1/item/2",
+                "13 worklist://scope-b1/item/5");
+        assertThat(rows(TENANT_B, DRAFT_REFS.formatted(SCOPE_B1)))
+            .as("and in its draft 14")
+            .containsExactly("14 worklist://scope-b1/item/6");
+        for (UUID tenant : List.of(TENANT_A, TENANT_B)) {
+            assertThat(entry(tenant, "rule", "D15"))
+                .as("three references made whole in each scope with items of " + tenant)
+                .isEqualTo(6L);
+            assertThat(entry(tenant, "rule", "D14 item_reference"))
+                .as("and four references carried there, the address of item 8 with them")
+                .isEqualTo(8L);
+            assertThat(entry(tenant, "refusals", "ref not an address"))
+                .as("the reference in no form of an address and the one whose scope is no name, "
+                    + "in each scope with items, are not carried").isEqualTo(4L);
+        }
+        assertThat(refusedValues(TENANT_A, "worklist://" + SCOPE_A1 + "/item/").stream()
+                .filter(line -> line.startsWith("refused value ref not an address")).toList())
+            .as("they stand in the report by item address and definition, items 11 and 12")
+            .containsExactly(
+                "refused value ref not an address | worklist://" + SCOPE_A1 + "/item/11 definition "
+                    + definition(TENANT_A, SCOPE_A1, "blocker_ref") + " | 1",
+                "refused value ref not an address | worklist://" + SCOPE_A1 + "/item/12 definition "
+                    + definition(TENANT_A, SCOPE_A1, "blocker_ref") + " | 1");
+        for (String name : List.of("scope-a1", "scope-a2", "scope-a3", "scope-a4", "scope-b1",
+                "scope-b2", "scope-b3", "scope-b4")) {
+            assertThat(firstRun.stdout()).as("the report names no scope by its name: " + name)
+                .doesNotContain(name);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // R14, second half
+    // ------------------------------------------------------------------
+
+    /**
+     * The count of the idempotency keys starts from the time of the rename
+     * (D16), and a probe cannot wait the more than 24 hours that have to lie
+     * between rename and copy for a key to be counted by the one and not by
+     * the other. So the probe moves the time of the rename 30 hours back
+     * instead, as the administrative role, the owner of the table, with the
+     * trigger that keeps {@code renamed_at} switched off for that one update
+     * and on again: the trigger binds every role, its owner included, and only
+     * its owner may switch it off. That the trigger refuses every change of
+     * {@code renamed_at} is shown by {@code CutoverRenameIT}; here it is the
+     * count. On a database of its own, so the moved time touches no other
+     * case.
+     */
+    @Test
+    void the_keys_younger_than_24_hours_are_counted_from_the_rename_not_from_the_copy()
+            throws SQLException {
+        String aged = CutoverStock.legacyLine(harness, "copy_aged_keys", null);
+        CutoverStock.stageAll(aged);
+        CutoverStock.stageAgedKeys(aged);
+        try (Connection admin = CutoverStock.asAdmin(harness, aged)) {
+            assertThat(CutoverStock.outcome(admin, RENAME)).as("the rename ran")
+                .isEqualTo(NOT_REFUSED);
+            CutoverStock.exec(admin, "ALTER TABLE worklist_cutover.cutover "
+                + "DISABLE TRIGGER cutover_opens_once");
+            CutoverStock.exec(admin, "UPDATE worklist_cutover.cutover "
+                + "SET renamed_at = renamed_at - interval '" + RENAMED_EARLIER + "'");
+            CutoverStock.exec(admin, "ALTER TABLE worklist_cutover.cutover "
+                + "ENABLE TRIGGER cutover_opens_once");
+        }
+        CutoverStock.newLine(aged);
+        MigrationHarness.Psql run = CutoverStock.copy(harness, "copy_aged_keys", "ON_ERROR_STOP=1",
+            "actor=" + ACTOR, CutoverStock.scopes(harness));
+        assertThat(run.exitCode()).as("the copy ran: " + run.stderr()).isZero();
+        try (Connection migrator = CutoverStock.asMigrator(aged)) {
+            assertThat(CutoverStock.scalar(migrator, "SELECT now() - renamed_at > interval '"
+                    + RENAMED_EARLIER + "' FROM worklist_cutover.cutover"))
+                .as("the rename lies more than 30 hours before the copy").isEqualTo("t");
+        }
+        List<List<String>> lines = CutoverStock.report(run.stdout());
+        for (UUID tenant : List.of(TENANT_A, TENANT_B)) {
+            assertThat(lines.stream().filter(line -> line.get(1).equals(tenant.toString())
+                        && line.get(2).equals("idempotency key younger than 24 hours"))
+                    .map(line -> line.get(3) + " " + line.get(4)).toList())
+                .as("counted for " + tenant + ": the keys spent an hour before they were written, "
+                    + "in the two scopes with items, and the one of 40 hours, which lies less "
+                    + "than 24 hours before the rename and more than 24 hours before the copy; "
+                    + "not the one of 60 hours, nor the one of October")
+                .containsExactly("idempotency_key 3");
+            assertThat(lines.stream().filter(line -> line.get(1).equals(tenant.toString())
+                        && line.get(2).equals("table old") && line.get(3).equals("idempotency_key"))
+                    .map(line -> line.get(4)).toList())
+                .as("of six spent keys of " + tenant).containsExactly("6");
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // R15
+    // ------------------------------------------------------------------
+
+    @Test
+    void an_empty_list_is_carried_as_the_empty_list_in_the_act_and_in_the_draft()
+            throws SQLException {
+        assertThat(rows(TENANT_A, EMPTY_LISTS.formatted(SCOPE_A1)))
+            .as("item 13 of a1: its act writes the empty multi-choice and the empty text list, "
+                + "each a list without element and without projection")
+            .containsExactly("13 labels choice many elements 0 members 0",
+                "13 notes text many elements 0 members 0");
+        assertThat(rows(TENANT_A, DRAFT_NOTES.formatted(SCOPE_A1)))
+            .as("the draft 14 of a1 keeps its empty text list as []")
+            .containsExactly("14 []");
+        assertThat(rows(TENANT_B, EMPTY_LISTS.formatted(SCOPE_B1)))
+            .as("and so in b1 of tenant B")
+            .containsExactly("13 labels choice many elements 0 members 0",
+                "13 notes text many elements 0 members 0");
+        assertThat(rows(TENANT_B, DRAFT_NOTES.formatted(SCOPE_B1)))
+            .containsExactly("14 []");
+        for (UUID tenant : List.of(TENANT_A, TENANT_B)) {
+            assertThat(entry(tenant, "rule", "D14 empty list"))
+                .as("three empty lists in each scope with items of " + tenant).isEqualTo(6L);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // R16
+    // ------------------------------------------------------------------
+
+    @Test
+    void a_type_that_names_a_refused_option_gives_no_type_and_is_reported() throws SQLException {
+        String a4 = "worklist://" + SCOPE_A4 + "/item/";
+        long type = definition(TENANT_A, SCOPE_A4, "type");
+        assertThat(rows(TENANT_A, VERSIONS.formatted(SCOPE_A4)))
+            .as("a4: the type task its carried option names, and item; no control field")
+            .containsExactly("item v1 active seed fields 0", "task v1 active seed fields 0");
+        assertThat(rows(TENANT_A, TYPED_ITEMS.formatted(SCOPE_A4)))
+            .as("item 1 is a task; the items of the option over 200 characters, of epic, "
+                + "repeated after trimming, and of spike, of another scope, are items")
+            .containsExactly("1 task v1", "2 item v1", "3 item v1", "4 item v1");
+        assertThat(refusedValues(TENANT_A, a4))
+            .as("each of the three values of type is reported, with the reason of its option")
+            .containsExactly(
+                "refused value type option name repeated | " + a4 + "3 definition " + type + " | 1",
+                "refused value type option of another scope | " + a4 + "4 definition " + type
+                    + " | 1",
+                "refused value type option over 200 | " + a4 + "2 definition " + type + " | 1");
+        assertThat(rows(TENANT_A, ITEM_ACTS.formatted(SCOPE_A4)))
+            .as("type is no field, so no item of a4 holds a carried value or gets an act")
+            .isEmpty();
+
+        String b4 = "worklist://" + SCOPE_B4 + "/item/";
+        long typeOfB = definition(TENANT_B, SCOPE_B4, "type");
+        assertThat(rows(TENANT_B, VERSIONS.formatted(SCOPE_B4)))
+            .as("b4 of tenant B: task and item")
+            .containsExactly("item v1 active seed fields 0", "task v1 active seed fields 0");
+        assertThat(rows(TENANT_B, TYPED_ITEMS.formatted(SCOPE_B4)))
+            .containsExactly("1 task v1", "2 item v1", "3 item v1", "4 item v1");
+        assertThat(refusedValues(TENANT_B, b4))
+            .containsExactly(
+                "refused value type option name repeated | " + b4 + "3 definition " + typeOfB
+                    + " | 1",
+                "refused value type option of another scope | " + b4 + "4 definition " + typeOfB
+                    + " | 1",
+                "refused value type option over 200 | " + b4 + "2 definition " + typeOfB + " | 1");
+        assertThat(rows(TENANT_B, ITEM_ACTS.formatted(SCOPE_B4))).isEmpty();
+    }
+
+    // ------------------------------------------------------------------
+    // R17
+    // ------------------------------------------------------------------
+
+    @Test
+    void an_item_whose_values_are_all_refused_gets_one_act_without_a_value() throws SQLException {
+        assertThat(rows(TENANT_A, BARE_ACTS.formatted(SCOPE_A1)))
+            .as("the open item 11 and the closed item 12 of a1: one act import each, bound to "
+                + "version 1, without a value, a list or a projection")
+            .containsExactly("11 open import import v1 values 0 lists 0 projections 0",
+                "12 closed import import v1 values 0 lists 0 projections 0");
+        assertThat(rows(TENANT_B, BARE_ACTS.formatted(SCOPE_B1)))
+            .as("and so in b1 of tenant B")
+            .containsExactly("11 open import import v1 values 0 lists 0 projections 0",
+                "12 closed import import v1 values 0 lists 0 projections 0");
+    }
+
+    // ------------------------------------------------------------------
+    // The head of the report
+    // ------------------------------------------------------------------
+
+    @Test
+    void the_report_opens_with_the_start_of_the_run_and_its_actor() {
+        assertThat(report.subList(0, 2).stream().map(line -> line.get(1) + " " + line.get(2) + " "
+                + line.get(3)).toList())
+            .as("the first two lines are the head of the run")
+            .containsExactly("run head started", "run head actor");
+        assertThat(report.get(0).get(4)).as("the start, in UTC")
+            .matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z");
+        assertThat(report.get(1).get(4)).as("the actor as given").isEqualTo(ACTOR);
+        assertThat(report.stream().filter(line -> line.get(2).equals("head")))
+            .as("and the head holds nothing else").hasSize(2);
     }
 
     // ------------------------------------------------------------------
@@ -456,7 +890,7 @@ class CutoverCopyIT {
             before.putAll(CutoverContent.of(url, tenant));
         }
         MigrationHarness.Psql second = CutoverStock.copy(harness, DATABASE, "ON_ERROR_STOP=1",
-            "actor=" + ACTOR);
+            "actor=" + ACTOR, CutoverStock.scopes(harness));
         assertThat(second.exitCode()).as("the second run ran: " + second.stderr()).isZero();
         Map<String, List<String>> after = new TreeMap<>();
         for (UUID tenant : List.of(TENANT_A, TENANT_B)) {
@@ -466,7 +900,7 @@ class CutoverCopyIT {
             .hasSize(2 * 32);
         assertThat(after).as("the same rows, by content and by the rows their keys point at")
             .isEqualTo(before);
-        assertThat(before.get("item@" + TENANT_A)).as("of a stock that is there").hasSize(20);
+        assertThat(before.get("item@" + TENANT_A)).as("of a stock that is there").hasSize(32);
     }
 
     // ------------------------------------------------------------------
@@ -513,7 +947,7 @@ class CutoverCopyIT {
         }
         for (UUID tenant : List.of(TENANT_A, TENANT_B)) {
             assertThat(rows(tenant, "SELECT count(*) FROM worklist.item"))
-                .as("yet the copy carried every item of " + tenant).containsExactly("20");
+                .as("yet the copy carried every item of " + tenant).containsExactly("32");
         }
     }
 
@@ -564,7 +998,7 @@ class CutoverCopyIT {
         CutoverStock.newLine(wayBack);
 
         MigrationHarness.Psql run = CutoverStock.copy(harness, "copy_way_back",
-            "ON_ERROR_STOP=1", "actor=" + ACTOR);
+            "ON_ERROR_STOP=1", "actor=" + ACTOR, CutoverStock.scopes(harness));
         assertThat(run.exitCode()).as("the copy ran: " + run.stderr()).isZero();
         try (Connection admin = CutoverStock.asAdmin(harness, wayBack)) {
             assertThat(CutoverStock.catalogue(admin, LEGACY))
@@ -589,16 +1023,19 @@ class CutoverCopyIT {
     }
 
     /**
-     * The rows of the new store per tenant after the copy: the 124 rows of
-     * the tables both lines carry (the counts of R2); 7 item types, 7
-     * versions and 7 acts on them; 13 enumerations (colour and labels per
-     * type in a1 and a2, size in a3) with 26 values (two each); 56 control
-     * fields (nine per type in a1 and a2, two in a3); 10 acts on items; 24
-     * values not marked many and their 24 projections; 6 lists with 14
-     * elements and their 14 projections; and 2 draft workspaces.
+     * The rows of the new store per tenant after the copy: the 138 rows of
+     * the tables both lines carry (the counts of R2); 9 item types, 9
+     * versions and 9 acts on them (three types in a1 and a2, item in a3, task
+     * and item in a4); 13 enumerations (colour and labels per type in a1 and
+     * a2, size in a3) with 26 values (two each); 56 control fields (nine per
+     * type in a1 and a2, two in a3, none in a4); 16 acts on items (eight in
+     * a1 and a2); 28 values not marked many and their 28 projections; 10
+     * lists (labels and notes of item 2, labels of 8, the two empty ones of
+     * 13, in a1 and a2) with 14 elements and their 14 projections; and 4
+     * draft workspaces (7 and 14 in a1 and a2).
      */
-    private static final int NEW_ROWS_PER_TENANT = 124 + 7 + 7 + 7 + 13 + 26 + 56 + 10 + 24 + 24
-        + 6 + 14 + 14 + 2;
+    private static final int NEW_ROWS_PER_TENANT = 138 + 9 + 9 + 9 + 13 + 26 + 56 + 16 + 28 + 28
+        + 10 + 14 + 14 + 4;
 
     // ------------------------------------------------------------------
     // Mechanics
@@ -627,6 +1064,124 @@ class CutoverCopyIT {
           JOIN worklist.control_field f ON f.id = v.control_field_id
          WHERE i.scope_id = '%s'
          ORDER BY i.number, f.name
+        """;
+
+    /** The acts on the types of a scope: type, sequence, kind, actor, path, version, the rest. */
+    private static final String TYPE_ACTS = """
+        SELECT t.name || ' ' || a.sequence || ' ' || a.kind || ' ' || a.actor_subject || ' '
+               || a.path || ' v' || v.version || ' ' || coalesce(a.permission, '-') || ' '
+               || coalesce(a.authentication_level, '-') || ' '
+               || coalesce(a.actor_owner_subject, '-')
+          FROM worklist.item_type_act a
+          JOIN worklist.item_type t ON t.id = a.item_type_id
+          JOIN worklist.type_schema_version v ON v.id = a.definition_version_id
+         WHERE a.scope_id = '%s'
+         ORDER BY 1
+        """;
+
+    /** The items of a scope with their type and the version they are bound to. */
+    private static final String TYPED_ITEMS = """
+        SELECT i.number || ' ' || t.name || ' ' || coalesce('v' || v.version, 'unversioned')
+          FROM worklist.item i
+          JOIN worklist.item_type t ON t.id = i.item_type_id
+          LEFT JOIN worklist.type_schema_version v ON v.id = i.type_schema_version_id
+         WHERE i.scope_id = '%s'
+         ORDER BY i.number
+        """;
+
+    /** The acts on the items of a scope: number, kind, path, actor and the empty rest. */
+    private static final String ITEM_ACTS = """
+        SELECT i.number || ' ' || a.kind || ' ' || a.path || ' ' || a.actor_subject || ' '
+               || coalesce(a.permission, '-') || ' ' || coalesce(a.authentication_level, '-')
+               || ' ' || coalesce(a.actor_owner_subject, '-')
+          FROM worklist.item_act a
+          JOIN worklist.item i ON i.id = a.item_id
+         WHERE a.scope_id = '%s'
+         ORDER BY i.number
+        """;
+
+    /** The draft workspaces of a scope, by item number. */
+    private static final String DRAFTS = """
+        SELECT i.number || ' ' || d.document::text
+          FROM worklist.item_draft_fields d
+          JOIN worklist.item i ON i.id = d.item_id
+         WHERE d.scope_id = '%s'
+         ORDER BY i.number
+        """;
+
+    /** The references in the acts of a scope, by item number. */
+    private static final String REFS = """
+        SELECT i.number || ' ' || fv.text_value
+          FROM worklist.field_value fv
+          JOIN worklist.item_act a ON a.id = fv.act_id
+          JOIN worklist.item i ON i.id = a.item_id
+         WHERE fv.scope_id = '%s' AND fv.value_type = 'ref'
+         ORDER BY i.number
+        """;
+
+    /** The references in the draft workspaces of a scope. */
+    private static final String DRAFT_REFS = """
+        SELECT i.number || ' ' || (d.document ->> 'blocker_ref')
+          FROM worklist.item_draft_fields d
+          JOIN worklist.item i ON i.id = d.item_id
+         WHERE d.scope_id = '%s' AND d.document ->> 'blocker_ref' IS NOT NULL
+         ORDER BY i.number
+        """;
+
+    /** The text lists in the draft workspaces of a scope. */
+    private static final String DRAFT_NOTES = """
+        SELECT i.number || ' ' || (d.document -> 'notes')::text
+          FROM worklist.item_draft_fields d
+          JOIN worklist.item i ON i.id = d.item_id
+         WHERE d.scope_id = '%s' AND jsonb_typeof(d.document -> 'notes') = 'array'
+           AND jsonb_array_length(d.document -> 'notes') = 0
+         ORDER BY i.number
+        """;
+
+    /** The lists of item 13 of a scope, with their elements and projections. */
+    private static final String EMPTY_LISTS = """
+        SELECT i.number || ' ' || f.name || ' ' || f.type || ' '
+               || CASE WHEN f.many THEN 'many' ELSE 'one' END
+               || ' elements ' || (SELECT count(*) FROM worklist.item_field_list_element e
+                                    WHERE e.field_list_id = l.id)
+               || ' members ' || (SELECT count(*) FROM worklist.item_field_member m
+                                   WHERE m.field_list_id = l.id)
+          FROM worklist.item_field_list l
+          JOIN worklist.item_act a ON a.id = l.act_id
+          JOIN worklist.item i ON i.id = a.item_id
+          JOIN worklist.control_field f ON f.id = l.control_field_id
+         WHERE l.scope_id = '%s' AND i.number = 13
+         ORDER BY f.name
+        """;
+
+    /** The versions of the types of a scope, with the number of their fields. */
+    private static final String VERSIONS = """
+        SELECT t.name || ' v' || v.version || ' ' || v.state || ' '
+               || CASE WHEN v.seed THEN 'seed' ELSE 'defined' END || ' fields '
+               || (SELECT count(*) FROM worklist.control_field f
+                    WHERE f.definition_version_id = v.id)
+          FROM worklist.item_type t
+          JOIN worklist.type_schema_version v ON v.item_type_id = t.id
+         WHERE t.scope_id = '%s'
+         ORDER BY 1
+        """;
+
+    /** The acts of items 11 and 12 of a scope, with what each writes. */
+    private static final String BARE_ACTS = """
+        SELECT i.number || ' ' || i.phase || ' ' || a.kind || ' ' || a.path || ' v' || v.version
+               || ' values ' || (SELECT count(*) FROM worklist.field_value fv
+                                  WHERE fv.act_id = a.id)
+               || ' lists ' || (SELECT count(*) FROM worklist.item_field_list l
+                                 WHERE l.act_id = a.id)
+               || ' projections ' || ((SELECT count(*) FROM worklist.item_field_value p
+                                        WHERE p.item_id = i.id)
+                                      + (SELECT count(*) FROM worklist.item_field_member m
+                                          WHERE m.item_id = i.id))
+          FROM worklist.item i
+          JOIN worklist.item_act a ON a.item_id = i.id
+          JOIN worklist.type_schema_version v ON v.id = i.type_schema_version_id
+         WHERE i.scope_id = '%s' AND i.number IN (11, 12)
+         ORDER BY i.number
         """;
 
     /** The projections of the values not marked many of a scope. */
@@ -736,11 +1291,11 @@ class CutoverCopyIT {
     }
 
     /** The surrogate key of a definition of the stock, by its attribute key. */
-    private static long definition(UUID scope, String key) throws SQLException {
+    private static long definition(UUID tenant, UUID scope, String key) throws SQLException {
         try (Connection c = CutoverStock.asMigrator(url);
              PreparedStatement st = c.prepareStatement("SELECT pk FROM "
                  + "worklist_legacy.attribute_definition WHERE scope_id = ? AND key = ?")) {
-            CutoverStock.bind(c, TENANT_A);
+            CutoverStock.bind(c, tenant);
             st.setObject(1, scope);
             st.setString(2, key);
             try (ResultSet rs = st.executeQuery()) {
@@ -751,11 +1306,11 @@ class CutoverCopyIT {
     }
 
     /** The surrogate key of an option of the stock, by its definition and name. */
-    private static long option(long definition, String name) throws SQLException {
+    private static long option(UUID tenant, long definition, String name) throws SQLException {
         try (Connection c = CutoverStock.asMigrator(url);
              PreparedStatement st = c.prepareStatement("SELECT pk FROM "
                  + "worklist_legacy.attribute_option WHERE definition_pk = ? AND name = ?")) {
-            CutoverStock.bind(c, TENANT_A);
+            CutoverStock.bind(c, tenant);
             st.setLong(1, definition);
             st.setString(2, name);
             try (ResultSet rs = st.executeQuery()) {

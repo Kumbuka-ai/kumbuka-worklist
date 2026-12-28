@@ -458,6 +458,17 @@ public class SubstrateDatabaseResource implements QuarkusTestResourceLifecycleMa
         return postgres.execInContainer(command.toArray(String[]::new));
     }
 
+    /**
+     * Writes a file into the database container and answers its path there,
+     * for a script that psql reads beside it, as {@link #psqlAsMigrator} runs
+     * it.
+     */
+    public static String fileInContainer(String content) {
+        String path = "/tmp/probe-" + UUID.randomUUID() + ".tsv";
+        postgres.copyFileToContainer(Transferable.of(content), path);
+        return path;
+    }
+
     private Connection adminConnection() throws SQLException {
         return DriverManager.getConnection(
             postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
