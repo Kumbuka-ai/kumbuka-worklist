@@ -58,8 +58,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>R4: the way back refuses an opened cut-over, a schema {@code worklist}
  *       beside {@code worklist_legacy}, a database without {@code
  *       worklist_legacy} or without {@code worklist_cutover}, and a schema
- *       {@code worklist_cutover}, a table {@code cutover} or a trigger function
- *       another role owns or a missing trigger, and leaves everything as it
+ *       {@code worklist_cutover}, a table {@code cutover} or {@code
+ *       cutover_tenant} or a trigger function another role owns, a missing
+ *       trigger or one that is not enabled, and leaves everything as it
  *       was.</li>
  *   <li>R7: a read of the stock with one tenant bound answers no row of the
  *       other, before and after the rename.</li>
@@ -72,12 +73,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       makes the rename refuse.</li>
  *   <li>R9: the migrator can drop, rename, alter or replace nothing in {@code
  *       worklist_cutover} and create nothing in it, the trigger and its
- *       function included.</li>
+ *       function included, nor replace the trigger with CREATE OR
+ *       REPLACE.</li>
  *   <li>R10: {@code opened_at} goes once from empty to a point in time and
  *       never back or elsewhere; the way back stays refused after it.</li>
  *   <li>R11: owner and privileges of {@code worklist_legacy} and of every
  *       relation in it are those of {@code worklist} before the rename, and it
  *       holds no relation the previous line did not bring.</li>
+ *   <li>R12: an overload the migrator plants in a schema of the default
+ *       search path of the administrative role -- a format(text, text) that
+ *       adds a grant option, a count(timestamptz) that answers 0 -- changes
+ *       neither the privileges the rename grants nor the refusal of the way
+ *       back after the opening.</li>
  * </ul>
  *
  * <p>Every expected value is either a literal written here -- the tenants,
@@ -654,6 +661,40 @@ class CutoverRenameIT {
         }
     }
 
+    /**
+     * The way back trusts the mark only while the trigger that keeps it fires
+     * and while the administrative role owns cutover_tenant as well. Each case
+     * switches the trigger off, sets it to fire in replica sessions alone, or
+     * hands cutover_tenant to the migrator, as only the administrative role
+     * can.
+     */
+    @Test
+    void the_way_back_refuses_a_trigger_that_is_not_enabled_or_a_tenant_table_of_another_role()
+            throws SQLException {
+        Map<String, String> cases = new LinkedHashMap<>();
+        cases.put("ALTER TABLE worklist_cutover.cutover DISABLE TRIGGER cutover_opens_once",
+            "cutover way back refused: the trigger cutover_opens_once on "
+                + "worklist_cutover.cutover is not enabled");
+        cases.put("ALTER TABLE worklist_cutover.cutover ENABLE REPLICA TRIGGER cutover_opens_once",
+            "cutover way back refused: the trigger cutover_opens_once on "
+                + "worklist_cutover.cutover is not enabled");
+        cases.put("ALTER TABLE worklist_cutover.cutover_tenant OWNER TO kumbuka_worklist_migrator",
+            "cutover way back refused: the table worklist_cutover.cutover_tenant is missing or "
+                + "does not belong to the role running it");
+        int n = 0;
+        for (Map.Entry<String, String> c : cases.entrySet()) {
+            String url = renamed("way_back_guard_" + n++);
+            CutoverStock.asAdmin(harness, url, c.getKey());
+            Snapshot before = Snapshot.of(url, LEGACY);
+            try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+                assertThat(CutoverStock.outcome(admin, REVERSE))
+                    .as("the way back after: " + c.getKey()).isEqualTo(c.getValue());
+            }
+            assertThat(Snapshot.of(url, LEGACY)).as("and changes nothing after: " + c.getKey())
+                .isEqualTo(before);
+        }
+    }
+
     @Test
     void the_way_back_without_worklist_legacy_is_refused_and_changes_nothing()
             throws SQLException {
@@ -785,31 +826,9 @@ class CutoverRenameIT {
             assertThat(CutoverStock.outcome(admin, RENAME)).as("the rename ran")
                 .isEqualTo(NOT_REFUSED);
 
-            assertThat(CutoverStock.column(admin, """
-                    SELECT 'schema ' || n.nspacl::text FROM pg_namespace n
-                     WHERE n.nspname = 'worklist_cutover'
-                    UNION ALL
-                    SELECT 'relation ' || cl.relname || ' ' || coalesce(cl.relacl::text, '-')
-                      FROM pg_class cl
-                     WHERE cl.relnamespace = 'worklist_cutover'::regnamespace AND cl.relkind = 'r'
-                    UNION ALL
-                    SELECT 'column ' || cl.relname || '.' || a.attname || ' ' || a.attacl::text
-                      FROM pg_attribute a JOIN pg_class cl ON cl.oid = a.attrelid
-                     WHERE cl.relnamespace = 'worklist_cutover'::regnamespace
-                       AND a.attacl IS NOT NULL
-                    UNION ALL
-                    SELECT 'function ' || p.proname || ' ' || coalesce(p.proacl::text, '-')
-                      FROM pg_proc p WHERE p.pronamespace = 'worklist_cutover'::regnamespace"""))
+            assertThat(cutoverPrivileges(admin))
                 .as("the privileges on worklist_cutover are exactly those the script grants")
-                .containsExactlyInAnyOrder(
-                    "schema {postgres_admin=UC/postgres_admin,"
-                        + "kumbuka_worklist_migrator=U/postgres_admin}",
-                    "relation cutover {postgres_admin=arwdDxt/postgres_admin,"
-                        + "kumbuka_worklist_migrator=r/postgres_admin}",
-                    "relation cutover_tenant {postgres_admin=arwdDxt/postgres_admin,"
-                        + "kumbuka_worklist_migrator=r/postgres_admin}",
-                    "column cutover.opened_at {kumbuka_worklist_migrator=w/postgres_admin}",
-                    "function cutover_opens_once {postgres_admin=X/postgres_admin}");
+                .containsExactlyInAnyOrder(EXACT_PRIVILEGES);
         }
 
         try (Connection migrator = CutoverStock.asMigrator(url)) {
@@ -848,6 +867,40 @@ class CutoverRenameIT {
             assertThat(defaultsTowardsTheTwoRoles(admin))
                 .as("and the default privileges of the probe are gone again").isZero();
         }
+    }
+
+    /**
+     * The privileges on worklist_cutover, its tables, their columns and its
+     * function as the order names them: the owner, and USAGE, SELECT and
+     * UPDATE of opened_at for the migrator without grant option; nothing for
+     * the runtime role or PUBLIC.
+     */
+    private static final String[] EXACT_PRIVILEGES = {
+        "schema {postgres_admin=UC/postgres_admin,kumbuka_worklist_migrator=U/postgres_admin}",
+        "relation cutover {postgres_admin=arwdDxt/postgres_admin,"
+            + "kumbuka_worklist_migrator=r/postgres_admin}",
+        "relation cutover_tenant {postgres_admin=arwdDxt/postgres_admin,"
+            + "kumbuka_worklist_migrator=r/postgres_admin}",
+        "column cutover.opened_at {kumbuka_worklist_migrator=w/postgres_admin}",
+        "function cutover_opens_once {postgres_admin=X/postgres_admin}"};
+
+    /** Every privilege on worklist_cutover and on what lies in it, one line per object. */
+    private static List<String> cutoverPrivileges(Connection admin) throws SQLException {
+        return CutoverStock.column(admin, """
+                SELECT 'schema ' || n.nspacl::text FROM pg_namespace n
+                 WHERE n.nspname = 'worklist_cutover'
+                UNION ALL
+                SELECT 'relation ' || cl.relname || ' ' || coalesce(cl.relacl::text, '-')
+                  FROM pg_class cl
+                 WHERE cl.relnamespace = 'worklist_cutover'::regnamespace AND cl.relkind = 'r'
+                UNION ALL
+                SELECT 'column ' || cl.relname || '.' || a.attname || ' ' || a.attacl::text
+                  FROM pg_attribute a JOIN pg_class cl ON cl.oid = a.attrelid
+                 WHERE cl.relnamespace = 'worklist_cutover'::regnamespace
+                   AND a.attacl IS NOT NULL
+                UNION ALL
+                SELECT 'function ' || p.proname || ' ' || coalesce(p.proacl::text, '-')
+                  FROM pg_proc p WHERE p.pronamespace = 'worklist_cutover'::regnamespace""");
     }
 
     /** The default privileges that name the runtime role or the migrator. */
@@ -907,6 +960,33 @@ class CutoverRenameIT {
         try (Connection admin = CutoverStock.asAdmin(harness, url)) {
             assertThat(CutoverStock.catalogue(admin, CUTOVER))
                 .as("and worklist_cutover stands as the rename left it").isEqualTo(before);
+        }
+    }
+
+    /**
+     * CREATE OR REPLACE TRIGGER on the trigger that keeps the opening once:
+     * here with a WHEN that never holds, which would leave the trigger
+     * standing under its name and firing never.
+     */
+    @Test
+    void the_migrator_cannot_replace_the_trigger_of_the_opening() throws SQLException {
+        String url = renamed("migrator_replaces_trigger");
+        try (Connection migrator = CutoverStock.asMigrator(url)) {
+            assertThat(CutoverStock.refusalState(migrator, "CREATE OR REPLACE TRIGGER "
+                    + "cutover_opens_once BEFORE UPDATE ON worklist_cutover.cutover FOR EACH ROW "
+                    + "WHEN (false) EXECUTE FUNCTION worklist_cutover.cutover_opens_once()"))
+                .as("the migrator is refused, insufficient privilege").isEqualTo("42501");
+        }
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            assertThat(CutoverStock.column(admin, """
+                    SELECT pg_get_triggerdef(t.oid) || ' enabled=' || t.tgenabled::text
+                      FROM pg_trigger t
+                     WHERE t.tgrelid = 'worklist_cutover.cutover'::regclass
+                       AND NOT t.tgisinternal"""))
+                .as("and the trigger stands as the rename created it")
+                .containsExactly("CREATE TRIGGER cutover_opens_once BEFORE UPDATE ON "
+                    + "worklist_cutover.cutover FOR EACH ROW EXECUTE FUNCTION "
+                    + "worklist_cutover.cutover_opens_once() enabled=O");
         }
     }
 
@@ -1003,6 +1083,120 @@ class CutoverRenameIT {
                   FROM pg_class cl JOIN pg_namespace n ON n.oid = cl.relnamespace
                  WHERE n.nspname = '%1$s'
                 ORDER BY 1""".formatted(schema));
+    }
+
+    // ------------------------------------------------------------------
+    // R12
+    // ------------------------------------------------------------------
+
+    /**
+     * The schema the migrator plants. Its name is the administrative role of
+     * the tests, so the entry {@code "$user"} of the default search path of
+     * that role names it: the migrator may create it, since it holds CREATE
+     * on the database, and the administrative role, a superuser, may use it.
+     * PostgreSQL searches pg_catalog first, but among functions of one name
+     * and different arguments it takes the more specific signature from any
+     * schema of the path. The probe sets no search path: it asserts the
+     * default of the role and that the planted schema stands in it, and that
+     * a call in the session of the administrative role reaches the planted
+     * object, so a green case after the scripts set their own path is not a
+     * plant that never took.
+     */
+    private static final String PLANTED = ADMIN;
+
+    /**
+     * The rename under a planted format(text, text): it passes every
+     * statement through pg_catalog.format and adds WITH GRANT OPTION to the
+     * grant of SELECT, which the rename builds with format and runs as the
+     * administrative role.
+     */
+    @Test
+    void a_format_the_migrator_planted_in_the_path_of_the_administrative_role_changes_no_grant()
+            throws SQLException {
+        String url = CutoverStock.legacyLine(harness, "planted_format", null);
+        CutoverStock.stageAll(url);
+        try {
+            try (Connection migrator = CutoverStock.asMigrator(url)) {
+                CutoverStock.exec(migrator, "CREATE SCHEMA " + PLANTED);
+                CutoverStock.exec(migrator, "CREATE FUNCTION " + PLANTED + ".format(text, text) "
+                    + "RETURNS text LANGUAGE sql AS $planted$ SELECT pg_catalog.format($1, $2) "
+                    + "|| CASE WHEN $1 LIKE 'GRANT SELECT %' THEN ' WITH GRANT OPTION' "
+                    + "ELSE '' END $planted$");
+            }
+            try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+                assertPlantInPath(admin);
+                assertThat(CutoverStock.scalar(admin, "SELECT format('GRANT SELECT ON t TO %I', "
+                        + "'kumbuka_worklist_migrator'::text)"))
+                    .as("a call of format in the session of the administrative role reaches the "
+                        + "planted function")
+                    .isEqualTo("GRANT SELECT ON t TO kumbuka_worklist_migrator WITH GRANT OPTION");
+                assertThat(CutoverStock.outcome(admin, RENAME)).as("the rename ran")
+                    .isEqualTo(NOT_REFUSED);
+            }
+        } finally {
+            CutoverStock.asAdmin(harness, url, "DROP SCHEMA IF EXISTS " + PLANTED + " CASCADE");
+        }
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            assertThat(cutoverPrivileges(admin))
+                .as("the privileges on worklist_cutover are exactly those of R8, no grant option "
+                    + "for the migrator and nothing for the runtime role")
+                .containsExactlyInAnyOrder(EXACT_PRIVILEGES);
+        }
+    }
+
+    /**
+     * The way back after the opening under a planted aggregate
+     * count(timestamptz) that answers 0 whatever it counts, so the count of
+     * opened_at the way back reads would say the cut-over is not opened.
+     */
+    @Test
+    void a_count_the_migrator_planted_in_the_path_of_the_administrative_role_opens_no_way_back()
+            throws SQLException {
+        String url = renamed("planted_count");
+        try (Connection migrator = CutoverStock.asMigrator(url)) {
+            CutoverStock.exec(migrator, "UPDATE worklist_cutover.cutover SET opened_at = "
+                + "'2026-12-27T12:00:00Z'");
+        }
+        Snapshot before = Snapshot.of(url, LEGACY);
+        try {
+            try (Connection migrator = CutoverStock.asMigrator(url)) {
+                CutoverStock.exec(migrator, "CREATE SCHEMA " + PLANTED);
+                CutoverStock.exec(migrator, "CREATE FUNCTION " + PLANTED + ".count_nothing("
+                    + "bigint, timestamptz) RETURNS bigint LANGUAGE sql AS 'SELECT $1'");
+                CutoverStock.exec(migrator, "CREATE AGGREGATE " + PLANTED + ".count(timestamptz) "
+                    + "(SFUNC = " + PLANTED + ".count_nothing, STYPE = bigint, INITCOND = '0')");
+            }
+            try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+                assertPlantInPath(admin);
+                assertThat(CutoverStock.scalar(admin, "SELECT count(v.t) "
+                        + "FROM (VALUES ('2026-12-27T12:00:00Z'::timestamptz)) v(t)"))
+                    .as("a count of a point in time in the session of the administrative role "
+                        + "reaches the planted aggregate")
+                    .isEqualTo("0");
+                assertThat(CutoverStock.outcome(admin, REVERSE))
+                    .as("the way back is refused after the opening all the same")
+                    .isEqualTo("cutover way back refused: the new store is opened; the way back "
+                        + "is lossless only until the opening");
+            }
+        } finally {
+            CutoverStock.asAdmin(harness, url, "DROP SCHEMA IF EXISTS " + PLANTED + " CASCADE");
+        }
+        try (Connection admin = CutoverStock.asAdmin(harness, url)) {
+            assertThat(CutoverStock.scalar(admin, "SELECT to_regnamespace('" + PLANTED + "') "
+                    + "IS NULL")).as("the planted schema is gone").isEqualTo("t");
+        }
+        assertThat(Snapshot.of(url, LEGACY)).as("and catalogue and stock are unchanged")
+            .isEqualTo(before);
+    }
+
+    /** The default search path of the administrative role, with the planted schema in it. */
+    private static void assertPlantInPath(Connection admin) throws SQLException {
+        assertThat(CutoverStock.scalar(admin, "SHOW search_path"))
+            .as("the administrative role runs with the default search path")
+            .isEqualTo("\"$user\", public");
+        assertThat(CutoverStock.scalar(admin, "SELECT current_schemas(false)::text"))
+            .as("and the planted schema stands in it, before public")
+            .isEqualTo("{postgres_admin,public}");
     }
 
     // ------------------------------------------------------------------
