@@ -7,7 +7,7 @@ repository root for the full licence text.
 -->
 # The data model of the store line
 
-The tables of the schema `worklist` as the migrations V1 to V8 under
+The tables of the schema `worklist` as the migrations V1 to V9 under
 `backend/src/main/resources/db/migration/` create them, and a proposal of how
 the attribute tables of the line before them map onto this schema.
 
@@ -520,7 +520,7 @@ What a scope intends to do, one entry of it, addressed by its number in its scop
 | `conflict_token` | `text` | yes | The conflict token as text, for the image one release older, which compared against this column: the service writes it with every change, as the time of the change in ISO-8601, in `AggregateRoot.born` and `AggregateRoot.stamp` (field `storedToken`), and never reads it; it reads the token from the time of the last change itself. Default `(gen_random_uuid())::text`. |
 | `created_at` | `timestamp with time zone` | yes | When the item was created. Default `now()`. |
 | `changed_at` | `timestamp with time zone` | yes | When the item last changed effectively, written by the service from its clock; the conflict token of a write. |
-| `due_date` | `date` | no | The calendar day the item is due, as the caller wrote it; empty where none was set. Added by V8. |
+| `due_date` | `date` | no | The calendar day the item is due, as the caller wrote it; empty where none was set. Added by V9. |
 
 Keys:
 
@@ -730,7 +730,7 @@ The acts on the control fields of an item, the values and lists they write and n
 
 #### `item_act`
 
-An act on the control fields of an item: submit, intake, a later update or a change of type.
+An act on the control fields of an item: submit, intake, a later update or a change of type; since V8 also the import of an item by the copy of the cut-over.
 
 | Column | Type | Required | Meaning |
 |---|---|---|---|
@@ -738,12 +738,12 @@ An act on the control fields of an item: submit, intake, a later update or a cha
 | `tenant_id` | `uuid` | yes | The tenant the row belongs to; row-level security compares it with the tenant the session bound. |
 | `scope_id` | `uuid` | yes | The scope the row belongs to. |
 | `item_id` | `uuid` | yes | The item the act is on. |
-| `kind` | `text` | yes | `submit`, `intake`, `update` or `retype`. |
+| `kind` | `text` | yes | `submit`, `intake`, `update` or `retype`; since V8 also `import`, reserved for the copy of the cut-over; no call writes it. |
 | `actor_subject` | `text` | yes | The subject of the identity that performed the act. |
-| `path` | `text` | yes | The path the act came by: `interface` or `console`. |
+| `path` | `text` | yes | The path the act came by: `interface` or `console`; since V8 also `import`, the path of the acts of the copy of the cut-over. |
 | `at` | `timestamp with time zone` | yes | When the act was performed. |
 | `actor_owner_subject` | `text` | no | Added by V6: the subject of the person the acting identity belongs to; empty where the person acted directly, and on the acts written before V6. |
-| `permission` | `text` | no | Added by V6: the permission the call was checked for; empty on the acts written before V6. |
+| `permission` | `text` | no | Added by V6: the permission the call was checked for; empty on the acts written before V6, and by convention of the copy on an act `import` (V8), which no check demands. |
 | `authentication_level` | `text` | no | Added by V6: the authentication level of the session the call came from; empty where the call carried none, and on the acts written before V6. A check admits it on the path `console` alone. |
 
 Keys:
@@ -973,7 +973,7 @@ Every committed `type_declare`, `define` and `activate` appends one row of `item
 
 #### `item_type_act`
 
-An act on the schema of an item type: its declaration, a version defined, or a version put in force; appended and never changed.
+An act on the schema of an item type: its declaration, a version defined, or a version put in force, and since V8 the import of the type by the copy of the cut-over; appended and never changed.
 
 | Column | Type | Required | Meaning |
 |---|---|---|---|
@@ -981,13 +981,13 @@ An act on the schema of an item type: its declaration, a version defined, or a v
 | `tenant_id` | `uuid` | yes | The tenant the row belongs to; row-level security compares it with the tenant the session bound. |
 | `scope_id` | `uuid` | yes | The scope the row belongs to. |
 | `item_type_id` | `bigint` | yes | The item type the act is on. |
-| `definition_version_id` | `bigint` | no | The version the act defined or put in force; empty for a declaration, and only for one. |
+| `definition_version_id` | `bigint` | no | The version the act defined or put in force, or the version an act `import` (V8) names, by convention of the copy version 1, which no check demands; empty for a declaration, and only for one. |
 | `sequence` | `integer` | yes | The place of the act among the acts of its item type, from 1. |
-| `kind` | `text` | yes | `declare`, `define` or `activate`. |
+| `kind` | `text` | yes | `declare`, `define` or `activate`; since V8 also `import`, reserved for the copy of the cut-over and naming a version as `define` does; no call writes it. |
 | `actor_subject` | `text` | yes | The subject of the identity that made the call; never blank. |
 | `actor_owner_subject` | `text` | no | The subject of the person the acting identity belongs to; empty where the person acted directly. |
-| `permission` | `text` | no | The permission the call was checked for. |
-| `path` | `text` | no | The path the call came by: `interface` or `console`. |
+| `permission` | `text` | no | The permission the call was checked for; empty by convention of the copy on an act `import` (V8), which no check demands. |
+| `path` | `text` | no | The path the call came by: `interface` or `console`; since V8 also `import`, the path of the acts of the copy of the cut-over. |
 | `authentication_level` | `text` | no | The authentication level of the session the call came from; a check admits it on the path `console` alone. |
 | `at` | `timestamp with time zone` | yes | The instant the call wrote into the type or the version it acted on. |
 
@@ -1007,9 +1007,13 @@ Keys:
 
 V7 drops the two partial unique indexes that hold a choice and a ref once among the children of one parent element, and creates them again under their names with `member_field_id` in the key, right after `parent_element_id` (the two keys of `item_field_list_element` above with `member_field_id`). Under an element of kind `list` the writer of a tree gives every child the member of the list, so a repetition in a list stays refused (that a child fits its parent is kept by the writer before the write, not by the store); under an element of kind `record` the children are different members, and two members may now hold the same ref or the same choice. The new key is the old key with one column more and the same predicate and expression, so every row written before V7 satisfies it. V7 adds and changes no column, check, table, grant or policy; dropping and creating the two indexes again is an exception to the additive rule of the line, admitted for exactly this case, and the same change is V13 of the store line of the dispatch service.
 
-### V8: The due date of an item
+### V8: The act kind and the path import
 
-V8 adds the column `due_date` to `item` (above): a calendar day without time and without zone, nullable and without a default, written by the caller with `create` and `update` and derived by the service never. Every row written before V8 carries none, and the image before V8, which names the columns it writes, inserts and updates as before. A partial index `idx_item_due_date` on (`tenant_id`, `scope_id`, `due_date`) over the rows that carry a due date serves the listing by a range of due dates. V8 drops, renames and narrows nothing, and changes no key, grant or policy.
+V8 replaces the checks `ck_item_act_kind`, `ck_item_act_path`, `ck_item_type_act_kind` and `ck_item_type_act_path` with the same checks, each widened by `import`, and changes nothing else: no column, table, grant, policy or row, and neither `ck_item_type_act_version` nor the two checks of the authentication level. An act `import` is reserved for the copy script of the cut-over of the previous line, which is to follow beside the rename under `migration/` of the repository, on the path `import`. The service writes the kind and the path of an act from its enumerations, and none of them names `import`. Its authentication level stays empty, since the checks of the level admit one on the path `console` alone. That its permission stays empty and that an act `import` on an item type names version 1 of its schema are conventions the copy keeps, not properties V8 holds: no check demands an empty permission, and `ck_item_type_act_version` demands only that an act `import` names a version, as `define` does, not which. Every row written before V8 satisfies the wider checks. The line stands in no deployed image yet.
+
+### V9: The due date of an item
+
+V9 adds the column `due_date` to `item` (above): a calendar day without time and without zone, nullable and without a default, written by the caller with `create` and `update` and derived by the service never. Every row written before V9 carries none, and the image before V9, which names the columns it writes, inserts and updates as before. A partial index `idx_item_due_date` on (`tenant_id`, `scope_id`, `due_date`) over the rows that carry a due date serves the listing by a range of due dates. V9 drops, renames and narrows nothing, and changes no key, grant or policy.
 
 ## Part 2: the attribute tables of the previous line (a proposal)
 
@@ -1017,7 +1021,9 @@ V8 adds the column `due_date` to `item` (above): a calendar day without time and
 an existing stock could carry the declared attributes of the previous
 migration line into the schema of Part 1. The move is a piece of work of its
 own; whoever writes it decides its rules, and may depart from every line
-below.
+below. The move has been written: the rules of its copy stand in
+`migration/cutover-rules.md` of this repository, which decides this part;
+the tables below stay as the proposal they were.
 
 The previous line declared the attributes of a scope in two tables,
 `attribute_definition` and `attribute_option`, as its V4 and V14 created them

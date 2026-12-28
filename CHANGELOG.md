@@ -7,22 +7,117 @@ repository root for the full licence text.
 -->
 # Changelog
 
+What changes for an operator, a caller or a consumer of the library, per
+release: one section `## X.Y.Z` per version, newest first, in plain language;
+what is merged and not yet released stands under `## Unreleased`.
+
+Before the tag, the pull request that prepares the release drafts the section
+with `scripts/changelog/generate.sh --kind public` of Kumbuka-ai/workflows from
+the titles of the merged pull requests and rewrites the draft for its readers.
+The release workflow refuses a tag without its section, and the section becomes
+the text of the GitHub release.
+
 ## Unreleased
 
 ### Deployment
 
-- **A new store line, V1 to V7, in place of V1 to V37.** The migrations of
+- **A new store line, V1 to V8, in place of V1 to V37.** The migrations of
   the schema `worklist` start again on an empty schema:
-  `V1__schema_and_roles.sql` to `V7__member_keyed_parent_uniqueness.sql`
+  `V1__schema_and_roles.sql` to `V8__import_act.sql`
   replace the line `V1` to `V37` of 0.17.0, and nothing bridges the two. The
   new line carries every table, column, check, key, index, policy and grant
   of the old line in its end state, except the attribute declarations
   (`attribute_definition`, `attribute_option`) and the column
   `item.attributes`, and adds the item types, the versions of their schemas
   and the control fields of an item. **A database migrated by 0.17.0 or
-  earlier is not upgraded by this line**, and this version brings no tool
-  that moves an existing stock onto it. From the first deployment of the
-  line on, its migrations are additive.
+  earlier is not upgraded by this line**; the tools that move an existing
+  stock onto it, the rename, its way back and the copy, are the next
+  entries. From the first deployment of the line on, its migrations are
+  additive.
+- **The rename of the cut-over and its way back.** `migration/` of the
+  repository holds two psql scripts, run by the administrative role of the
+  installation. No service runs them and no image contains them. `cutover-rename.sql` renames the
+  schema `worklist` of the previous line (0.16.0, V1 to V35) to
+  `worklist_legacy`, which changes in nothing but its name, and creates the
+  schema `worklist_cutover`, owned by the administrative role, with the table
+  `cutover` (one row: `renamed_at`, the time of the rename, which nothing
+  changes afterwards, and `opened_at`, empty until the new store opens) and the
+  table `cutover_tenant` (the distinct tenant identifiers of the stock). The
+  script first revokes every privilege on that schema, its tables and its
+  function from `PUBLIC`, the runtime role and the migrator, so no default
+  privilege of the administrative role is left, and then grants the migrator
+  `USAGE` on the schema, `SELECT` on both tables and `UPDATE` of
+  `cutover.opened_at`; the runtime role gets nothing. It refuses a default
+  privilege towards any further role. A trigger owned by the administrative
+  role admits exactly one change of `opened_at`, from empty to a point in
+  time, and no change of `renamed_at`, whoever writes it, so neither the
+  migrator nor the runtime role can take an opening back or rewrite it or
+  the time of the rename; the migrator can neither drop, disable nor replace the
+  trigger, its function or the tables. The administrative role, as their
+  owner, stands outside this promise: it could drop or disable the trigger,
+  or empty the table and fill it again.
+  `cutover-rename-reverse.sql` drops trigger, tables, function and schema by
+  name and renames the schema back; it refuses once `opened_at` is set, and
+  when what holds the mark belongs to another role, or the trigger is
+  missing or not enabled. Both scripts set
+  `SET LOCAL search_path = pg_catalog, pg_temp` directly after `BEGIN` and
+  name every other object with its schema, so an overload the migrator
+  plants in the default path of the administrative role is not called.
+  Both refuse, without writing, a database that does not stand as they
+  expect, end on a notice with the time and the role they ran as, and
+  `migration/README.md` names every refusal and the order of the cut-over.
+- **The copy of the cut-over.** `migration/cutover-copy.sql`, a psql script
+  run by the migrator of the worklist with the identity of the person who
+  runs the cut-over (`-v actor=...`) and a file of the scope names
+  (`-v scopes=...`, one line per scope: tenant, scope and name, separated by
+  a tab, taken from the scope directory of the platform), copies the stock of `worklist_legacy`
+  into the schema `worklist` of the store line, tenant by tenant in the
+  order of `cutover_tenant`, each tenant in one transaction that binds it
+  before anything else, so forced row level security holds for every read
+  and write; it creates no function and nothing with `SECURITY DEFINER`.
+  Every table both lines carry under the same name is copied column by
+  column with new keys, but the ledger of spent idempotency keys, which
+  starts empty (the keys first seen less than 24 hours before the rename,
+  by `cutover.renamed_at`, are counted in the report), and Flyway's history
+  of each line, which the copy reads for the versions it admits; the
+  attribute declarations become per scope the item types the values of the
+  attribute `type` name (and `item`; a value naming an option the copy does
+  not carry names no type), each with a version 1 in force marked
+  `seed` and an act `import`; the values of an item become one act `import`
+  on the path `import` without permission, or the workspace of a draft. An
+  item outside draft that held a value of a carried attribute gets its act
+  even where every such value is refused. An empty multi-choice or text list
+  is carried as the empty list. A value the rules cannot carry is
+  left out and reported. Each tenant run first empties the tenant in the
+  store line, so a second run writes the same rows; a failing tenant stops
+  the run and stays untouched. It refuses, before reading anything, a role
+  that is a superuser or carries `BYPASSRLS`, and checks the role again at
+  the start of its first transaction and in every tenant transaction, so a
+  role set for one transaction alone cannot leave the tenants to the role of
+  the session; before writing, a run without an actor, with a control
+  character in the actor or without a readable file of scope names, a name outside the
+  grammar of a scope name or a scope named twice, an opened store, a
+  previous line not at V35, a store line not at V8 and an empty
+  `cutover_tenant`; and before writing a tenant, a tenant one of whose
+  scopes the file does not name. Its report, one line per entry on
+  standard output, opens with the start of the run and its actor, and names
+  counts per table, rule and refusal, item addresses and surrogate keys,
+  never a text, key, option name, scope name or value of the stock.
+  `migration/cutover-rules.md` gives every column of the previous line its
+  rule and every table and column of the store line its treatment, and two
+  catalogue tests hold both against the catalogues; `migration/README.md`
+  describes the copy. A value of `item_reference` that already is an address
+  `worklist://<name>/item/<n>` is carried as it stands; `item/<n>` and `<n>`
+  become the address in the scope of the item, by the name the file gives
+  it; every other one is reported.
+- **Store line V8.** `V8__import_act.sql` widens the checks of the kind and
+  the path of `item_act` and `item_type_act` by `import`, and changes nothing
+  else. Such an act is reserved for the copy of the cut-over.
+  That its permission stays empty and that an imported item type names
+  version 1 of its schema is a convention the copy keeps; the database
+  enforces neither.
+  The service writes the kinds and paths of its acts from enumerations, and
+  none of them names `import`; no answer of the service changes.
 - **The runtime role is created by `V1__schema_and_roles.sql`**, with the
   placeholder password `V2__service_role.sql` set before; rotate it as
   before. The refusal of a migrator carrying `SUPERUSER` or `BYPASSRLS`
