@@ -256,8 +256,10 @@ reason and no value of the stock, when:
   a context line that names the line of the file and may quote it;
 - the variable `actor` is missing or blank: `cutover copy refused: no actor;
   run psql with -v actor=<identity of the person running the cut-over>`;
-- the variable `actor` contains a control character (a tab, a line feed, a
-  carriage return or another), which would break the lines of the report:
+- the variable `actor` contains a control character, a character of the
+  class `[[:cntrl:]]` of PostgreSQL's regular expressions (the tab, the line
+  feed and the carriage return among them), which would break the lines of
+  the report:
   `cutover copy refused: the actor contains a control character, which would
   break the lines of the report; run psql with -v actor=<identity of the
   person running the cut-over> without one`; the copy refuses it rather than
@@ -342,8 +344,9 @@ last field is a value, not a count:
     cutover copy <TAB> run <TAB> head <TAB> started <TAB> <start of the run, UTC, ISO 8601>
     cutover copy <TAB> run <TAB> head <TAB> actor <TAB> <the value of actor>
 
-The value of `actor` holds no control character: the copy refuses one that
-does (see Refusals), so the head stays two lines of five fields.
+The value of `actor` holds no tab, line feed or carriage return: the copy
+refuses a control character (see Refusals), so the head stays two lines of
+five fields.
 
 The entries of each tenant follow the commit of that tenant; the entries of
 the run, each summed over the tenants, close the report. The sections:

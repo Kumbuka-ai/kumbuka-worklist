@@ -71,9 +71,10 @@
 --     is refused by COPY itself, with its own message and a context line
 --     that names the line of the file and may quote it (the file holds no
 --     content of a tenant);
---   - the variable actor is missing or blank, or contains a control
---     character (a tab, a line feed, a carriage return or another), which
---     would break the lines of the report (D6, DEC-0051);
+--   - the variable actor is missing or blank, or contains a character of
+--     the class [[:cntrl:]] of PostgreSQL's regular expressions (a control
+--     character; the tab, the line feed and the carriage return among them),
+--     which would break the lines of the report (D6, DEC-0051);
 --   - worklist_cutover.cutover does not hold exactly one row, or its
 --     opened_at is set: the store is opened (DEC-0067/C7);
 --   - worklist_legacy.flyway_schema_history records a failed migration, or
@@ -150,8 +151,8 @@
 --
 -- It opens with its head, two lines of the section head (tenant field
 -- "run"), where the last field is not a count: the time the run started
--- (started, in UTC) and the value of actor (actor), which holds no control
--- character (see IT REFUSES). Then follow the entries
+-- (started, in UTC) and the value of actor (actor), which holds no tab,
+-- line feed or carriage return (see IT REFUSES). Then follow the entries
 -- of each tenant, at its end, and, summed, the entries of the run (tenant
 -- field "run"). It names tables, rules, reasons, item addresses
 -- (worklist://<scope id>/item/<number>) and surrogate keys of the previous
