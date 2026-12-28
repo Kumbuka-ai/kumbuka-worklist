@@ -78,6 +78,20 @@ public final class MigrationHarness implements AutoCloseable {
      */
     public Psql psql(String database, String role, String password, String script,
                      String... variables) throws IOException, InterruptedException {
+        return psql(database, role, password, List.of(), script, variables);
+    }
+
+    /**
+     * Runs a psql script as {@link #psql(String, String, String, String, String...)}
+     * does, after the statements {@code before}, each given to psql with
+     * {@code -c} ahead of the {@code -f} of the script. psql runs its
+     * {@code -c} and {@code -f} options in their order in one session, so a
+     * transaction a statement before opens, and what it sets locally, is still
+     * open when the script starts.
+     */
+    public Psql psql(String database, String role, String password, List<String> before,
+                     String script, String... variables)
+            throws IOException, InterruptedException {
         String path = "/tmp/script-" + UUID.randomUUID() + ".sql";
         postgres.copyFileToContainer(Transferable.of(script), path);
         List<String> command = new ArrayList<>(List.of(
@@ -86,6 +100,10 @@ public final class MigrationHarness implements AutoCloseable {
         for (String variable : variables) {
             command.add("-v");
             command.add(variable);
+        }
+        for (String statement : before) {
+            command.add("-c");
+            command.add(statement);
         }
         command.add("-f");
         command.add(path);

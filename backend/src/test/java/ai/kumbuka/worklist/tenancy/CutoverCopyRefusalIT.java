@@ -53,6 +53,19 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       the copy needs; what stops it is the refusal, not a missing
  *       privilege. That the refusal comes before every other read is the
  *       order of the script, which the probe does not observe.</li>
+ *   <li>R18 (D3): the copy checks the role again in every transaction, not
+ *       only when it starts. A run as the superuser of the container that
+ *       opens a transaction and sets the migrator with {@code SET LOCAL
+ *       ROLE} in the same session before the script passes the check at the
+ *       start; the role ends with the commit after the steps are written,
+ *       and the first tenant transaction refuses with the message of the
+ *       role, before it reads or writes anything of the tenant. The check
+ *       after the first {@code BEGIN} is shown on the script without its
+ *       check at the start (see the case).</li>
+ *   <li>R19 (D6, DEC-0051): the copy refuses an actor with a tab, a line
+ *       feed or a carriage return, which would break the lines of the
+ *       report: psql ends with the error that names the reason, and no row
+ *       stands in the schema worklist.</li>
  *   <li>R6: the copy refuses a run without an actor, with an empty and with a
  *       blank one, a store whose opening is set, a previous line at V34 and at
  *       V36, a store line at V7 and at a planted V9, and an empty
@@ -75,6 +88,11 @@ class CutoverCopyRefusalIT {
 
     private static final String ACTOR = "actor=cutover-operator";
     private static final String STOP = "ON_ERROR_STOP=1";
+
+    /** The refusal of the role (R13, R18), in the wording of migration/README.md. */
+    private static final String ROLE_REFUSED = "cutover copy refused: the role running it is a "
+        + "superuser or carries BYPASSRLS, so row level security would not bind the copy; run it "
+        + "as the migrator";
 
     /** A role beside the migrator that carries BYPASSRLS (R13). */
     private static final String BYPASS_ROLE = "kumbuka_cutover_bypass";
@@ -197,7 +215,7 @@ class CutoverCopyRefusalIT {
     }
 
     // ------------------------------------------------------------------
-    // R13
+    // R13, R18
     // ------------------------------------------------------------------
 
     @Test
@@ -205,8 +223,7 @@ class CutoverCopyRefusalIT {
             throws SQLException, IOException, InterruptedException {
         String url = renamedStock("refuse_role");
         CutoverStock.newLine(url);
-        String refused = "cutover copy refused: the role running it is a superuser or carries "
-            + "BYPASSRLS, so row level security would not bind the copy; run it as the migrator";
+        String refused = ROLE_REFUSED;
 
         assertRefused(harness.psql("refuse_role", harness.username(), harness.password(),
                 CutoverStock.script(CutoverStock.COPY), STOP, ACTOR, scopes()), refused,
@@ -228,6 +245,69 @@ class CutoverCopyRefusalIT {
         assertNothingWritten(url);
     }
 
+    /**
+     * R18, the check in the transaction of a tenant (K1 b). psql runs its
+     * {@code -c} and {@code -f} options in order in one session, so the
+     * script starts inside the transaction the first {@code -c} opened, under
+     * the migrator the second set for that transaction alone. The check at
+     * the start and the one after the first {@code BEGIN} of the script both
+     * see the migrator: that {@code BEGIN} opens nothing, the transaction is
+     * already open, and the role holds until the {@code COMMIT} after the
+     * steps are written, which ends it. From there on the session runs as
+     * the superuser, at whom forced row level security does not bind; the
+     * transaction of the first tenant is the first that sees it, and its
+     * check refuses before the first step. So the case meets the check in
+     * the tenant transaction and not the one after the first {@code BEGIN}.
+     * The report holds its head, which is written after that commit, and no
+     * tenant.
+     */
+    @Test
+    void a_run_whose_local_role_ends_before_the_tenants_is_refused_in_the_first_tenant()
+            throws SQLException, IOException, InterruptedException {
+        String url = renamedStock("refuse_local_role");
+        CutoverStock.newLine(url);
+
+        assertRefusedInTenant(harness.psql("refuse_local_role", harness.username(),
+                harness.password(),
+                List.of("BEGIN", "SET LOCAL ROLE " + CutoverStock.MIGRATOR),
+                CutoverStock.script(CutoverStock.COPY), STOP, ACTOR, scopes()),
+            ROLE_REFUSED, "as the superuser with the migrator set for its transaction alone");
+        assertNothingWritten(url);
+    }
+
+    /**
+     * R18, the check after the first {@code BEGIN} (K1 a). No run of the
+     * script as it stands reaches it with another role than the check at the
+     * start saw: between the two the script commits nothing and sets no
+     * role, and a role set before the script holds through both. So the case
+     * runs the script without its check at the start, as the superuser of
+     * the container, and without an actor: the refusal of a missing actor
+     * comes in the first transaction, after the scope names are read and
+     * before any tenant transaction. Without the check after the first
+     * {@code BEGIN} the run would be refused for the missing actor; it is
+     * refused for the role, which only the check after the first {@code
+     * BEGIN} can say before that point.
+     */
+    @Test
+    void the_check_after_the_first_begin_refuses_before_any_other_refusal()
+            throws SQLException, IOException, InterruptedException {
+        String url = renamedStock("refuse_role_first");
+        CutoverStock.newLine(url);
+        String script = CutoverStock.script(CutoverStock.COPY);
+        int from = script.indexOf("DO $role$");
+        int to = script.indexOf("$role$;", from + "DO $role$".length());
+        assertThat(from).as("the script carries its check at the start").isNotNegative();
+        assertThat(to).as("closed by its tag").isGreaterThan(from);
+        String withoutStart = script.substring(0, from)
+            + script.substring(to + "$role$;".length());
+        assertThat(withoutStart).as("the script without it").doesNotContain("$role$");
+
+        assertRefused(harness.psql("refuse_role_first", harness.username(), harness.password(),
+                withoutStart, STOP, scopes()), ROLE_REFUSED,
+            "without its check at the start, as the superuser and without an actor");
+        assertNothingWritten(url);
+    }
+
     @Test
     void a_run_without_an_actor_or_against_an_opened_store_is_refused_and_writes_nothing()
             throws SQLException {
@@ -244,6 +324,20 @@ class CutoverCopyRefusalIT {
         assertNothingWritten(url);
         assertRefused(CutoverStock.copy(harness, "refuse_run", STOP, "actor=   ", scopes()),
             noActor, "with a blank actor");
+        assertNothingWritten(url);
+
+        // R19
+        String control = "cutover copy refused: the actor contains a control character, which "
+            + "would break the lines of the report; run psql with -v actor=<identity of the person "
+            + "running the cut-over> without one";
+        assertRefused(CutoverStock.copy(harness, "refuse_run", STOP, "actor=cutover\toperator",
+            scopes()), control, "with a tab in the actor");
+        assertNothingWritten(url);
+        assertRefused(CutoverStock.copy(harness, "refuse_run", STOP, "actor=cutover\noperator",
+            scopes()), control, "with a line feed in the actor");
+        assertNothingWritten(url);
+        assertRefused(CutoverStock.copy(harness, "refuse_run", STOP, "actor=cutover\roperator",
+            scopes()), control, "with a carriage return in the actor");
         assertNothingWritten(url);
 
         try (Connection migrator = CutoverStock.asMigrator(url)) {
@@ -370,10 +464,18 @@ class CutoverCopyRefusalIT {
             .as("and leaves the schema worklist of the previous line as it was").isEqualTo(stock);
 
         String unbuilt = renamedStock("refuse_unbuilt");
+        Map<String, String> renamed = CutoverStock.digests(unbuilt, "worklist_legacy");
         assertRefused(CutoverStock.copy(harness, "refuse_unbuilt", STOP, ACTOR, scopes()),
             "cutover copy refused: there is no schema worklist with its flyway_schema_history; "
                 + "start the image of the store line first",
             "where the store line is not built");
+        assertThat(CutoverStock.digests(unbuilt, "worklist_legacy"))
+            .as("and leaves the stock in worklist_legacy as it was").isEqualTo(renamed);
+        try (Connection admin = CutoverStock.asAdmin(harness, unbuilt)) {
+            assertThat(CutoverStock.scalar(admin,
+                    "SELECT count(*) FROM pg_namespace WHERE nspname = 'worklist'"))
+                .as("and builds no schema worklist itself").isEqualTo("0");
+        }
     }
 
     @Test
