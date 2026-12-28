@@ -9,6 +9,9 @@ package ai.kumbuka.worklist.domain;
 
 import org.jspecify.annotations.Nullable;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -144,6 +147,53 @@ final class ItemFields {
     /** The value set of {@code severity}, from the standard (DEC-0037 C3). */
     static final List<String> SEVERITIES =
         List.of("blocker", "critical", "major", "normal", "minor", "unassigned");
+
+    /**
+     * The form of a calendar day on the wire: four digits of the year, two of
+     * the month and two of the day, joined by hyphens, and nothing around them.
+     */
+    private static final Pattern DAY_FORM = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+    /**
+     * A text as a calendar day of the form {@code YYYY-MM-DD}; empty for any
+     * other text.
+     *
+     * <p>Read as it was written, never repaired: a blank around it, a month or
+     * a day of one digit, another separator, a day the calendar does not have
+     * ({@code 2026-02-30}) and the year 0000, which the store's date type does
+     * not hold, are each no day. One reading for the due date an item carries
+     * and for the bounds a listing of items takes, so that a day written to an
+     * item is found by the same day in a filter.
+     */
+    static Optional<LocalDate> calendarDay(String text) {
+        if (!DAY_FORM.matcher(text).matches()) {
+            return Optional.empty();
+        }
+        try {
+            LocalDate day = LocalDate.parse(text, DateTimeFormatter.ISO_LOCAL_DATE);
+            return day.getYear() < 1 ? Optional.empty() : Optional.of(day);
+        } catch (DateTimeParseException noDay) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * A caller's due date: the day, or empty where the caller gave the empty
+     * string, which removes the day an item carries as it removes its
+     * priority.
+     *
+     * @throws WorklistException {@code INVALID_VALUE} naming the field for a
+     *                           value that is no text, or text that is no
+     *                           calendar day of the form {@code YYYY-MM-DD}
+     */
+    static Optional<LocalDate> dueDate(Field field, Object raw) {
+        if (text(field, raw).isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(calendarDay(raw.toString()).orElseThrow(() -> new WorklistException(
+            WorklistException.Reason.INVALID_VALUE,
+            List.of(field.path()))));
+    }
 
     /** The most contributors one item names. */
     static final int CONTRIBUTORS_MAX = 50;

@@ -68,7 +68,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       stands in the schema worklist.</li>
  *   <li>R6: the copy refuses a run without an actor, with an empty and with a
  *       blank one, a store whose opening is set, a previous line at V34 and at
- *       V36, a store line at V7 and at a planted V9, and an empty
+ *       V36, a store line at V8 and at a planted V10, and an empty
  *       cutover_tenant: psql ends with an error that names the reason, and no
  *       row stands in the schema worklist. So does it refuse a mark that is
  *       not one row, a failed migration in either history, a database the
@@ -379,24 +379,24 @@ class CutoverCopyRefusalIT {
     }
 
     @Test
-    void a_run_against_the_store_line_at_v7_or_a_planted_v9_is_refused_and_writes_nothing()
+    void a_run_against_the_store_line_at_v8_or_a_planted_v10_is_refused_and_writes_nothing()
             throws SQLException, IOException {
-        String at7 = renamedStock("refuse_new_7");
-        CutoverStock.newLine(at7, "7");
-        assertRefused(CutoverStock.copy(harness, "refuse_new_7", STOP, ACTOR, scopes()),
-            "cutover copy refused: the schema worklist stands at version 7, expected 8",
-            "against the store line at V7");
-        assertNothingWritten(at7);
+        String at8 = renamedStock("refuse_new_8");
+        CutoverStock.newLine(at8, "8");
+        assertRefused(CutoverStock.copy(harness, "refuse_new_8", STOP, ACTOR, scopes()),
+            "cutover copy refused: the schema worklist stands at version 8, expected 9",
+            "against the store line at V8");
+        assertNothingWritten(at8);
 
-        Path planted = Files.createTempDirectory("store-line-v9");
-        Files.writeString(planted.resolve("V9__planted.sql"),
+        Path planted = Files.createTempDirectory("store-line-v10");
+        Files.writeString(planted.resolve("V10__planted.sql"),
             "COMMENT ON SCHEMA worklist IS 'a version after the line';\n");
-        String at9 = renamedStock("refuse_new_9");
-        CutoverStock.newLine(at9, null, "filesystem:" + planted.toAbsolutePath());
-        assertRefused(CutoverStock.copy(harness, "refuse_new_9", STOP, ACTOR, scopes()),
-            "cutover copy refused: the schema worklist stands at version 9, expected 8",
-            "against the store line at a planted V9");
-        assertNothingWritten(at9);
+        String at10 = renamedStock("refuse_new_10");
+        CutoverStock.newLine(at10, null, "filesystem:" + planted.toAbsolutePath());
+        assertRefused(CutoverStock.copy(harness, "refuse_new_10", STOP, ACTOR, scopes()),
+            "cutover copy refused: the schema worklist stands at version 10, expected 9",
+            "against the store line at a planted V10");
+        assertNothingWritten(at10);
     }
 
     @Test

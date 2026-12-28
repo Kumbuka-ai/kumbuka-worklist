@@ -7,7 +7,7 @@ repository root for the full licence text.
 -->
 # The data model of the store line
 
-The tables of the schema `worklist` as the migrations V1 to V8 under
+The tables of the schema `worklist` as the migrations V1 to V9 under
 `backend/src/main/resources/db/migration/` create them, and a proposal of how
 the attribute tables of the line before them map onto this schema.
 
@@ -520,6 +520,7 @@ What a scope intends to do, one entry of it, addressed by its number in its scop
 | `conflict_token` | `text` | yes | The conflict token as text, for the image one release older, which compared against this column: the service writes it with every change, as the time of the change in ISO-8601, in `AggregateRoot.born` and `AggregateRoot.stamp` (field `storedToken`), and never reads it; it reads the token from the time of the last change itself. Default `(gen_random_uuid())::text`. |
 | `created_at` | `timestamp with time zone` | yes | When the item was created. Default `now()`. |
 | `changed_at` | `timestamp with time zone` | yes | When the item last changed effectively, written by the service from its clock; the conflict token of a write. |
+| `due_date` | `date` | no | The calendar day the item is due, as the caller wrote it; empty where none was set. Added by V9. |
 
 Keys:
 
@@ -1009,6 +1010,10 @@ V7 drops the two partial unique indexes that hold a choice and a ref once among 
 ### V8: The act kind and the path import
 
 V8 replaces the checks `ck_item_act_kind`, `ck_item_act_path`, `ck_item_type_act_kind` and `ck_item_type_act_path` with the same checks, each widened by `import`, and changes nothing else: no column, table, grant, policy or row, and neither `ck_item_type_act_version` nor the two checks of the authentication level. An act `import` is reserved for the copy script of the cut-over of the previous line, which is to follow beside the rename under `migration/` of the repository, on the path `import`. The service writes the kind and the path of an act from its enumerations, and none of them names `import`. Its authentication level stays empty, since the checks of the level admit one on the path `console` alone. That its permission stays empty and that an act `import` on an item type names version 1 of its schema are conventions the copy keeps, not properties V8 holds: no check demands an empty permission, and `ck_item_type_act_version` demands only that an act `import` names a version, as `define` does, not which. Every row written before V8 satisfies the wider checks. The line stands in no deployed image yet.
+
+### V9: The due date of an item
+
+V9 adds the column `due_date` to `item` (above): a calendar day without time and without zone, nullable and without a default, written by the caller with `create` and `update` and derived by the service never. Every row written before V9 carries none, and the image before V9, which names the columns it writes, inserts and updates as before. A partial index `idx_item_due_date` on (`tenant_id`, `scope_id`, `due_date`) over the rows that carry a due date serves the listing by a range of due dates. V9 drops, renames and narrows nothing, and changes no key, grant or policy.
 
 ## Part 2: the attribute tables of the previous line (a proposal)
 

@@ -83,7 +83,8 @@ public enum FieldClass {
         return switch (field) {
             case TITLE, DESCRIPTION, CRITERIA -> Optional.of(CONTENT);
             case WORKSTREAM_ID, TYPE -> Optional.of(CLASSIFICATION);
-            case STATUS, MILESTONE_ID, VALUES, CONTRIBUTOR, PARENT, PRIORITY, SEVERITY ->
+            case STATUS, MILESTONE_ID, VALUES, CONTRIBUTOR, PARENT, PRIORITY, SEVERITY,
+                 DUE_DATE ->
                 Optional.of(PLANNING);
             default -> Optional.empty();
         };
