@@ -78,6 +78,7 @@ class StoreLineParityIT {
         + "the act that records a refused take-up of a task";
     private static final String STRICTER = "REA-0019 D13";
     private static final String SCHEMA_ACTS = "REA-0019 D12";
+    private static final String IMPORT_ACTS = "V8 of the worklist line: the acts of the cut-over";
 
     private static final String ROW_CREATION = "The worklist keeps the time of creation on the row.";
     private static final String ACT_ORDER =
@@ -195,11 +196,20 @@ class StoreLineParityIT {
             SCHEMA_ACTS,
             "A declaration names no version, so the column may be empty."),
         new Allowed("item_type_act", "constraint ck_definition_act_kind",
-            check("(kind = ANY (ARRAY['declare'::text, 'define'::text, 'activate'::text]))"),
+            check("(kind = ANY (ARRAY['declare'::text, 'define'::text, 'activate'::text, "
+                + "'import'::text]))"),
             check("(kind = ANY (ARRAY['define'::text, 'activate'::text]))"),
             SCHEMA_ACTS,
             "The kinds carry declare beside define and activate, since the dispatch service "
-                + "declares a selector through the platform and not by an act of its own."),
+                + "declares a selector through the platform and not by an act of its own; and "
+                + "since V8 import, the act by which the copy of the cut-over carries an item "
+                + "type of the previous line."),
+        new Allowed("item_type_act", "constraint ck_definition_act_path",
+            check("(path = ANY (ARRAY['interface'::text, 'console'::text, 'import'::text]))"),
+            check("(path = ANY (ARRAY['interface'::text, 'console'::text]))"),
+            IMPORT_ACTS,
+            "The path import is the path of the acts the copy of the cut-over writes; no call "
+                + "comes by it."),
         new Allowed("item_type_act", "constraint ck_definition_act_version",
             check("((kind = 'declare'::text) = (definition_version_id IS NULL))"),
             ABSENT,
@@ -299,7 +309,7 @@ class StoreLineParityIT {
         new Allowed("item_act", "constraint ck_act_kind",
             check(
                 "(kind = ANY (ARRAY['submit'::text, 'intake'::text, "
-                    + "'update'::text, 'retype'::text]))"),
+                    + "'update'::text, 'retype'::text, 'import'::text]))"),
             check(
                 "(kind = ANY (ARRAY['start'::text, 'send'::text, 'recall'::text, "
                     + "'claim'::text, 'renew'::text, 'release'::text, 'defer'::text, "
@@ -310,9 +320,10 @@ class StoreLineParityIT {
                     + "'unrefer'::text, 'relate'::text, 'unrelate'::text, "
                     + "'import'::text, 'appendix_attach'::text, 'take_up_refused'::text]))"),
             ITEM_ACTS,
-            "An act of an item is submit, intake, update or retype; take_up_refused, the kind "
-                + "V12 of the dispatch line adds, records a refused take-up of a task, and the "
-                + "worklist has no take-up to refuse."),
+            "An act of an item is submit, intake, update or retype, and since V8 import, the "
+                + "act by which the copy of the cut-over carries an item of the previous line; "
+                + "take_up_refused, the kind V12 of the dispatch line adds, records a refused "
+                + "take-up of a task, and the worklist has no take-up to refuse."),
         new Allowed("item_act", "column refusal_reason",
             ABSENT,
             textColumn(NULLABLE),
@@ -432,6 +443,12 @@ class StoreLineParityIT {
             textColumn(NOT_NULL),
             textColumn(NULLABLE),
             STRICTER, ACT_CALL),
+        new Allowed("item_act", "constraint ck_act_path",
+            check("(path = ANY (ARRAY['interface'::text, 'console'::text, 'import'::text]))"),
+            check("(path = ANY (ARRAY['interface'::text, 'console'::text]))"),
+            IMPORT_ACTS,
+            "The path import is the path of the acts the copy of the cut-over writes; no call "
+                + "comes by it."),
         new Allowed("item_act", "constraint ck_act_actor_subject",
             check("(length(btrim(actor_subject)) > 0)"),
             ABSENT,

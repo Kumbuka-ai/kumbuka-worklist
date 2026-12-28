@@ -11,18 +11,57 @@ repository root for the full licence text.
 
 ### Deployment
 
-- **A new store line, V1 to V7, in place of V1 to V37.** The migrations of
+- **A new store line, V1 to V8, in place of V1 to V37.** The migrations of
   the schema `worklist` start again on an empty schema:
-  `V1__schema_and_roles.sql` to `V7__member_keyed_parent_uniqueness.sql`
+  `V1__schema_and_roles.sql` to `V8__import_act.sql`
   replace the line `V1` to `V37` of 0.17.0, and nothing bridges the two. The
   new line carries every table, column, check, key, index, policy and grant
   of the old line in its end state, except the attribute declarations
   (`attribute_definition`, `attribute_option`) and the column
   `item.attributes`, and adds the item types, the versions of their schemas
   and the control fields of an item. **A database migrated by 0.17.0 or
-  earlier is not upgraded by this line**, and this version brings no tool
-  that moves an existing stock onto it. From the first deployment of the
-  line on, its migrations are additive.
+  earlier is not upgraded by this line**; of the tools that move an existing
+  stock onto it, this version brings the first two (next entries), not yet
+  the copy. From the first deployment of the line on, its migrations are
+  additive.
+- **The rename of the cut-over and its way back.** `migration/` of the
+  repository holds two psql scripts, run by the administrative role of the
+  installation. No service runs them and no image contains them. `cutover-rename.sql` renames the
+  schema `worklist` of the previous line (0.16.0, V1 to V35) to
+  `worklist_legacy`, which changes in nothing but its name, and creates the
+  schema `worklist_cutover`, owned by the administrative role, with the table
+  `cutover` (one row, `opened_at` empty until the new store opens) and the
+  table `cutover_tenant` (the distinct tenant identifiers of the stock). The
+  script first revokes every privilege on that schema, its tables and its
+  function from `PUBLIC`, the runtime role and the migrator, so no default
+  privilege of the administrative role is left, and then grants the migrator
+  `USAGE` on the schema, `SELECT` on both tables and `UPDATE` of
+  `cutover.opened_at`; the runtime role gets nothing. It refuses a default
+  privilege towards any further role. A trigger owned by the administrative
+  role admits exactly one change of `opened_at`, from empty to a point in
+  time, so neither the migrator nor the runtime role can take an opening
+  back or rewrite it; the migrator can neither drop, disable nor replace the
+  trigger, its function or the tables. The administrative role, as their
+  owner, stands outside this promise: it could drop or disable the trigger,
+  or empty the table and fill it again.
+  `cutover-rename-reverse.sql` drops trigger, tables, function and schema by
+  name and renames the schema back; it refuses once `opened_at` is set, and
+  when what holds the mark belongs to another role, or the trigger is
+  missing or not enabled. Both scripts set
+  `SET LOCAL search_path = pg_catalog, pg_temp` directly after `BEGIN` and
+  name every other object with its schema, so an overload the migrator
+  plants in the default path of the administrative role is not called.
+  Both refuse, without writing, a database that does not stand as they
+  expect, end on a notice with the time and the role they ran as, and
+  `migration/README.md` names every refusal and the order of the cut-over.
+- **Store line V8.** `V8__import_act.sql` widens the checks of the kind and
+  the path of `item_act` and `item_type_act` by `import`, and changes nothing
+  else. Such an act is reserved for the copy of the cut-over, which follows.
+  That its permission stays empty and that an imported item type names
+  version 1 of its schema is a convention the copy keeps; the database
+  enforces neither.
+  The service writes the kinds and paths of its acts from enumerations, and
+  none of them names `import`; no answer of the service changes.
 - **The runtime role is created by `V1__schema_and_roles.sql`**, with the
   placeholder password `V2__service_role.sql` set before; rotate it as
   before. The refusal of a migrator carrying `SUPERUSER` or `BYPASSRLS`
