@@ -39,16 +39,21 @@ repository root for the full licence text.
   `cutover.opened_at`; the runtime role gets nothing. It refuses a default
   privilege towards any further role. A trigger owned by the administrative
   role admits exactly one change of `opened_at`, from empty to a point in
-  time, so an opening is not taken back or rewritten unless the
-  administrative role drops the trigger; the migrator can neither drop nor
-  replace the trigger, its function or the tables.
+  time, so neither the migrator nor the runtime role can take an opening
+  back or rewrite it; the migrator can neither drop, disable nor replace the
+  trigger, its function or the tables. The administrative role, as their
+  owner, stands outside this promise: it could drop or disable the trigger,
+  or empty the table and fill it again.
   `cutover-rename-reverse.sql` drops trigger, tables, function and schema by
   name and renames the schema back; it refuses once `opened_at` is set, and
-  when what holds the mark belongs to another role or the trigger is
-  missing. Both scripts refuse, without writing, a database that does not
-  stand as they expect, end on a notice with the time and the role they ran
-  as, and `migration/README.md` names every refusal and the order of the
-  cut-over.
+  when what holds the mark belongs to another role, or the trigger is
+  missing or not enabled. Both scripts set
+  `SET LOCAL search_path = pg_catalog, pg_temp` directly after `BEGIN` and
+  name every other object with its schema, so an overload the migrator
+  plants in the default path of the administrative role is not called.
+  Both refuse, without writing, a database that does not stand as they
+  expect, end on a notice with the time and the role they ran as, and
+  `migration/README.md` names every refusal and the order of the cut-over.
 - **Store line V8.** `V8__import_act.sql` widens the checks of the kind and
   the path of `item_act` and `item_type_act` by `import`, and changes nothing
   else. Such an act is reserved for the copy of the cut-over, which follows.

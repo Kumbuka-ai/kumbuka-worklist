@@ -72,9 +72,11 @@
 -- nothing, so it is no opening, and a runbook step that writes NULL is a
 -- mistake to be heard, not a step to pass in silence. The migrator can
 -- neither drop nor replace trigger or function: it owns neither the table,
--- nor the function, nor the schema, and has no CREATE on the schema. The
--- trigger binds the role running this script too; that role could drop it,
--- as it could drop the schema.
+-- nor the function, nor the schema, and has no CREATE on the schema. That
+-- the opening is once is a promise towards the migrator and the runtime
+-- role. The trigger binds the role running this script too, but that role,
+-- as the owner, stands outside the promise: it could drop or disable the
+-- trigger, or empty the table and fill it again.
 --
 -- WHERE cutover_tenant READS FROM. From the catalogue of the renamed schema:
 -- every base table that has a column tenant_id, which at V35 is every table
@@ -94,12 +96,21 @@
 -- order of the runbook, not a lock: the migrator still owns the tables of
 -- the stock, and the grants of the runtime role move with the schema.
 --
+-- THE SEARCH PATH. Directly after BEGIN the script sets
+-- SET LOCAL search_path = pg_catalog, pg_temp, for its own transaction alone,
+-- and names every object outside pg_catalog with its schema: the migrator
+-- holds CREATE on the database and could create a schema in the default path
+-- of the role running the script, with a more specific overload of a
+-- function such as format, whose output that role runs as REVOKE and GRANT.
+--
 -- Its messages carry reasons and numbers, never a value of the stock. The
 -- last one, a notice, names when the script ended (clock_timestamp()), the
 -- role it ran as (session_user) and the number of tenants recorded.
 -- ===========================================================================
 
 BEGIN;
+
+SET LOCAL search_path = pg_catalog, pg_temp;
 
 DO $rename$
 DECLARE

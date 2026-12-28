@@ -65,6 +65,13 @@ The role has to be a superuser or carry `BYPASSRLS`. Every table of the stock
 forces row level security, so under any other role the read of the tenants
 would answer no row.
 
+Directly after `BEGIN` each script sets
+`SET LOCAL search_path = pg_catalog, pg_temp` for its own transaction and
+names every other object with its schema, because the migrator holds
+`CREATE` on the database and could otherwise plant a more specific overload
+of a function or aggregate (such as `format` or `count`) in a schema of the
+default path of the administrative role.
+
 The schema `worklist_cutover`, both tables, the trigger function and so the
 trigger belong to that role. The migrator here is the owner of the schema
 `worklist`, the role Flyway migrated the previous line under; it stays the
@@ -102,8 +109,10 @@ empty to a point in time. It refuses every update of the row once
 again), and every update that leaves `opened_at` empty, from empty to empty
 included: such an update is no opening, and a step that writes an empty
 `opened_at` is a mistake that should be heard. The messages name the reason,
-not a value. The trigger binds the administrative role too; that role could
-drop it, as it could drop the schema.
+not a value. That the opening is once is a promise towards the migrator and
+the runtime role. The trigger binds the administrative role too, but that
+role, as the owner, stands outside the promise: it could drop or disable the
+trigger, or empty the table and fill it again.
 
 ## Refusals
 
@@ -135,6 +144,9 @@ of the stock in a message.
   role;
 - the trigger `cutover_opens_once` is missing, or the function it calls is
   not `worklist_cutover.cutover_opens_once` of the role running the script;
+- the trigger is not enabled (`pg_trigger.tgenabled` is not `O`);
+- `worklist_cutover` has no table `cutover_tenant`, or the table belongs to
+  another role;
 - `cutover` does not hold exactly one row;
 - `cutover.opened_at` is set. The table stays locked from this check until
   the end of the transaction, so the opening cannot slip in before the drop.
