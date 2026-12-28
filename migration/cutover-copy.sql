@@ -38,9 +38,16 @@
 -- write of the copy. The copy refuses to run under a role that carries
 -- either (D3): it reads the attributes of current_user from
 -- pg_catalog.pg_roles first, before it reads anything else and before it
--- writes anything. It reads the tenants from worklist_cutover.cutover_tenant
--- (which belongs to no tenant and which the rename filled under the
--- administrative role), and then copies each tenant, in the order of its
+-- writes anything; again as the first statement of its first transaction;
+-- and again in every tenant transaction, after the tenant is bound and
+-- before anything of the tenant is read or written. So a role set for one
+-- transaction alone, which a commit of the copy ends, cannot leave a read of
+-- the stock or a write of the store to another role; what runs between the
+-- transactions (the head of the report, the list of the tenant
+-- transactions, the report of each tenant and of the run) reads only the temporary tables of
+-- the copy and worklist_cutover.cutover_tenant. It reads the tenants from
+-- worklist_cutover.cutover_tenant (which belongs to no tenant and which the
+-- rename filled under the administrative role), and then copies each tenant, in the order of its
 -- identifier, in one transaction of its own that first binds the tenant
 -- (SET LOCAL app.tenant_id) and fixes the search path (SET LOCAL search_path
 -- = pg_catalog, pg_temp); every object of the copy is named with its schema.
@@ -52,7 +59,9 @@
 -- no value of the stock, when:
 --
 --   - the role running it is a superuser or carries BYPASSRLS (D3); this
---     refusal comes before every other read;
+--     refusal comes before every other read, and again as the first
+--     statement of the first transaction and, before any read or write of
+--     the tenant, in every tenant transaction;
 --   - the variable scopes is missing or blank, the file it names is not a
 --     readable file, a line of it holds no tenant and scope identifier, a
 --     name in it lies outside the grammar of a scope name (a DNS label: 1
@@ -62,7 +71,9 @@
 --     is refused by COPY itself, with its own message and a context line
 --     that names the line of the file and may quote it (the file holds no
 --     content of a tenant);
---   - the variable actor is missing or blank (D6);
+--   - the variable actor is missing or blank, or contains a control
+--     character (a tab, a line feed, a carriage return or another), which
+--     would break the lines of the report (D6, DEC-0051);
 --   - worklist_cutover.cutover does not hold exactly one row, or its
 --     opened_at is set: the store is opened (DEC-0067/C7);
 --   - worklist_legacy.flyway_schema_history records a failed migration, or
@@ -139,7 +150,8 @@
 --
 -- It opens with its head, two lines of the section head (tenant field
 -- "run"), where the last field is not a count: the time the run started
--- (started, in UTC) and the value of actor (actor). Then follow the entries
+-- (started, in UTC) and the value of actor (actor), which holds no control
+-- character (see IT REFUSES). Then follow the entries
 -- of each tenant, at its end, and, summed, the entries of the run (tenant
 -- field "run"). It names tables, rules, reasons, item addresses
 -- (worklist://<scope id>/item/<number>) and surrogate keys of the previous
@@ -206,6 +218,18 @@ $scopes_unreadable$;
 -- 1. The refusals, before any write.
 -- ---------------------------------------------------------------------------
 BEGIN;
+-- The role again, before anything is read in this transaction (D3): a role
+-- set for a transaction psql was already in may have ended, or a session
+-- may have set another, since the check at the start.
+DO $role_run$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles r
+                WHERE r.rolname = current_user AND (r.rolsuper OR r.rolbypassrls)) THEN
+        RAISE EXCEPTION 'cutover copy refused: the role running it is a superuser or carries '
+            'BYPASSRLS, so row level security would not bind the copy; run it as the migrator';
+    END IF;
+END
+$role_run$;
 SET LOCAL search_path = pg_catalog, pg_temp;
 
 CREATE TEMPORARY TABLE cutover_copy_run (
@@ -288,6 +312,13 @@ BEGIN
         RAISE EXCEPTION 'cutover copy refused: no actor; run psql with -v actor=<identity of '
             'the person running the cut-over>';
     END IF;
+    -- The report is one line per entry of tab-separated fields (DEC-0051);
+    -- a tab, a line feed or a carriage return in the actor would break it.
+    IF actor ~ '[[:cntrl:]]' THEN
+        RAISE EXCEPTION 'cutover copy refused: the actor contains a control character, which '
+            'would break the lines of the report; run psql with -v actor=<identity of the '
+            'person running the cut-over> without one';
+    END IF;
 
     IF to_regclass('worklist_cutover.cutover') IS NULL
        OR to_regclass('worklist_cutover.cutover_tenant') IS NULL THEN
@@ -364,6 +395,22 @@ CREATE TEMPORARY TABLE cutover_copy_step (
 );
 
 INSERT INTO pg_temp.cutover_copy_step (step, statement) VALUES
+
+-- 2.0 The role in this tenant's transaction, before any read or write of the
+--     tenant (D3): a role set for a transaction psql was already in when the
+--     script started ends with the commit after these steps are written, and
+--     the session would copy the tenants under its own role.
+(0, $step$
+DO $role_tenant$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles r
+                WHERE r.rolname = current_user AND (r.rolsuper OR r.rolbypassrls)) THEN
+        RAISE EXCEPTION 'cutover copy refused: the role running it is a superuser or carries '
+            'BYPASSRLS, so row level security would not bind the copy; run it as the migrator';
+    END IF;
+END
+$role_tenant$;
+$step$),
 
 -- 2.1 The opening cannot slip in while this tenant is copied; and every
 --     scope of this tenant in the stock has its name in the file of the

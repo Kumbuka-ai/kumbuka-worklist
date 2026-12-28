@@ -81,8 +81,11 @@ repository root for the full licence text.
   left out and reported. Each tenant run first empties the tenant in the
   store line, so a second run writes the same rows; a failing tenant stops
   the run and stays untouched. It refuses, before reading anything, a role
-  that is a superuser or carries `BYPASSRLS`; before writing, a run without
-  an actor or without a readable file of scope names, a name outside the
+  that is a superuser or carries `BYPASSRLS`, and checks the role again at
+  the start of its first transaction and in every tenant transaction, so a
+  role set for one transaction alone cannot leave the tenants to the role of
+  the session; before writing, a run without an actor, with a control
+  character in the actor or without a readable file of scope names, a name outside the
   grammar of a scope name or a scope named twice, an opened store, a
   previous line not at V35, a store line not at V8 and an empty
   `cutover_tenant`; and before writing a tenant, a tenant one of whose

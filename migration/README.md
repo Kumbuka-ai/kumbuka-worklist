@@ -175,7 +175,14 @@ tenants it recorded; the way back names the time and the role.
 every write of the new store to the tenant it binds. The copy refuses to run
 under a role that carries either: the first thing it reads is the attributes
 of `current_user` in `pg_catalog.pg_roles`, before it reads the stock or
-writes anything.
+writes anything. It reads them again as the first statement of its first
+transaction, and again in every tenant transaction before it reads or
+writes anything of the tenant. A role set for one transaction alone (`BEGIN;
+SET LOCAL ROLE ...` in the session before the script) passes the check at
+the start and ends with the commit of the first transaction; the tenant
+transactions would then run under the role of the session, so the check
+there refuses it. What runs between the transactions reads only the
+temporary tables of the copy and `worklist_cutover.cutover_tenant`.
 
     psql -v ON_ERROR_STOP=1 -v actor=<identity of the person> -v scopes=<file of the scope names> -U <migrator> -d <database> -f cutover-copy.sql
 
@@ -184,7 +191,8 @@ across tenants of the cut-over, which the rename made under the
 administrative role. Then psql runs, per tenant in the order of its
 identifier, one transaction (`\gexec`): it binds the tenant
 (`SET LOCAL app.tenant_id`) and fixes the search path (`SET LOCAL
-search_path = pg_catalog, pg_temp`) before anything else, takes a share lock
+search_path = pg_catalog, pg_temp`) before anything else, checks the role
+again, takes a share lock
 on the row of `cutover` and checks again that the store is not opened,
 empties every table of the store line for the tenant, copies the tenant's
 stock and writes its part of the report. The copy creates no function,
@@ -221,7 +229,9 @@ check.
 Before it reads anything, the copy refuses a role that is a superuser or
 carries `BYPASSRLS`: `cutover copy refused: the role running it is a
 superuser or carries BYPASSRLS, so row level security would not bind the
-copy; run it as the migrator`.
+copy; run it as the migrator`. It refuses such a role with the same message
+again as the first statement of its first transaction and, before it reads
+or writes anything of the tenant, in every tenant transaction.
 
 Before it writes anything, the copy refuses, with one line that names the
 reason and no value of the stock, when:
@@ -246,6 +256,12 @@ reason and no value of the stock, when:
   a context line that names the line of the file and may quote it;
 - the variable `actor` is missing or blank: `cutover copy refused: no actor;
   run psql with -v actor=<identity of the person running the cut-over>`;
+- the variable `actor` contains a control character (a tab, a line feed, a
+  carriage return or another), which would break the lines of the report:
+  `cutover copy refused: the actor contains a control character, which would
+  break the lines of the report; run psql with -v actor=<identity of the
+  person running the cut-over> without one`; the copy refuses it rather than
+  removing or replacing the character;
 - `worklist_cutover.cutover` does not hold exactly one row, or its
   `opened_at` is set: `cutover copy refused: the store is opened
   (worklist_cutover.cutover.opened_at is set)`;
@@ -325,6 +341,9 @@ last field is a value, not a count:
 
     cutover copy <TAB> run <TAB> head <TAB> started <TAB> <start of the run, UTC, ISO 8601>
     cutover copy <TAB> run <TAB> head <TAB> actor <TAB> <the value of actor>
+
+The value of `actor` holds no control character: the copy refuses one that
+does (see Refusals), so the head stays two lines of five fields.
 
 The entries of each tenant follow the commit of that tenant; the entries of
 the run, each summed over the tenants, close the report. The sections:
