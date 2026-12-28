@@ -19,6 +19,11 @@ the text of the GitHub release.
 
 ## Unreleased
 
+## 0.26.0
+
+This section names every change since 0.17.0, because 0.18.0 to 0.25.0 were
+released without a section of their own.
+
 ### Deployment
 
 - **A new store line, V1 to V8, in place of V1 to V37.** The migrations of
@@ -106,8 +111,9 @@ the text of the GitHub release.
   `migration/cutover-rules.md` gives every column of the previous line its
   rule and every table and column of the store line its treatment, and two
   catalogue tests hold both against the catalogues; `migration/README.md`
-  describes the copy. A value of `item_reference` that already is an address
-  `worklist://<name>/item/<n>` is carried as it stands; `item/<n>` and `<n>`
+  describes the copy. A value of `item_reference` that already is a full
+  item address (scheme, scope name and `item/<n>`, in the form
+  `migration/README.md` gives) is carried as it stands; `item/<n>` and `<n>`
   become the address in the scope of the item, by the name the file gives
   it; every other one is reported.
 - **Store line V8.** `V8__import_act.sql` widens the checks of the kind and
@@ -504,7 +510,7 @@ the text of the GitHub release.
 ### Documentation
 
 - **The data model of the store line.** `docs/data-model/store-line.md`
-  describes every table and column of V1 to V6, with its type, its keys and
+  describes every table and column of V1 to V8, with its type, its keys and
   the privileges of the runtime role.
 
 ## 0.17.0
