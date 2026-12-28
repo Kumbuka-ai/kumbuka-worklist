@@ -251,10 +251,13 @@ class DueDateIT {
      * position of the cursor included. Two pages of two, each overdue item
      * once.
      *
-     * <p>RED STATE, observed in the checks of the pull request with the
-     * binding taken out ({@code ItemService.overdueFixed} reading the clock on
-     * every page): see the commit that took it out and the one that put it
-     * back.
+     * <p>RED STATE, observed 2026-12-28 in the checks of the pull request,
+     * with the binding taken out ({@code ItemService.overdueFixed} reading the
+     * clock on every page): this case failed on its second page, "Expecting
+     * actual: ["due day one, after", "overdue third"] to contain exactly (and
+     * in same order): ["overdue third"] but some elements were not expected:
+     * ["due day one, after"]", with the two cases of the same walk in
+     * {@code DueDateSurfaceIT}, and nothing else (994 run, 3 failures).
      */
     @Test
     void an_overdue_walk_over_midnight_utc_answers_what_was_overdue_when_it_began() {

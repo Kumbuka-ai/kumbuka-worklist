@@ -246,8 +246,10 @@ class DueDateSurfaceIT {
      * The clock moves from noon on the 10th to 00:30 on the 11th between the
      * two pages: the second compares against the 10th, which its cursor
      * carries, so the items due on the 10th, overdue from the 11th, appear on
-     * neither page, the one standing after the position included. RED STATE:
-     * as {@code DueDateIT}'s case of the same walk.
+     * neither page, the one standing after the position included. RED STATE,
+     * observed 2026-12-28 with the binding taken out: on both transports the
+     * second page answered ["due day one, after", "overdue third"], as
+     * {@code DueDateIT}'s case of the same walk records.
      */
     @ParameterizedTest
     @EnumSource(Transport.class)
