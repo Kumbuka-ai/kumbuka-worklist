@@ -60,17 +60,23 @@ import static org.assertj.core.api.Assertions.assertThat;
  * declaration lists one message more under {@code ROLE_INSUFFICIENT}, beside
  * the code's own and the one of a refused listing: that of a refused write of
  * a control field whose value the read filter withholds (REA-0019 D21),
- * written word for word in {@link #ADDED_MESSAGE}. The independent check is
- * that the document served, without its member {@code version} and without
- * exactly that message, hashes to the released version, computed here with
- * the canonical form of RFC 8785 from the published implementation and
+ * written word for word in {@link #ADDED_MESSAGE}; and the descriptions of
+ * {@code fields} of {@code create} and {@code update} and of {@code filter} of
+ * {@code query} name the due date of an item and its three filters, the two
+ * passages written word for word in {@link #ADDED_DESCRIPTIONS}. The
+ * independent check is that the document served, without its member
+ * {@code version}, without exactly that message and without exactly those two
+ * passages where they stand, hashes to the released version, computed here
+ * with the canonical form of RFC 8785 from the published implementation and
  * SHA-256, and not with the service's own code: so nothing else in the
  * declaration moved. {@link #BASE_VERSION}, the version the document carries
- * with the message, was taken from the version the community build of that
- * change served in its pull request check; it comes from the artefact it
- * checks and is kept only to report a later change of the declaration, which
- * writes the new literal here with its reason. Against the real database
- * under the runtime role; a refused call is held to write nothing.
+ * with them, was taken from the version the community build of the change
+ * that added the due date served in its pull request check, and computed again
+ * from the message files of that change to the same value; it comes from the
+ * artefact it checks and is kept only to report a later change of the
+ * declaration, which writes the new literal here with its reason. Against the
+ * real database under the runtime role; a refused call is held to write
+ * nothing.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -94,12 +100,27 @@ class CommunitySchemaAdditionsIT {
             + "this call.");
 
     /**
-     * The version of the document of the base as the build of this change
-     * served it: the released one, moved by {@link #ADDED_MESSAGE}. A reporter
-     * of change, not the independent check (see the class).
+     * The passages added to argument descriptions since 0.20.0, word for word,
+     * each with the arguments whose description carries it, as
+     * {@code <call> <argument>}: the due date of an item among the fields of a
+     * write, and its three filters among the filters of a listing.
+     */
+    private static final Map<String, List<String>> ADDED_DESCRIPTIONS = Map.of(
+        " due_date (a calendar day as YYYY-MM-DD; an empty string removes it),",
+        List.of("worklist_create fields", "worklist_update fields"),
+        " due_from and due_until (a calendar day as YYYY-MM-DD: the items due on or after it, "
+            + "on or before it), overdue (true: the items due before today in UTC whose phase "
+            + "is other than closed),",
+        List.of("worklist_query filter"));
+
+    /**
+     * The version of the document of the base as the build of the change that
+     * added the due date served it: the released one, moved by
+     * {@link #ADDED_MESSAGE} and {@link #ADDED_DESCRIPTIONS}. A reporter of
+     * change, not the independent check (see the class).
      */
     private static final String BASE_VERSION =
-        "sha256:a2e4a43be9faffc268e77bc2a392cd32320685b22d66d4b8821bfb757eb88386";
+        "sha256:1e2e502a6c35fabf92ae47663c15a5302c66acbe876de5949130d14a2f3586e8";
 
     /** Whether the type is declared, once for the class. */
     private static boolean declared;
@@ -149,12 +170,23 @@ class CommunitySchemaAdditionsIT {
     }
 
     @Test
-    void without_its_version_and_the_one_message_added_the_document_is_the_released_one()
+    void without_its_version_and_what_was_added_the_document_is_the_released_one()
             throws Exception {
         Response document = given().get("/api/declaration");
         assertThat(document.statusCode()).as(document.asString()).isEqualTo(200);
+        assertThat(releasedVersionOf(document.asString()))
+            .as("the rest of the document is the one published for 0.20.0")
+            .isEqualTo(RELEASED_VERSION);
+    }
+
+    /**
+     * The version of a served document without its member {@code version},
+     * without {@link #ADDED_MESSAGE} and without {@link #ADDED_DESCRIPTIONS},
+     * each of which is asserted to stand where it is said to, once.
+     */
+    static String releasedVersionOf(String served) throws Exception {
         ObjectMapper json = new ObjectMapper();
-        ObjectNode content = (ObjectNode) json.readTree(document.asString());
+        ObjectNode content = (ObjectNode) json.readTree(served);
         assertThat(content.remove("version")).as("the document carries a version").isNotNull();
 
         List<ArrayNode> lists = new ArrayList<>();
@@ -176,12 +208,30 @@ class CommunitySchemaAdditionsIT {
             .hasSize(1);
         messages.remove(places.get(0));
 
+        for (Map.Entry<String, List<String>> passage : ADDED_DESCRIPTIONS.entrySet()) {
+            List<String> carriers = new ArrayList<>();
+            for (JsonNode call : content.withArray("calls")) {
+                for (JsonNode argument : call.withArray("arguments")) {
+                    String description = argument.path("description").asText();
+                    int at = description.indexOf(passage.getKey());
+                    if (at < 0) {
+                        continue;
+                    }
+                    assertThat(description.indexOf(passage.getKey(), at + 1))
+                        .as("the passage stands once in the description").isNegative();
+                    carriers.add(call.path("call").asText() + " " + argument.path("name").asText());
+                    ((ObjectNode) argument).put("description",
+                        description.replace(passage.getKey(), ""));
+                }
+            }
+            assertThat(carriers).as("the descriptions carrying %s", passage.getKey())
+                .containsExactlyInAnyOrderElementsOf(passage.getValue());
+        }
+
         String canonical = new JsonCanonicalizer(json.writeValueAsString(content))
             .getEncodedString();
-        String version = "sha256:" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+        return "sha256:" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
             .digest(canonical.getBytes(StandardCharsets.UTF_8)));
-        assertThat(version).as("the rest of the document is the one published for 0.20.0")
-            .isEqualTo(RELEASED_VERSION);
     }
 
     @Test

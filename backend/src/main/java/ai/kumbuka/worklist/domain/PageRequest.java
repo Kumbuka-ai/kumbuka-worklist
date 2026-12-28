@@ -9,6 +9,7 @@ package ai.kumbuka.worklist.domain;
 
 import org.jspecify.annotations.Nullable;
 
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -46,16 +47,25 @@ import java.util.function.Function;
  *                  carries, where the request filters by control fields and so
  *                  binds it only once the declarations have read their values
  *                  ({@link PageCursor#bound}); absent otherwise
+ * @param overdueOn the day {@link QueryFilter#ITEM_OVERDUE} compares against:
+ *                  the day the first page of the listing read from the clock,
+ *                  and on every later page the day its cursor carries; absent
+ *                  on a request without {@code overdue}, and on its first page
+ *                  until the item view's service has read the clock
  */
 public record PageRequest(UUID scopeId, String view, Map<QueryFilter, Object> filters,
                           Map<String, Object> fields, int pageSize, SortKey sort,
                           @Nullable String sortField, SortKey.Direction direction,
-                          PageCursor.@Nullable Position after, @Nullable String carried) {
+                          PageCursor.@Nullable Position after, @Nullable String carried,
+                          @Nullable LocalDate overdueOn) {
 
     public PageRequest {
         filters = Map.copyOf(filters);
         // In the order the surface hands them over, which the listing question asks them in.
         fields = Collections.unmodifiableMap(new LinkedHashMap<>(fields));
+        if (overdueOn != null && !filters.containsKey(QueryFilter.ITEM_OVERDUE)) {
+            throw new IllegalArgumentException("a day of overdue on a request without overdue");
+        }
     }
 
     /** A request whose cursor, if any, is bound whole. */
@@ -63,7 +73,8 @@ public record PageRequest(UUID scopeId, String view, Map<QueryFilter, Object> fi
                        Map<String, Object> fields, int pageSize, SortKey sort,
                        @Nullable String sortField, SortKey.Direction direction,
                        PageCursor.@Nullable Position after) {
-        this(scopeId, view, filters, fields, pageSize, sort, sortField, direction, after, null);
+        this(scopeId, view, filters, fields, pageSize, sort, sortField, direction, after, null,
+            null);
     }
 
     /** A request without a control field in its filter or its sort. */
@@ -84,7 +95,7 @@ public record PageRequest(UUID scopeId, String view, Map<QueryFilter, Object> fi
      */
     PageRequest after(PageCursor.Position position, @Nullable String carriedFilter) {
         return new PageRequest(scopeId, view, filters, fields, pageSize, sort, sortField,
-            direction, position, carriedFilter);
+            direction, position, carriedFilter, overdueOn);
     }
 
     /**
@@ -93,7 +104,13 @@ public record PageRequest(UUID scopeId, String view, Map<QueryFilter, Object> fi
      */
     PageRequest withFields(Map<String, Object> read) {
         return new PageRequest(scopeId, view, filters, read, pageSize, sort, sortField,
-            direction, after, null);
+            direction, after, null, overdueOn);
+    }
+
+    /** The same request, its {@code overdue} comparing against the day given. */
+    PageRequest withOverdueOn(@Nullable LocalDate day) {
+        return new PageRequest(scopeId, view, filters, fields, pageSize, sort, sortField,
+            direction, after, carried, day);
     }
 
     /** The value of one filter, when the caller named it. */

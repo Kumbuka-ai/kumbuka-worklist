@@ -18,6 +18,7 @@ import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,7 +41,9 @@ import java.util.UUID;
  * {@link #severity} and {@link #closeDate} — is core because the model
  * carries it on every item, under one name and with the value sets of the
  * standard: {@code priority} and {@code severity} are columns with a fixed
- * value set, not declarations of a scope. Everything else an item carries is
+ * value set, not declarations of a scope. The due date ({@link #dueDate}) is
+ * a column of the core too, because a listing of every item of a scope filters
+ * by it, whatever the item's type. Everything else an item carries is
  * a CONTROL FIELD of its item type: the scope declares the type ({@link
  * ItemType}), a version of its schema declares the fields
  * ({@link TypeSchemaVersion}, {@link ControlField}), and the item names its
@@ -250,6 +253,14 @@ public class Item extends AggregateRoot {
     /** One of {@link ItemFields#SEVERITIES}; absent where none was set. */
     @Column(name = "severity")
     public @Nullable String severity;
+
+    /**
+     * The calendar day the item is due, as the caller wrote it; absent where
+     * none was set. The service derives none and computes nothing from it but
+     * the answer to a listing by due date.
+     */
+    @Column(name = "due_date")
+    public @Nullable LocalDate dueDate;
 
     /**
      * When the item closed: set by the service when the item enters the

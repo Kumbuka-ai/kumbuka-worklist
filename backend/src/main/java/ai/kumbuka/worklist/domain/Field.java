@@ -450,6 +450,17 @@ public enum Field {
     SEVERITY("severity", Set.of(ITEM), Set.of(ITEM)),
 
     /**
+     * The calendar day the item is due, as {@code YYYY-MM-DD}; absent where it
+     * carries none. Written by the caller with {@code create} and
+     * {@code update} and derived by the service never; the empty string
+     * removes it, as it removes a {@link #PRIORITY}. Planning: it changes
+     * until the item closes. A listing finds items by it
+     * ({@link QueryFilter#ITEM_DUE_FROM}, {@link QueryFilter#ITEM_DUE_UNTIL},
+     * {@link QueryFilter#ITEM_OVERDUE}).
+     */
+    DUE_DATE("due_date", Set.of(ITEM), Set.of(ITEM)),
+
+    /**
      * When the item closed. Read-only: the service writes it when the item
      * enters the phase closed, and nothing reopens a closed item.
      */

@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The copy of the cut-over ({@code migration/cutover-copy.sql}) on the stock
  * of {@link CutoverStock}: the previous line at V35 with two tenants, renamed
  * by the rename script under the superuser of the container, the store line
- * V1 to V8 built beside it, and the copy run once with psql as the migrator
+ * V1 to V9 built beside it, and the copy run once with psql as the migrator
  * ({@code CREATEROLE}, neither {@code SUPERUSER} nor {@code BYPASSRLS}), with
  * row level security forced on both schemas, and with the file of the scope
  * names of the stock ({@link CutoverStock#scopes}).
@@ -181,6 +181,10 @@ class CutoverCopyIT {
             assertThat(rows(tenant, "SELECT count(*) FROM worklist.item GROUP BY scope_id, number "
                     + "HAVING count(*) <> 1"))
                 .as("and no number twice").isEmpty();
+            assertThat(rows(tenant, "SELECT count(*) FROM worklist.item "
+                    + "WHERE due_date IS NOT NULL"))
+                .as("and none carries a due date, not even one whose attribute due holds a day")
+                .containsExactly("0");
         }
     }
 

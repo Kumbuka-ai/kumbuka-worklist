@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -41,6 +42,23 @@ import java.util.UUID;
  * refused as {@code CURSOR_FOREIGN} rather than applied. What is not bound is
  * the page size, which a walk may change at any page.
  *
+ * <h2>The day of {@code overdue}</h2>
+ *
+ * A listing filtered by {@link QueryFilter#ITEM_OVERDUE} compares against a
+ * day, and the clock moves while a caller pages. The day is fixed by the first
+ * page: its cursor carries it as a ninth field, {@code YYYY-MM-DD}, and every
+ * later page of the listing compares against that day and does not read the
+ * clock for it ({@link PageRequest#overdueOn}). Otherwise a walk over midnight
+ * UTC would compare its pages against two days, and an item that became
+ * overdue in between would be answered by a later page although the first did
+ * not, or be missed where it stands before the position. The day also enters
+ * the fingerprint of the filter, so that a cursor whose day was changed no
+ * longer matches its own filter. A cursor of an {@code overdue} listing
+ * without the day, or with a field there that is no calendar day, is
+ * {@code CURSOR_MALFORMED}; one with a changed day, or with a day on a
+ * listing without {@code overdue}, is {@code CURSOR_FOREIGN}. A listing
+ * without {@code overdue} writes and reads the eight fields as before.
+ *
  * <p>The scope and the filter travel as fingerprints, the first sixteen hex
  * digits of a SHA-256, so the cursor names no identity of the platform. There
  * is no signature and no secret: a caller who forges a cursor for their own
@@ -54,6 +72,8 @@ public final class PageCursor {
     private static final String VERSION = "v1";
     private static final String SEPARATOR = "|";
     private static final int FIELDS = 8;
+    /** The fields of a cursor of a listing by {@code overdue}: the eight, then its day. */
+    private static final int DATED_FIELDS = FIELDS + 1;
     private static final int FINGERPRINT_HEX = 16;
 
     private PageCursor() {
@@ -95,9 +115,13 @@ public final class PageCursor {
 
     /** The cursor that continues after this position, bound to the request. */
     static String encode(PageRequest request, Position at) {
+        LocalDate overdueOn = request.overdueOn();
+        if (overdueOn == null && request.filters().containsKey(QueryFilter.ITEM_OVERDUE)) {
+            throw new IllegalStateException("a cursor of overdue without its day");
+        }
         return encode(fingerprint(request.scopeId().toString()), request.view(),
-            fingerprint(request.filters(), request.fields()),
-            sortName(request.sort(), request.sortField()), request.direction(), at);
+            fingerprint(request.filters(), request.fields(), overdueOn),
+            sortName(request.sort(), request.sortField()), request.direction(), at, overdueOn);
     }
 
     /**
@@ -109,13 +133,17 @@ public final class PageCursor {
     static String encodeHistory(UUID scopeId, long item, String field, long act) {
         return encode(fingerprint(scopeId.toString()), Selector.ITEM,
             fingerprint(HISTORY + SEPARATOR + item + SEPARATOR + field), SortKey.ID.wireName(),
-            SortKey.Direction.ASC, new Position(act, act));
+            SortKey.Direction.ASC, new Position(act, act), null);
     }
 
     private static String encode(String scope, String view, String filter, String sort,
-                                 SortKey.Direction direction, Position at) {
+                                 SortKey.Direction direction, Position at,
+                                 @Nullable LocalDate overdueOn) {
         String plain = String.join(SEPARATOR, VERSION, scope, view, filter, sort,
             direction.wireName(), String.valueOf(at.lead()), String.valueOf(at.number()));
+        if (overdueOn != null) {
+            plain = plain + SEPARATOR + overdueOn;
+        }
         return Base64.getUrlEncoder().withoutPadding()
             .encodeToString(plain.getBytes(StandardCharsets.UTF_8));
     }
@@ -152,7 +180,8 @@ public final class PageCursor {
      */
     static Position decode(String cursor, PageRequest request) {
         Formed formed = bindAllButFilter(cursor, request);
-        refuseForeign(formed.parts().get(3), fingerprint(request.filters(), request.fields()));
+        refuseForeign(formed.parts().get(3),
+            fingerprint(request.filters(), request.fields(), formed.overdueOn()));
         return formed.at();
     }
 
@@ -162,16 +191,21 @@ public final class PageCursor {
      * fields leaves the filter to {@link #bound}: the same value in another
      * spelling is the same filter only by the type each declaration reads it
      * in, which the declarations of the scope give and this does not know.
+     * A request filtering by {@code overdue} continues on the day the cursor
+     * carries.
      *
      * @throws WorklistException {@code CURSOR_MALFORMED} or {@code CURSOR_FOREIGN}
      *         as {@link #decode}
      */
     static PageRequest continued(String cursor, PageRequest request) {
-        if (request.fields().isEmpty()) {
-            return request.after(decode(cursor, request));
-        }
         Formed formed = bindAllButFilter(cursor, request);
-        return request.after(formed.at(), formed.parts().get(3));
+        PageRequest dated = request.withOverdueOn(formed.overdueOn());
+        if (request.fields().isEmpty()) {
+            refuseForeign(formed.parts().get(3),
+                fingerprint(dated.filters(), dated.fields(), dated.overdueOn()));
+            return dated.after(formed.at());
+        }
+        return dated.after(formed.at(), formed.parts().get(3));
     }
 
     /**
@@ -185,7 +219,7 @@ public final class PageCursor {
     static PageRequest bound(PageRequest request, Map<String, Object> read) {
         String carried = request.carried();
         if (carried != null) {
-            refuseForeign(carried, fingerprint(request.filters(), read));
+            refuseForeign(carried, fingerprint(request.filters(), read, request.overdueOn()));
         }
         return request.withFields(read);
     }
@@ -197,6 +231,13 @@ public final class PageCursor {
         refuseForeign(parts.get(2), request.view());
         refuseForeign(parts.get(4), sortName(request.sort(), request.sortField()));
         refuseForeign(parts.get(5), request.direction().wireName());
+        boolean overdue = request.filters().containsKey(QueryFilter.ITEM_OVERDUE);
+        if (overdue && formed.overdueOn() == null) {
+            throw malformed();
+        }
+        if (!overdue && formed.overdueOn() != null) {
+            throw foreign();
+        }
         return formed;
     }
 
@@ -216,6 +257,9 @@ public final class PageCursor {
         refuseForeign(parts.get(3), fingerprint(HISTORY + SEPARATOR + item + SEPARATOR + field));
         refuseForeign(parts.get(4), SortKey.ID.wireName());
         refuseForeign(parts.get(5), SortKey.Direction.ASC.wireName());
+        if (formed.overdueOn() != null) {
+            throw foreign();
+        }
         return formed.at().number();
     }
 
@@ -233,7 +277,8 @@ public final class PageCursor {
     /**
      * The fields of a cursor in the form this service writes: version
      * {@value #VERSION}, {@value #FIELDS} fields, a sort it declares and a
-     * position that sort can lead with. The position is read against the sort
+     * position that sort can lead with, and on a listing by {@code overdue} a
+     * ninth, its day, a calendar day. The position is read against the sort
      * the cursor carries itself, so the check needs neither the scope nor the
      * query; {@link #decode} then binds the sort to the query's.
      *
@@ -241,20 +286,27 @@ public final class PageCursor {
      */
     private static Formed formed(String cursor) {
         String[] parts = plain(cursor).split("\\|", -1);
-        if (parts.length != FIELDS || !VERSION.equals(parts[0])) {
+        if (parts.length != FIELDS && parts.length != DATED_FIELDS
+                || !VERSION.equals(parts[0])) {
             throw malformed();
         }
+        LocalDate overdueOn = parts.length == DATED_FIELDS
+            ? ItemFields.calendarDay(parts[FIELDS]).orElseThrow(PageCursor::malformed)
+            : null;
         if (parts[4].startsWith(FIELD_SORT)) {
             return new Formed(List.of(parts), fieldPosition(parts[6], parts[7])
-                .orElseThrow(PageCursor::malformed));
+                .orElseThrow(PageCursor::malformed), overdueOn);
         }
         SortKey carried = SortKey.named(parts[4]).orElseThrow(PageCursor::malformed);
         return new Formed(List.of(parts), position(carried, parts[6], parts[7])
-            .orElseThrow(PageCursor::malformed));
+            .orElseThrow(PageCursor::malformed), overdueOn);
     }
 
-    /** A cursor's fields, and the position they name under the sort they name. */
-    private record Formed(List<String> parts, Position at) {
+    /**
+     * A cursor's fields, the position they name under the sort they name, and
+     * the day of {@code overdue} where it carries one.
+     */
+    private record Formed(List<String> parts, Position at, @Nullable LocalDate overdueOn) {
     }
 
     /**
@@ -298,10 +350,14 @@ public final class PageCursor {
 
     private static void refuseForeign(String carried, String asked) {
         if (!carried.equals(asked)) {
-            throw new WorklistException(
-                WorklistException.Reason.CURSOR_FOREIGN,
-                List.of(QuerySpec.AFTER_ARGUMENT));
+            throw foreign();
         }
+    }
+
+    private static WorklistException foreign() {
+        return new WorklistException(
+            WorklistException.Reason.CURSOR_FOREIGN,
+            List.of(QuerySpec.AFTER_ARGUMENT));
     }
 
     /** The refusal of a cursor this service did not hand out, or of no cursor at all. */
@@ -316,10 +372,13 @@ public final class PageCursor {
      * filter written in another order has the same fingerprint. A control
      * field enters by its name and its value as the request holds it: in the
      * canonical form of its declarations once {@link #bound} gave it, so that
-     * another spelling of the same value has the same fingerprint too.
+     * another spelling of the same value has the same fingerprint too. The
+     * day of {@code overdue} enters last, and only where there is one, so
+     * that the text of every other filter is the one it was before the day.
      */
     private static String fingerprint(Map<QueryFilter, Object> filters,
-                                      Map<String, Object> fields) {
+                                      Map<String, Object> fields,
+                                      @Nullable LocalDate overdueOn) {
         StringBuilder canonical = new StringBuilder();
         for (QueryFilter filter : QueryFilter.values()) {
             if (filters.containsKey(filter)) {
@@ -328,6 +387,10 @@ public final class PageCursor {
         }
         new TreeMap<>(fields).forEach((name, value) -> canonical.append(FIELD_SORT).append(name)
             .append('=').append(value).append('\n'));
+        if (overdueOn != null) {
+            canonical.append(QueryFilter.ITEM_OVERDUE.name()).append('@').append(overdueOn)
+                .append('\n');
+        }
         return fingerprint(canonical.toString());
     }
 

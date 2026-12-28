@@ -25,7 +25,7 @@ import static ai.kumbuka.worklist.tenancy.CutoverStock.TENANT_B;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R5: after the rename of the cut-over, the store line V1 to V8 builds an
+ * R5: after the rename of the cut-over, the store line V1 to V9 builds an
  * empty schema {@code worklist} beside {@code worklist_legacy}; from then on
  * {@code item_act} takes a row of the kind {@code import} on the path {@code
  * import} with no permission, {@code item_type_act} one of the kind {@code
@@ -80,8 +80,8 @@ class ImportActMigrationIT {
             assertThat(CutoverStock.column(migrator, "SELECT version FROM "
                     + "worklist.flyway_schema_history WHERE success AND version IS NOT NULL "
                     + "ORDER BY installed_rank"))
-                .as("the new line ran V1 to V8 into the schema worklist")
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8");
+                .as("the new line ran V1 to V9 into the schema worklist")
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9");
         }
         assertThat(CutoverStock.digests(url, OLD_SCHEMA).entrySet().stream()
                 .filter(e -> e.getKey().contains("@"))
