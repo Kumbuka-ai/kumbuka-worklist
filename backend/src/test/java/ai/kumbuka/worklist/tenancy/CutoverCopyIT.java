@@ -66,8 +66,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       holds a value as optional fields, without type, without the withdrawn
  *       one without a value and without the key outside the grammar; per type
  *       one act import naming version 1.</li>
- *   <li>R4: per item outside draft with a carried value one act import on the
- *       path import by the actor, without permission and authentication
+ *   <li>R4: per item outside draft that holds a value of a carried
+ *       definition in the stock one act import on the path import by the
+ *       actor, without permission and authentication
  *       level, its values, lists and projections, closed items included; every
  *       item outside draft bound to version 1 of its type; the draft with its
  *       values in item_draft_fields and no act; the source types as A1.2 says.</li>

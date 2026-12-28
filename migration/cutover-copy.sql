@@ -16,14 +16,29 @@
 -- and after the image of the store line has built the empty schema worklist,
 -- and before the opening. Run it with psql as the migrator of the worklist,
 -- the owner of both schemas, with the identity of the person who runs the
--- cut-over:
+-- cut-over and the file of the scope names:
 --
 --     psql -v ON_ERROR_STOP=1 -v actor=<identity of the person> \
+--          -v scopes=<file of the scope names> \
 --          -U <migrator> -d <database> -f cutover-copy.sql
+--
+-- THE SCOPE NAMES (D15). The file names every scope of the stock, one line
+-- per scope, three fields separated by a tab: tenant_id, scope_id, name; it
+-- comes from the scope directory of the platform and holds no content of a
+-- tenant. The copy reads it into a temporary table before it writes
+-- anything. psql does not interpolate a variable in the arguments of \copy,
+-- so the script composes the line \copy ... FROM '<file>' in a variable of
+-- psql and runs it from there; whether the file is readable it asks the
+-- shell of the machine psql runs on (test -f and test -r) before. Per tenant
+-- only the lines of that tenant count. The names make the short forms of an
+-- item_reference whole (see THE RULES).
 --
 -- THE ROLE. The migrator carries neither SUPERUSER nor BYPASSRLS, so the
 -- forced row level security of both schemas binds every read and every
--- write of the copy. It reads the tenants from worklist_cutover.cutover_tenant
+-- write of the copy. The copy refuses to run under a role that carries
+-- either (D3): it reads the attributes of current_user from
+-- pg_catalog.pg_roles first, before it reads anything else and before it
+-- writes anything. It reads the tenants from worklist_cutover.cutover_tenant
 -- (which belongs to no tenant and which the rename filled under the
 -- administrative role), and then copies each tenant, in the order of its
 -- identifier, in one transaction of its own that first binds the tenant
@@ -36,6 +51,13 @@
 -- IT REFUSES before it writes anything, with one line naming the reason and
 -- no value of the stock, when:
 --
+--   - the role running it is a superuser or carries BYPASSRLS (D3); this
+--     refusal comes before every other read;
+--   - the variable scopes is missing or blank, the file it names is not a
+--     readable file, a line of it holds no tenant and scope identifier, a
+--     name in it lies outside the grammar of a scope name (a DNS label: 1
+--     to 63 characters of a-z, 0-9 and -, neither beginning nor ending with
+--     -), or two of its lines name the same scope_id (D15);
 --   - the variable actor is missing or blank (D6);
 --   - worklist_cutover.cutover does not hold exactly one row, or its
 --     opened_at is set: the store is opened (DEC-0067/C7);
@@ -48,6 +70,9 @@
 --
 -- Each tenant transaction takes a share lock on the row of cutover and checks
 -- opened_at again, so the opening cannot slip in while a tenant is copied.
+-- Before it writes, it refuses a tenant one of whose scopes in
+-- worklist_legacy (a scope_id in any table of the stock that has one) has no
+-- line of that tenant in the file of the scope names (D15).
 -- When a tenant fails, the run stops: the tenants copied before stay copied,
 -- the failed one is rolled back and untouched. A second run writes the same
 -- rows: each tenant transaction first empties every table of the store line
@@ -60,30 +85,42 @@
 --
 --   - every table both lines carry under the same name is copied row by row,
 --     column by column (D4), but idempotency_key, which starts empty, its
---     keys younger than 24 hours at the copy counted (D9), and
+--     keys first seen less than 24 hours before the rename counted (D9; the
+--     time of the rename is worklist_cutover.cutover.renamed_at, D16), and
 --     flyway_schema_history, which each line keeps for itself and the copy
 --     reads for the versions it admits (D11); every surrogate key (pk, id,
 --     and the columns that hold one) is mapped to a new key, none is carried
 --     (D4, D14);
 --   - per scope, one item type per distinct value of the attribute type, and
 --     the type item where an item carries none, carries one that names no
---     type (blanks only, over 200 characters, no text) or where the scope
+--     type (blanks only, over 200 characters, no text, or an option the copy
+--     does not carry) or where the scope
 --     declares attributes and holds no item (D5, D12); per item type one
 --     schema version 1, active, seed, holding as optional control fields
 --     every declared attribute of the scope and every withdrawn one an item
 --     of the scope holds a value for, but type; per item type one act import
 --     (D5, D6);
---   - per item outside phase draft with at least one carried value, one act
---     import on the path import by the actor, without permission and
---     authentication level, its values in field_value or the list tables,
---     and the projections; every item outside draft is bound to version 1 of
---     its type, closed items included (D6, D8); a draft carries its type, no
---     version, and its carried values in item_draft_fields (D7);
+--   - per item outside phase draft that holds in the stock at least one
+--     value of a carried definition, one act import on the path import by
+--     the actor, without permission and authentication level, even where
+--     every such value is refused and the act writes none; its carried
+--     values in field_value or the list tables, and the projections; every
+--     item outside draft is bound to version 1 of its type, closed items
+--     included (D6, D8); a draft carries its type, no version, and its
+--     carried values in item_draft_fields (D7);
 --   - text, number, date, boolean, choice become the same type; multi_choice
 --     becomes choice marked many, a repeated value carried once; text_list
---     becomes text marked many in its order; item_reference becomes ref; a
---     value that is not of its type, names no declared option, or names an
---     option the copy does not carry is not carried (D14).
+--     becomes text marked many in its order; an empty list of either is
+--     carried as the empty list (a list without element in an act, [] in a
+--     draft); item_reference becomes ref; a value that is not of its type,
+--     names no declared option, or names an option the copy does not carry
+--     is not carried (D14);
+--   - an item_reference of the form worklist://<name>/item/<n> (name a DNS
+--     label, n a positive integer without a leading zero) is carried as it
+--     stands; item/<n> and <n> become worklist://<name of the scope of the
+--     item>/item/<n>, the name from the file of the scope names; every other
+--     value is not carried. Whether the target exists the copy does not
+--     check (D15).
 --
 -- THE TIMES THE COPY STAMPS. item_type.created_at,
 -- type_schema_version.created_at and activated_at, item_act.at and
@@ -95,11 +132,15 @@
 --
 --     cutover copy <TAB> <tenant or run> <TAB> <section> <TAB> <subject> <TAB> <count>
 --
--- at the end of each tenant and, summed, at the end of the run (tenant
+-- It opens with its head, two lines of the section head (tenant field
+-- "run"), where the last field is not a count: the time the run started
+-- (started, in UTC) and the value of actor (actor). Then follow the entries
+-- of each tenant, at its end, and, summed, the entries of the run (tenant
 -- field "run"). It names tables, rules, reasons, item addresses
 -- (worklist://<scope id>/item/<number>) and surrogate keys of the previous
 -- line, and never a title, a text, a description, an attribute key, an
--- option name or a value. migration/README.md lists its sections.
+-- option name, a value of the stock or the name of a scope.
+-- migration/README.md lists its sections.
 -- ===========================================================================
 
 \set ON_ERROR_STOP on
@@ -111,9 +152,49 @@
 
 SET search_path = pg_catalog, pg_temp;
 
+-- ---------------------------------------------------------------------------
+-- 0. The role, before anything else is read and before anything is written
+--    (D3): under a superuser or a role with BYPASSRLS, row level security
+--    would bind neither a read of the stock nor a write of the store.
+-- ---------------------------------------------------------------------------
+DO $role$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles r
+                WHERE r.rolname = current_user AND (r.rolsuper OR r.rolbypassrls)) THEN
+        RAISE EXCEPTION 'cutover copy refused: the role running it is a superuser or carries '
+            'BYPASSRLS, so row level security would not bind the copy; run it as the migrator';
+    END IF;
+END
+$role$;
+
 \if :{?actor}
 \else
 \set actor ''
+\endif
+
+-- The file of the scope names (D15): named, and a readable file.
+\if :{?scopes}
+\else
+\set scopes ''
+\endif
+SELECT btrim(:'scopes') = '' AS cutover_scopes_missing \gset
+\if :cutover_scopes_missing
+DO $scopes_missing$
+BEGIN
+    RAISE EXCEPTION 'cutover copy refused: no scopes; run psql with -v scopes=<file of the '
+        'scope names, one line per scope: tenant_id, scope_id and name, separated by a tab>';
+END
+$scopes_missing$;
+\endif
+\set cutover_scopes_readable `test -f :'scopes' && test -r :'scopes' && echo true || echo false`
+\if :cutover_scopes_readable
+\else
+DO $scopes_unreadable$
+BEGIN
+    RAISE EXCEPTION 'cutover copy refused: the file of the scope names given by -v scopes is '
+        'not a readable file';
+END
+$scopes_unreadable$;
 \endif
 
 -- ---------------------------------------------------------------------------
@@ -123,13 +204,62 @@ BEGIN;
 SET LOCAL search_path = pg_catalog, pg_temp;
 
 CREATE TEMPORARY TABLE cutover_copy_run (
-    actor             TEXT     NOT NULL,
-    new_line_version  INTEGER  NOT NULL
+    actor             TEXT         NOT NULL,
+    new_line_version  INTEGER      NOT NULL,
+    started_at        TIMESTAMPTZ  NOT NULL,
+    renamed_at        TIMESTAMPTZ
 );
 -- The version of the store line this copy is built and tested against (D11).
 -- A later migration of the store line raises it here, together with the
 -- treatment of every table and column it adds in migration/cutover-rules.md.
-INSERT INTO pg_temp.cutover_copy_run (actor, new_line_version) VALUES (:'actor', 8);
+INSERT INTO pg_temp.cutover_copy_run (actor, new_line_version, started_at)
+VALUES (:'actor', 8, clock_timestamp());
+
+-- The file of the scope names, as COPY reads text: per line tenant_id,
+-- scope_id and name, separated by a tab (D15). psql interpolates no
+-- variable in the arguments of \copy, so the line is composed here and run
+-- from a variable of psql.
+CREATE TEMPORARY TABLE cutover_copy_scope_line (
+    line       BIGINT  GENERATED ALWAYS AS IDENTITY,
+    tenant_id  TEXT,
+    scope_id   TEXT,
+    name       TEXT
+);
+SELECT format('\copy pg_temp.cutover_copy_scope_line (tenant_id, scope_id, name) FROM %s',
+              '''' || replace(:'scopes', '''', '''''') || '''') AS cutover_scopes_copy \gset
+:cutover_scopes_copy
+
+DO $scopes$
+DECLARE
+    line  BIGINT;
+BEGIN
+    SELECT min(l.line) INTO line FROM pg_temp.cutover_copy_scope_line l
+     WHERE l.tenant_id IS NULL OR l.scope_id IS NULL
+        OR NOT (pg_input_is_valid(l.tenant_id, 'uuid') AND pg_input_is_valid(l.scope_id, 'uuid'));
+    IF line IS NOT NULL THEN
+        RAISE EXCEPTION 'cutover copy refused: line % of the file of the scope names holds no '
+            'tenant and scope identifier', line;
+    END IF;
+    SELECT min(l.line) INTO line FROM pg_temp.cutover_copy_scope_line l
+     WHERE l.name IS NULL OR l.name !~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$';
+    IF line IS NOT NULL THEN
+        RAISE EXCEPTION 'cutover copy refused: line % of the file of the scope names gives a name '
+            'outside the grammar of a scope name (1 to 63 characters of a-z, 0-9 and -, neither '
+            'beginning nor ending with -)', line;
+    END IF;
+    SELECT min(l.line) INTO line FROM pg_temp.cutover_copy_scope_line l
+     WHERE EXISTS (SELECT 1 FROM pg_temp.cutover_copy_scope_line o
+                    WHERE o.scope_id::uuid = l.scope_id::uuid AND o.line < l.line);
+    IF line IS NOT NULL THEN
+        RAISE EXCEPTION 'cutover copy refused: line % of the file of the scope names names a '
+            'scope_id an earlier line names', line;
+    END IF;
+END
+$scopes$;
+
+CREATE TEMPORARY TABLE cutover_copy_scope AS
+    SELECT l.tenant_id::uuid AS tenant_id, l.scope_id::uuid AS scope_id, l.name
+      FROM pg_temp.cutover_copy_scope_line l;
 
 CREATE TEMPORARY TABLE cutover_copy_report (
     ordinal    BIGINT  GENERATED ALWAYS AS IDENTITY,
@@ -168,6 +298,9 @@ BEGIN
         RAISE EXCEPTION 'cutover copy refused: the store is opened '
             '(worklist_cutover.cutover.opened_at is set)';
     END IF;
+    -- The time of the rename, which the count of the idempotency keys starts
+    -- from (D9, D16).
+    UPDATE pg_temp.cutover_copy_run SET renamed_at = (SELECT c.renamed_at FROM worklist_cutover.cutover c);
 
     IF to_regclass('worklist_legacy.flyway_schema_history') IS NULL THEN
         RAISE EXCEPTION 'cutover copy refused: there is no schema worklist_legacy with its '
@@ -227,7 +360,9 @@ CREATE TEMPORARY TABLE cutover_copy_step (
 
 INSERT INTO pg_temp.cutover_copy_step (step, statement) VALUES
 
--- 2.1 The opening cannot slip in while this tenant is copied.
+-- 2.1 The opening cannot slip in while this tenant is copied; and every
+--     scope of this tenant in the stock has its name in the file of the
+--     scope names (D15), before anything of the tenant is written.
 (1, $step$
 DO $opened$
 BEGIN
@@ -240,6 +375,39 @@ END
 $opened$;
 CREATE TEMPORARY TABLE cutover_tenant ON COMMIT DROP AS
     SELECT current_setting('app.tenant_id')::uuid AS tenant_id, now() AS at;
+CREATE TEMPORARY TABLE cutover_scope ON COMMIT DROP AS
+    SELECT s.scope_id, s.name FROM pg_temp.cutover_copy_scope s
+     WHERE s.tenant_id = (SELECT tenant_id FROM pg_temp.cutover_tenant);
+CREATE TEMPORARY TABLE cutover_stock_scope (scope_id UUID) ON COMMIT DROP;
+DO $named$
+DECLARE
+    stock_table  TEXT;
+    unnamed      BIGINT;
+BEGIN
+    -- Every base table of the stock with a column scope_id, read from the
+    -- catalogue, as the rename reads the tenants.
+    FOR stock_table IN
+        SELECT c.relname
+          FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+          JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+         WHERE n.nspname = 'worklist_legacy' AND c.relkind IN ('r', 'p')
+           AND a.attname = 'scope_id' AND NOT a.attisdropped
+         ORDER BY c.relname
+    LOOP
+        EXECUTE format('INSERT INTO pg_temp.cutover_stock_scope (scope_id) '
+            'SELECT DISTINCT s.scope_id FROM worklist_legacy.%I s WHERE s.scope_id IS NOT NULL',
+            stock_table);
+    END LOOP;
+    SELECT count(DISTINCT s.scope_id) INTO unnamed FROM pg_temp.cutover_stock_scope s
+     WHERE NOT EXISTS (SELECT 1 FROM pg_temp.cutover_scope n WHERE n.scope_id = s.scope_id);
+    IF unnamed > 0 THEN
+        RAISE EXCEPTION 'cutover copy refused: the file of the scope names has no line of the '
+            'tenant % for % of its scopes in worklist_legacy', current_setting('app.tenant_id'),
+            unnamed;
+    END IF;
+END
+$named$;
 $step$),
 
 -- 2.2 Empty every table of the store line for this tenant, children first.
@@ -424,7 +592,9 @@ CREATE TEMPORARY TABLE cutover_option ON COMMIT DROP AS
       FROM worklist_legacy.attribute_option o
       JOIN worklist_legacy.attribute_definition d ON d.pk = o.definition_pk;
 
--- The value of the attribute type of every item, and the name it gives.
+-- The value of the attribute type of every item, and the name it gives. An
+-- option the copy does not carry gives no name: its value is refused with
+-- the reason of the option (D5 with Part 2).
 CREATE TEMPORARY TABLE cutover_item_type_value ON COMMIT DROP AS
     SELECT i.id AS item_id, d.pk AS definition_pk,
            CASE
@@ -434,13 +604,20 @@ CREATE TEMPORARY TABLE cutover_item_type_value ON COMMIT DROP AS
                             AND o.pk::text = i.attributes ->> d.pk::text)
                WHEN d.type <> 'choice' AND jsonb_typeof(i.attributes -> d.pk::text) = 'string'
                    THEN i.attributes ->> d.pk::text
-           END AS name
+           END AS name,
+           CASE
+               WHEN d.type = 'choice' AND jsonb_typeof(i.attributes -> d.pk::text) = 'string'
+                   THEN (SELECT o.refusal FROM pg_temp.cutover_option o
+                          WHERE o.definition_pk = d.pk
+                            AND o.pk::text = i.attributes ->> d.pk::text)
+           END AS option_refusal
       FROM worklist_legacy.item i
       JOIN pg_temp.cutover_definition d ON d.scope_id = i.scope_id AND d.is_type
      WHERE i.attributes ? d.pk::text;
 ALTER TABLE pg_temp.cutover_item_type_value ADD COLUMN refusal TEXT;
 UPDATE pg_temp.cutover_item_type_value
    SET refusal = CASE
+                     WHEN option_refusal IS NOT NULL THEN 'type ' || option_refusal
                      WHEN name IS NULL THEN 'type not a name'
                      WHEN btrim(name) = '' THEN 'type blank'
                      WHEN char_length(name) > 200 THEN 'type over 200'
@@ -652,11 +829,27 @@ UPDATE pg_temp.cutover_element
    SET text_value = element #>> '{}'
  WHERE source_type IN ('text', 'text_list') AND jsonb_typeof(element) = 'string'
    AND char_length(element #>> '{}') <= 4096;
+-- A reference in the form of an address is carried as it stands; item/<n>
+-- and <n> become the address in the scope of the item, by the name the file
+-- of the scope names gives it (D15). Whether the target exists is not
+-- checked.
+ALTER TABLE pg_temp.cutover_element ADD COLUMN completed BOOLEAN NOT NULL DEFAULT false;
 UPDATE pg_temp.cutover_element
    SET text_value = element #>> '{}'
  WHERE source_type = 'item_reference' AND jsonb_typeof(element) = 'string'
    AND char_length(element #>> '{}') <= 4096
-   AND (element #>> '{}') ~ '^worklist://[^/[:space:]]+/item/[1-9][0-9]*$';
+   AND (element #>> '{}')
+       ~ '^worklist://[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?/item/[1-9][0-9]*$';
+UPDATE pg_temp.cutover_element e
+   SET text_value = format('worklist://%s/item/%s', n.name,
+                           substring(e.element #>> '{}' FROM '([1-9][0-9]*)$')),
+       completed = true
+  FROM pg_temp.cutover_item c, pg_temp.cutover_scope n
+ WHERE c.old_id = e.item_id AND n.scope_id = c.scope_id
+   AND e.source_type = 'item_reference' AND jsonb_typeof(e.element) = 'string'
+   AND (e.element #>> '{}') ~ '^(item/)?[1-9][0-9]*$'
+   AND char_length(format('worklist://%s/item/%s', n.name,
+                          substring(e.element #>> '{}' FROM '([1-9][0-9]*)$'))) <= 4096;
 UPDATE pg_temp.cutover_element e
    SET option_pk = o.pk, refusal = o.refusal
   FROM pg_temp.cutover_option o
@@ -723,10 +916,21 @@ CREATE TEMPORARY TABLE cutover_carried ON COMMIT DROP AS
       LEFT JOIN pg_temp.cutover_value_map vm ON vm.version_id = e.version_id
                                             AND vm.option_pk = e.option_pk
      WHERE e.refusal IS NULL;
+
+-- The empty lists: a value of a multi_choice or text_list that is an array
+-- without element is a value, the empty list, and is carried as one (D14).
+CREATE TEMPORARY TABLE cutover_empty_list ON COMMIT DROP AS
+    SELECT s.item_id, f.control_field_id, f.name AS field_name, f.type AS value_type
+      FROM pg_temp.cutover_source s
+      JOIN pg_temp.cutover_field f ON f.version_id = s.version_id
+                                  AND f.definition_pk = s.definition_pk
+     WHERE s.definition_pk IS NOT NULL AND NOT s.is_type AND s.in_grammar
+       AND s.source_type IN ('multi_choice', 'text_list') AND jsonb_typeof(s.value) = 'array'
+       AND jsonb_array_length(s.value) = 0;
 $step$),
 
 -- 2.9 The values of a draft go to its workspace, by field name, in the form a
---     call writes them; a draft gets no act (D7).
+--     call writes them, an empty list as []; a draft gets no act (D7).
 (9, $step$
 INSERT INTO worklist.item_draft_fields (tenant_id, scope_id, item_id, document)
 SELECT (SELECT tenant_id FROM pg_temp.cutover_tenant), c.scope_id, c.new_id,
@@ -744,14 +948,19 @@ SELECT (SELECT tenant_id FROM pg_temp.cutover_tenant), c.scope_id, c.new_id,
                            ELSE to_jsonb(x.text_value)
                        END AS wire
                   FROM pg_temp.cutover_carried x) k
-         GROUP BY k.item_id, k.field_name) f
+         GROUP BY k.item_id, k.field_name
+        UNION ALL
+        SELECT el.item_id, el.field_name, '[]'::jsonb
+          FROM pg_temp.cutover_empty_list el) f
   JOIN pg_temp.cutover_item c ON c.old_id = f.item_id
  WHERE c.phase = 'draft'
  GROUP BY c.scope_id, c.new_id;
 $step$),
 
--- 2.10 One act import per item outside draft with at least one carried
---      value, its values and lists, and the projections (D6, D8, D14).
+-- 2.10 One act import per item outside draft that holds in the stock a value
+--      of a carried definition, even where every such value is refused and
+--      the act writes none; its values and lists, the empty ones included,
+--      and the projections (D6, D8, D14).
 (10, $step$
 INSERT INTO worklist.item_act (tenant_id, scope_id, item_id, kind, actor_subject, path, at)
 SELECT (SELECT tenant_id FROM pg_temp.cutover_tenant), c.scope_id, c.new_id, 'import',
@@ -759,7 +968,9 @@ SELECT (SELECT tenant_id FROM pg_temp.cutover_tenant), c.scope_id, c.new_id, 'im
        (SELECT at FROM pg_temp.cutover_tenant)
   FROM pg_temp.cutover_item c
  WHERE c.phase <> 'draft'
-   AND EXISTS (SELECT 1 FROM pg_temp.cutover_carried x WHERE x.item_id = c.old_id)
+   AND EXISTS (SELECT 1 FROM pg_temp.cutover_source s
+                 JOIN pg_temp.cutover_definition d ON d.pk = s.definition_pk
+                WHERE s.item_id = c.old_id AND d.carried)
  ORDER BY c.scope_id, c.number;
 
 CREATE TEMPORARY TABLE cutover_act ON COMMIT DROP AS
@@ -795,13 +1006,20 @@ SELECT v.tenant_id, v.scope_id, a.new_id, v.control_field_id, v.id, v.act_id, v.
  ORDER BY v.id;
 
 INSERT INTO worklist.item_field_list (tenant_id, scope_id, act_id, control_field_id, value_type)
-SELECT DISTINCT (SELECT tenant_id FROM pg_temp.cutover_tenant), c.scope_id, a.act_id,
-       x.control_field_id, x.value_type
-  FROM pg_temp.cutover_carried x
-  JOIN pg_temp.cutover_act a ON a.item_id = x.item_id
-  JOIN pg_temp.cutover_item c ON c.old_id = x.item_id
- WHERE x.many
- ORDER BY a.act_id, x.control_field_id;
+SELECT l.tenant_id, l.scope_id, l.act_id, l.control_field_id, l.value_type
+  FROM (SELECT (SELECT tenant_id FROM pg_temp.cutover_tenant) AS tenant_id, c.scope_id,
+               a.act_id, x.control_field_id, x.value_type
+          FROM pg_temp.cutover_carried x
+          JOIN pg_temp.cutover_act a ON a.item_id = x.item_id
+          JOIN pg_temp.cutover_item c ON c.old_id = x.item_id
+         WHERE x.many
+        UNION
+        SELECT (SELECT tenant_id FROM pg_temp.cutover_tenant), c.scope_id, a.act_id,
+               el.control_field_id, el.value_type
+          FROM pg_temp.cutover_empty_list el
+          JOIN pg_temp.cutover_act a ON a.item_id = el.item_id
+          JOIN pg_temp.cutover_item c ON c.old_id = el.item_id) l
+ ORDER BY l.act_id, l.control_field_id;
 
 INSERT INTO worklist.item_field_list_element (tenant_id, scope_id, field_list_id,
                                               control_field_id, ordinal, value_type,
@@ -834,7 +1052,10 @@ $step$),
 
 -- 2.11 The report of this tenant: rows of the store line per table, counts
 --      per rule and per refusal, every refused value, every withdrawn
---      definition and option and every option not carried (DEC-0051).
+--      definition, every definition outside the name grammar, and the
+--      withdrawn and the refused options of the carried definitions
+--      (DEC-0051). An option of a definition the copy does not carry is not
+--      reported one by one: the definition stands in the report itself.
 (11, $step$
 INSERT INTO pg_temp.cutover_copy_report (tenant_id, section, subject, amount)
 SELECT (SELECT tenant_id FROM pg_temp.cutover_tenant), 'table new', t.name, t.amount
@@ -898,8 +1119,10 @@ SELECT (SELECT tenant_id FROM pg_temp.cutover_tenant), 'rule', r.name, r.amount
     ('D6 item act',           (SELECT count(*) FROM pg_temp.cutover_act)),
     ('D6 item type act',      (SELECT count(*) FROM pg_temp.cutover_version)),
     ('D7 draft',
-        (SELECT count(DISTINCT x.item_id) FROM pg_temp.cutover_carried x
-           JOIN pg_temp.cutover_item c ON c.old_id = x.item_id WHERE c.phase = 'draft')),
+        (SELECT count(DISTINCT v.item_id)
+           FROM (SELECT x.item_id FROM pg_temp.cutover_carried x
+                 UNION SELECT el.item_id FROM pg_temp.cutover_empty_list el) v
+           JOIN pg_temp.cutover_item c ON c.old_id = v.item_id WHERE c.phase = 'draft')),
     ('D8 closed with act',
         (SELECT count(*) FROM pg_temp.cutover_act a
            JOIN pg_temp.cutover_item c ON c.old_id = a.item_id WHERE c.phase = 'closed')),
@@ -914,14 +1137,18 @@ SELECT (SELECT tenant_id FROM pg_temp.cutover_tenant), 'rule', r.name, r.amount
     ('D14 multi_choice',   (SELECT count(*) FROM pg_temp.cutover_element WHERE refusal IS NULL AND source_type = 'multi_choice')),
     ('D14 number',         (SELECT count(*) FROM pg_temp.cutover_element WHERE refusal IS NULL AND source_type = 'number')),
     ('D14 text',           (SELECT count(*) FROM pg_temp.cutover_element WHERE refusal IS NULL AND source_type = 'text')),
-    ('D14 text_list',      (SELECT count(*) FROM pg_temp.cutover_element WHERE refusal IS NULL AND source_type = 'text_list'))
+    ('D14 text_list',      (SELECT count(*) FROM pg_temp.cutover_element WHERE refusal IS NULL AND source_type = 'text_list')),
+    ('D14 empty list',     (SELECT count(*) FROM pg_temp.cutover_empty_list)),
+    ('D15',                (SELECT count(*) FROM pg_temp.cutover_element WHERE refusal IS NULL AND completed))
   ) AS r (name, amount);
 
+-- Measured from the rename, when the service stopped taking calls, and not
+-- from this run, which comes later (D9, D16).
 INSERT INTO pg_temp.cutover_copy_report (tenant_id, section, subject, amount)
 SELECT (SELECT tenant_id FROM pg_temp.cutover_tenant), 'idempotency key younger than 24 hours',
        'idempotency_key', count(*)
   FROM worklist_legacy.idempotency_key k
- WHERE k.first_seen_at > (SELECT at FROM pg_temp.cutover_tenant) - interval '24 hours';
+ WHERE k.first_seen_at > (SELECT r.renamed_at FROM pg_temp.cutover_copy_run r) - interval '24 hours';
 
 INSERT INTO pg_temp.cutover_copy_report (tenant_id, section, subject, amount)
 SELECT (SELECT tenant_id FROM pg_temp.cutover_tenant), 'refusals', f.reason, count(*)
@@ -968,6 +1195,12 @@ SELECT (SELECT tenant_id FROM pg_temp.cutover_tenant),
 $step$);
 
 COMMIT;
+
+-- The head of the report: when the run started, in UTC, and who runs it.
+SELECT 'cutover copy', 'run', 'head', 'started',
+       to_char(r.started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+  FROM pg_temp.cutover_copy_run r;
+SELECT 'cutover copy', 'run', 'head', 'actor', r.actor FROM pg_temp.cutover_copy_run r;
 
 -- ---------------------------------------------------------------------------
 -- 3. The loop over the tenants, by psql: per tenant its transaction, which

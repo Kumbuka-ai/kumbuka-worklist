@@ -19,7 +19,7 @@ without a treatment here, and on an entry here that the catalogue does not
 hold. Each line of a table below that begins with a table name in backticks
 is an entry; the tests read the first three cells.
 
-The rules are the decisions D4 to D14 of the cut-over (REA-0031, section 7)
+The rules are the decisions D4 to D16 of the cut-over (REA-0031, section 7)
 and, through D5, Part 2 of `docs/data-model/store-line.md`, which D5 takes
 over with the decisions of D14. Part 2 stays as it was written, a proposal;
 where it and this file differ, this file and the decisions hold.
@@ -71,15 +71,15 @@ one of:
 | `flyway_schema_history` | `installed_on` | D11 | read for the version the copy admits (exactly V35); never copied, the store line keeps its own history -- proposal, see "Open question" |
 | `flyway_schema_history` | `execution_time` | D11 | read for the version the copy admits (exactly V35); never copied, the store line keeps its own history -- proposal, see "Open question" |
 | `flyway_schema_history` | `success` | D11 | read for the version the copy admits (exactly V35); never copied, the store line keeps its own history -- proposal, see "Open question" |
-| `idempotency_key` | `id` | not carried | D9: the ledger starts empty; keys younger than 24 hours are counted in the report |
-| `idempotency_key` | `tenant_id` | not carried | D9: the ledger starts empty; keys younger than 24 hours are counted in the report |
-| `idempotency_key` | `scope_id` | not carried | D9: the ledger starts empty; keys younger than 24 hours are counted in the report |
-| `idempotency_key` | `idempotency_key` | not carried | D9: the ledger starts empty; keys younger than 24 hours are counted in the report |
-| `idempotency_key` | `call_name` | not carried | D9: the ledger starts empty; keys younger than 24 hours are counted in the report |
-| `idempotency_key` | `argument_digest` | not carried | D9: the ledger starts empty; keys younger than 24 hours are counted in the report |
-| `idempotency_key` | `produced_view` | not carried | D9: the ledger starts empty; keys younger than 24 hours are counted in the report |
-| `idempotency_key` | `produced_number` | not carried | D9: the ledger starts empty; keys younger than 24 hours are counted in the report |
-| `idempotency_key` | `first_seen_at` | not carried | D9: the ledger starts empty; keys younger than 24 hours are counted in the report |
+| `idempotency_key` | `id` | not carried | D9: the ledger starts empty; keys first seen less than 24 hours before the rename (cutover.renamed_at, D16) are counted in the report |
+| `idempotency_key` | `tenant_id` | not carried | D9: the ledger starts empty; keys first seen less than 24 hours before the rename (cutover.renamed_at, D16) are counted in the report |
+| `idempotency_key` | `scope_id` | not carried | D9: the ledger starts empty; keys first seen less than 24 hours before the rename (cutover.renamed_at, D16) are counted in the report |
+| `idempotency_key` | `idempotency_key` | not carried | D9: the ledger starts empty; keys first seen less than 24 hours before the rename (cutover.renamed_at, D16) are counted in the report |
+| `idempotency_key` | `call_name` | not carried | D9: the ledger starts empty; keys first seen less than 24 hours before the rename (cutover.renamed_at, D16) are counted in the report |
+| `idempotency_key` | `argument_digest` | not carried | D9: the ledger starts empty; keys first seen less than 24 hours before the rename (cutover.renamed_at, D16) are counted in the report |
+| `idempotency_key` | `produced_view` | not carried | D9: the ledger starts empty; keys first seen less than 24 hours before the rename (cutover.renamed_at, D16) are counted in the report |
+| `idempotency_key` | `produced_number` | not carried | D9: the ledger starts empty; keys first seen less than 24 hours before the rename (cutover.renamed_at, D16) are counted in the report |
+| `idempotency_key` | `first_seen_at` | not carried | D9: the ledger starts empty; keys first seen less than 24 hours before the rename (cutover.renamed_at, D16) are counted in the report |
 | `item` | `id` | mapped | surrogate key (uuid); the copy draws a new one and writes the acts, values, lists, projections and the draft workspace of the item against it |
 | `item` | `tenant_id` | same | copied column for column (D4) |
 | `item` | `scope_id` | same | copied column for column (D4) |
@@ -88,7 +88,7 @@ one of:
 | `item` | `changed_at` | same | copied column for column (D4) |
 | `item` | `number` | same | copied column for column (D4) |
 | `item` | `description` | same | copied column for column (D4) |
-| `item` | `attributes` | D14 | the values go to the act import of the item (D6), or to item_draft_fields for a draft (D7), by the source types of D14; the value of the attribute type names the item type (D5, D12) |
+| `item` | `attributes` | D14 | the values go to the act import of the item (D6), or to item_draft_fields for a draft (D7), by the source types of D14, an empty list as the empty list, a reference item/<n> or <n> made whole by the name of its scope (D15); the value of the attribute type names the item type, unless it names an option the copy does not carry (D5, D12) |
 | `item` | `conflict_token` | same | copied column for column (D4) |
 | `item` | `status_pk` | mapped | holds the surrogate key of a status; written as the new key of that status |
 | `item` | `milestone_number` | same | copied column for column (D4) |
@@ -352,9 +352,9 @@ Every column of a copied table is one of:
 | `item` | `changed_at` | written | the old column (D4) |
 | `item_act` | | copied | written, emptied per tenant and counted by the copy |
 | `item_act` | `id` | new key | the identity of the store line |
-| `item_act` | `tenant_id` | written | one act import per item outside draft with a carried value (D6, D8) |
-| `item_act` | `scope_id` | written | one act import per item outside draft with a carried value (D6, D8) |
-| `item_act` | `item_id` | written | one act import per item outside draft with a carried value (D6, D8) |
+| `item_act` | `tenant_id` | written | one act import per item outside draft that held a value of a carried definition in the stock, refused or not (D6, D8) |
+| `item_act` | `scope_id` | written | one act import per item outside draft that held a value of a carried definition in the stock, refused or not (D6, D8) |
+| `item_act` | `item_id` | written | one act import per item outside draft that held a value of a carried definition in the stock, refused or not (D6, D8) |
 | `item_act` | `kind` | written | import (D6) |
 | `item_act` | `actor_subject` | written | the actor the run names (D6) |
 | `item_act` | `path` | written | import (D6) |
@@ -383,17 +383,17 @@ Every column of a copied table is one of:
 | `item_criterion` | `updated_at` | written | the old column (D4) |
 | `item_draft_fields` | | copied | written, emptied per tenant and counted by the copy |
 | `item_draft_fields` | `id` | new key | the identity of the store line |
-| `item_draft_fields` | `tenant_id` | written | the carried values of a draft, by field name (D7) |
-| `item_draft_fields` | `scope_id` | written | the carried values of a draft, by field name (D7) |
-| `item_draft_fields` | `item_id` | written | the carried values of a draft, by field name (D7) |
-| `item_draft_fields` | `document` | written | the carried values of a draft, by field name (D7) |
+| `item_draft_fields` | `tenant_id` | written | the carried values of a draft, by field name, an empty list as [] (D7) |
+| `item_draft_fields` | `scope_id` | written | the carried values of a draft, by field name, an empty list as [] (D7) |
+| `item_draft_fields` | `item_id` | written | the carried values of a draft, by field name, an empty list as [] (D7) |
+| `item_draft_fields` | `document` | written | the carried values of a draft, by field name, an empty list as [] (D7) |
 | `item_field_list` | | copied | written, emptied per tenant and counted by the copy |
 | `item_field_list` | `id` | new key | the identity of the store line |
-| `item_field_list` | `tenant_id` | written | the list of a field marked many (D14) |
-| `item_field_list` | `scope_id` | written | the list of a field marked many (D14) |
-| `item_field_list` | `act_id` | written | the list of a field marked many (D14) |
-| `item_field_list` | `control_field_id` | written | the list of a field marked many (D14) |
-| `item_field_list` | `value_type` | written | the list of a field marked many (D14) |
+| `item_field_list` | `tenant_id` | written | the list of a field marked many, the empty list included (D14) |
+| `item_field_list` | `scope_id` | written | the list of a field marked many, the empty list included (D14) |
+| `item_field_list` | `act_id` | written | the list of a field marked many, the empty list included (D14) |
+| `item_field_list` | `control_field_id` | written | the list of a field marked many, the empty list included (D14) |
+| `item_field_list` | `value_type` | written | the list of a field marked many, the empty list included (D14) |
 | `item_field_list_element` | | copied | written, emptied per tenant and counted by the copy |
 | `item_field_list_element` | `id` | new key | the identity of the store line |
 | `item_field_list_element` | `tenant_id` | written | the carried elements of a list (D14) |
@@ -642,27 +642,30 @@ Every column of a copied table is one of:
 | `workstream` | `created_at` | written | the old column (D4) |
 | `workstream` | `updated_at` | written | the old column (D4) |
 
-## Open question
+## Readings confirmed
 
-Three entries above rest on a reading of the decisions that Concept should
-confirm; the copy is built on them, and changing one is a change of this file
-and of the script.
+Three entries above rested on a reading of the decisions; each is now
+decided, and the copy is built on it.
 
 - `flyway_schema_history` of the previous line (every column) and of the
   store line: no decision names the table. D11 reads both histories for the
   versions the copy admits, and a copy of the history of one line into the
   other would contradict D11. The entries give the tables `D11`: read, never
-  copied.
+  copied. Confirmed as built.
 - `attribute_definition.rank`, `.created_at`, `.updated_at` and
   `attribute_option.rank`, `.status`, `.created_at`, `.updated_at`, and the
   refusal of an option of another scope or of two option names equal after
   trimming: D14 names none of them; Part 2 of the data model document gives
   each a rule, and D5 takes Part 2 over. The entries give them `D5` with the
-  rule of Part 2.
+  rule of Part 2. Confirmed as built.
 - The value of an `item_reference`: D14 makes it a `ref` with the value
   `worklist://<scope>/item/<n>`, where `<scope>` is the name of the scope.
-  The previous line kept the value as the caller gave it, and the copy cannot
-  read the name of a scope: the scope directory belongs to the platform, and
-  the migrator holds no grant on it. The copy carries a value that already
-  has the form `worklist://<name>/item/<n>` unchanged and reports every other
-  value (`ref not an address`) by item address and definition.
+  The previous line kept the value as the caller gave it, and the scope
+  directory that holds the names belongs to the platform, which neither the
+  migrator nor the administrative role of the worklist database reads. D15
+  decides: the names come in a file, written from the scope directory of the
+  platform and named by `-v scopes`; a value `worklist://<name>/item/<n>` is
+  carried as it stands, `item/<n>` and `<n>` become
+  `worklist://<name of the scope of the item>/item/<n>` and are counted
+  under `D15`, and every other value is not carried and reported
+  (`ref not an address`). Whether the target exists the copy does not check.
