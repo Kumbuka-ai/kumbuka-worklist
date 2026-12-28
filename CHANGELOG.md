@@ -91,7 +91,11 @@ repository root for the full licence text.
   takes three new filters, `due_from`, `due_until` (both a day, both
   inclusive) and `overdue` (`true` alone: due before today in UTC, in a phase
   other than `closed`), which combine with each other and with the other
-  filters; an item without a due date matches none of them. A day of another
+  filters; an item without a due date matches none of them. A listing by
+  `overdue` compares every page against the day its first page began on, which
+  its cursor carries, so that paging over midnight UTC neither repeats nor
+  misses an item; a cursor of such a listing without that day, or with a
+  changed one, is refused as `CURSOR_MALFORMED` or `CURSOR_FOREIGN`. A day of another
   form is `INVALID_VALUE`, a filter value of another form `ARGUMENT_INVALID`,
   each naming its argument.
 - **No attributes.** An item no longer carries `fields.attributes`, and the

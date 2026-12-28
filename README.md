@@ -354,7 +354,10 @@ with the other filters: `due_from` and `due_until` (a day `YYYY-MM-DD`: the
 items due on or after it, on or before it) and `overdue` (`true` alone: the
 items whose phase is other than `closed` and whose due date lies before today,
 the day in UTC by the service's clock; an item due today is not yet overdue).
-An item without a due date matches none of the three. A day of another form is
+That day is fixed by the first page of a listing: its cursor carries it, and
+every later page compares against it, so a walk over midnight UTC answers what
+was overdue when it began. An item without a due date matches none of the
+three. A day of another form is
 `INVALID_VALUE` naming `fields.due_date`; a filter value of another form is
 `ARGUMENT_INVALID` naming `filter.<name>`.
 

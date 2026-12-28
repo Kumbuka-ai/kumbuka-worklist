@@ -43,10 +43,22 @@ final class DueWindow {
      */
     static Optional<LocalDate> before(Optional<LocalDate> dueUntil, boolean overdue,
                                       LocalDate today) {
+        return before(dueUntil, overdue ? Optional.of(today) : Optional.empty());
+    }
+
+    /**
+     * The first day a due date may not reach, as {@link #before(Optional, boolean,
+     * LocalDate)}, with the day {@code overdue} compares against where it is
+     * asked and empty where it is not: on a listing that pages, the day its
+     * first page fixed ({@link PageRequest#overdueOn}).
+     */
+    static Optional<LocalDate> before(Optional<LocalDate> dueUntil,
+                                      Optional<LocalDate> overdueOn) {
         Optional<LocalDate> afterUntil = dueUntil.map(day -> day.plusDays(1));
-        if (!overdue) {
+        if (overdueOn.isEmpty()) {
             return afterUntil;
         }
+        LocalDate today = overdueOn.get();
         return Optional.of(afterUntil.filter(day -> day.isBefore(today)).orElse(today));
     }
 }

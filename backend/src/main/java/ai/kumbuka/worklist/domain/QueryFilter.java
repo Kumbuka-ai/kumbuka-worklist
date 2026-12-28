@@ -70,8 +70,10 @@ public enum QueryFilter {
 
     /**
      * The items overdue: in a phase other than closed, and due before the
-     * service's day in UTC ({@link DueWindow}). Only {@code true}; an item due
-     * today is not yet overdue.
+     * service's day in UTC ({@link DueWindow}), the day the first page of the
+     * listing began on, which its cursor carries to every later page
+     * ({@link PageCursor}). Only {@code true}; an item due today is not yet
+     * overdue.
      */
     ITEM_OVERDUE(Selector.ITEM, "overdue", Form.TRUE),
 

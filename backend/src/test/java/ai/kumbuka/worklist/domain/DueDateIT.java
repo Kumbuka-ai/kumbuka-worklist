@@ -29,7 +29,9 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * The due date of an item in the service, against the database under the
  * runtime role: written in the phases draft, open and in progress, frozen once
  * the item is closed, removed by the empty string, and found by the three
- * filters of a listing, the bounding days included, over several pages.
+ * filters of a listing, the bounding days included, over several pages, and
+ * {@code overdue} on the day its first page began when the walk crosses
+ * midnight UTC.
  *
  * <p>The clock is the test's ({@link SettableClock}): today is 2031-03-10 in
  * UTC, at 23:30, when it is already the 11th from UTC+1 eastwards. Every expectation
@@ -241,6 +243,41 @@ class DueDateIT {
             .doesNotHaveDuplicates();
     }
 
+    /**
+     * A walk over midnight UTC compares all its pages against the day its
+     * first page began on: the clock moves from 23:30 on the 10th to 00:30 on
+     * the 11th between the two pages, and the items due on the 10th, overdue
+     * from the 11th, appear on neither page, the one standing after the
+     * position of the cursor included. Two pages of two, each overdue item
+     * once.
+     *
+     * <p>RED STATE, observed in the checks of the pull request with the
+     * binding taken out ({@code ItemService.overdueFixed} reading the clock on
+     * every page): see the commit that took it out and the one that put it
+     * back.
+     */
+    @Test
+    void an_overdue_walk_over_midnight_utc_answers_what_was_overdue_when_it_began() {
+        // Created in this order, so that by number the items due on the 10th
+        // stand before and after the position the first page ends on.
+        ItemLifecycle.open(items, scope, Map.of("title", "overdue first", "due_date", "2031-03-09"));
+        ItemLifecycle.open(items, scope, Map.of("title", "due day one, before", "due_date", "2031-03-10"));
+        ItemLifecycle.open(items, scope, Map.of("title", "overdue second", "due_date", "2031-03-01"));
+        ItemLifecycle.open(items, scope, Map.of("title", "due day one, after", "due_date", "2031-03-10"));
+        ItemLifecycle.open(items, scope, Map.of("title", "overdue third", "due_date", "2031-03-08"));
+        Map<String, Object> overdue = Map.of("overdue", true);
+
+        Page<Map<String, Object>> first = page(overdue, 2, null);
+        clock.set(Instant.parse("2031-03-11T00:30:00Z"));
+        Page<Map<String, Object>> second = page(overdue, 2, first.nextCursor().orElseThrow());
+
+        assertThat(titlesOf(first)).containsExactly("overdue first", "overdue second");
+        assertThat(titlesOf(second))
+            .as("after midnight: the day of the first page, so not the item due on the 10th")
+            .containsExactly("overdue third");
+        assertThat(second.nextCursor()).as("two pages, and no third").isEmpty();
+    }
+
     // ====================================================================
     // Fixtures
     // ====================================================================
@@ -264,6 +301,18 @@ class DueDateIT {
         fields.put("due_date", dueDate);
         fields.put("conflict_token", ItemLifecycle.tokenOf(items, scope, item));
         return items.update(scope, item, fields, Acting.updating(ItemLifecycle.CALLER)).answer();
+    }
+
+    /** One page of a listing of the scope's items, after the cursor given. */
+    private Page<Map<String, Object>> page(Map<String, Object> filter, int pageSize,
+                                           String after) {
+        PageRequest request = new QuerySpec(filter, pageSize, after, null, null, List.of())
+            .pageFor(scope, Selector.ITEM);
+        return items.query(scope, request);
+    }
+
+    private static List<String> titlesOf(Page<Map<String, Object>> page) {
+        return page.objects().stream().map(object -> String.valueOf(object.get("title"))).toList();
     }
 
     /** The titles of every page of a listing, in the order the pages answered them. */

@@ -25,8 +25,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +42,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * back as the same day over the other, the three filters of a listing answer
  * exactly the matching items over REST and over MCP, over several pages, and a
  * day or a filter value of another form is refused naming its argument, on
- * both.
+ * both. A walk by {@code overdue} over midnight UTC answers what was overdue
+ * on the day its first page began, and a cursor of it whose day is missing or
+ * changed is refused naming {@code after} and no value.
  *
  * <p>The clock is the test's ({@link SettableClock}): today is 2031-03-10 in
  * UTC. Every expectation is a title, a day or a code written here. That the
@@ -61,7 +65,12 @@ class DueDateSurfaceIT {
     private static final String LISTED = "due-date-listed";
     private static final UUID LISTED_ID = UUID.fromString("0d0e0a7e-0000-4000-8000-000000000002");
 
+    /** The scope of the walk over midnight, staged once. */
+    private static final String MIDNIGHT = "due-date-midnight";
+    private static final UUID MIDNIGHT_ID = UUID.fromString("0d0e0a7e-0000-4000-8000-000000000003");
+
     private static final Instant NOW = Instant.parse("2031-03-10T12:00:00Z");
+    private static final Instant AFTER_MIDNIGHT = Instant.parse("2031-03-11T00:30:00Z");
 
     private static final String PLANNED = "planned";
     private static final String DONE = "done";
@@ -78,8 +87,8 @@ class DueDateSurfaceIT {
         clock.set(NOW);
         SurfaceFixture.stage();
         SurfaceFixture.asMember(identity);
-        for (Map.Entry<String, UUID> scope : Map.of(WRITES, WRITES_ID, LISTED, LISTED_ID)
-                .entrySet()) {
+        for (Map.Entry<String, UUID> scope : Map.of(WRITES, WRITES_ID, LISTED, LISTED_ID,
+                MIDNIGHT, MIDNIGHT_ID).entrySet()) {
             SurfaceFixture.publishEmptyScope(scope.getKey(), scope.getValue());
             selectors.open(scope.getValue(), Selector.ITEM);
             if (vocabulary.statusByName(scope.getValue(), PLANNED).isEmpty()) {
@@ -230,6 +239,65 @@ class DueDateSurfaceIT {
     }
 
     // ====================================================================
+    // overdue over midnight UTC: the day of the first page, on every page.
+    // ====================================================================
+
+    /**
+     * The clock moves from noon on the 10th to 00:30 on the 11th between the
+     * two pages: the second compares against the 10th, which its cursor
+     * carries, so the items due on the 10th, overdue from the 11th, appear on
+     * neither page, the one standing after the position included. RED STATE:
+     * as {@code DueDateIT}'s case of the same walk.
+     */
+    @ParameterizedTest
+    @EnumSource(Transport.class)
+    void an_overdue_walk_over_midnight_utc_answers_what_was_overdue_when_it_began(Transport via) {
+        JsonPath first = via.page(MIDNIGHT, Map.of("overdue", "true"), 2, null);
+        clock.set(AFTER_MIDNIGHT);
+        JsonPath second = via.page(MIDNIGHT, Map.of("overdue", "true"), 2,
+            first.getString("next_cursor"));
+
+        assertThat(first.getList("objects.fields.title", String.class))
+            .containsExactly("overdue first", "overdue second");
+        assertThat(second.getList("objects.fields.title", String.class))
+            .as("after midnight: the day of the first page, so not the item due on the 10th")
+            .containsExactly("overdue third");
+        assertThat(second.getString("next_cursor")).as("two pages, and no third").isNull();
+    }
+
+    /**
+     * A cursor of an {@code overdue} listing without its day, with another
+     * day, or with no calendar day there, is refused like any other cursor
+     * the listing cannot take: the code, the argument {@code after}, and no
+     * day in the answer.
+     */
+    @ParameterizedTest
+    @EnumSource(Transport.class)
+    void a_cursor_of_overdue_without_its_day_or_with_another_is_refused_naming_no_value(
+            Transport via) {
+        String written = plain(via.page(MIDNIGHT, Map.of("overdue", "true"), 2, null)
+            .getString("next_cursor"));
+        assertThat(written).as("the cursor carries the day of the first page")
+            .endsWith("|2031-03-10");
+        String withoutDay = written.substring(0, written.lastIndexOf('|'));
+
+        Map<String, String> refused = new LinkedHashMap<>();
+        refused.put(withoutDay, "CURSOR_MALFORMED");
+        refused.put(written.replace("|2031-03-10", "|2031-03-11"), "CURSOR_FOREIGN");
+        refused.put(written.replace("|2031-03-10", "|2031-02-30"), "CURSOR_MALFORMED");
+        refused.forEach((cursor, reason) -> {
+            String sent = encoded(cursor);
+            Refusal refusal = via.refusedPage(MIDNIGHT, Map.of("overdue", "true"), sent);
+            assertThat(refusal.envelope().getString("reason")).as("%s %s", via, cursor)
+                .isEqualTo(reason);
+            assertThat(refusal.envelope().getList("data.offenders", String.class))
+                .as("%s %s", via, cursor).containsExactly("after");
+            assertThat(refusal.body()).as("%s %s names no value", via, cursor)
+                .doesNotContain("2031").doesNotContain(sent);
+        });
+    }
+
+    // ====================================================================
     // Fixtures
     // ====================================================================
 
@@ -240,16 +308,36 @@ class DueDateSurfaceIT {
         createOpen("today", "2031-03-10");
         createOpen("tomorrow", "2031-03-11");
         createOpen("undated", null);
+        // Created in this order, so that by number the items due on the 10th
+        // stand before and after the position the first page of two ends on.
+        createOpen(MIDNIGHT, "overdue first", "2031-03-09");
+        createOpen(MIDNIGHT, "due day one, before", "2031-03-10");
+        createOpen(MIDNIGHT, "overdue second", "2031-03-01");
+        createOpen(MIDNIGHT, "due day one, after", "2031-03-10");
+        createOpen(MIDNIGHT, "overdue third", "2031-03-08");
+    }
+
+    private static String plain(String cursor) {
+        return new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
+    }
+
+    private static String encoded(String plain) {
+        return Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(plain.getBytes(StandardCharsets.UTF_8));
     }
 
     private static String createOpen(String title, String dueDate) {
+        return createOpen(LISTED, title, dueDate);
+    }
+
+    private static String createOpen(String scope, String title, String dueDate) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("title", title);
         if (dueDate != null) {
             body.put("due_date", dueDate);
         }
         Response created = given().contentType(ContentType.JSON).body(body)
-            .when().post(Submitted.restCreate("/api/" + LISTED + "/" + Selector.ITEM));
+            .when().post(Submitted.restCreate("/api/" + scope + "/" + Selector.ITEM));
         created.then().statusCode(201);
         return created.jsonPath().getString("address");
     }
@@ -287,23 +375,28 @@ class DueDateSurfaceIT {
         return (List<String>) ((Map<String, Object>) refusal.get("data")).get("offenders");
     }
 
+    /** A refused listing: its envelope, and the answer as it came, to read for a value. */
+    record Refusal(JsonPath envelope, String body) {
+    }
+
     enum Transport {
         REST {
             @Override
-            JsonPath page(Map<String, Object> filter, int pageSize, String after) {
-                Response answer = request(filter, pageSize, after);
+            JsonPath page(String scope, Map<String, Object> filter, int pageSize, String after) {
+                Response answer = request(scope, filter, pageSize, after);
                 answer.then().statusCode(200);
                 return answer.jsonPath();
             }
 
             @Override
-            JsonPath refused(Map<String, Object> filter) {
-                Response answer = request(filter, 50, null);
+            Refusal refusedPage(String scope, Map<String, Object> filter, String after) {
+                Response answer = request(scope, filter, 50, after);
                 assertThat(answer.statusCode()).as(answer.asString()).isEqualTo(400);
-                return answer.jsonPath();
+                return new Refusal(answer.jsonPath(), answer.asString());
             }
 
-            private Response request(Map<String, Object> filter, int pageSize, String after) {
+            private Response request(String scope, Map<String, Object> filter, int pageSize,
+                                     String after) {
                 Map<String, Object> params = new LinkedHashMap<>();
                 filter.forEach((name, value) -> params.put("filter." + name, value));
                 params.put("page_size", pageSize);
@@ -311,29 +404,30 @@ class DueDateSurfaceIT {
                     params.put("after", after);
                 }
                 return given().queryParams(params)
-                    .when().get("/api/" + LISTED + "/" + Selector.ITEM);
+                    .when().get("/api/" + scope + "/" + Selector.ITEM);
             }
         },
         MCP {
             @Override
-            JsonPath page(Map<String, Object> filter, int pageSize, String after) {
-                Response answer = request(filter, pageSize, after);
+            JsonPath page(String scope, Map<String, Object> filter, int pageSize, String after) {
+                Response answer = request(scope, filter, pageSize, after);
                 assertThat(answer.jsonPath().getBoolean("result.isError"))
                     .as(answer.asString()).isFalse();
                 return content(answer);
             }
 
             @Override
-            JsonPath refused(Map<String, Object> filter) {
-                Response answer = request(filter, 50, null);
+            Refusal refusedPage(String scope, Map<String, Object> filter, String after) {
+                Response answer = request(scope, filter, 50, after);
                 assertThat(answer.jsonPath().getBoolean("result.isError"))
                     .as(answer.asString()).isTrue();
-                return content(answer);
+                return new Refusal(content(answer), answer.asString());
             }
 
-            private Response request(Map<String, Object> filter, int pageSize, String after) {
+            private Response request(String scope, Map<String, Object> filter, int pageSize,
+                                     String after) {
                 Map<String, Object> arguments = new LinkedHashMap<>();
-                arguments.put("scope", LISTED);
+                arguments.put("scope", scope);
                 arguments.put("selector", Selector.ITEM);
                 arguments.put("filter", mcpForm(filter));
                 arguments.put("page_size", pageSize);
@@ -355,11 +449,22 @@ class DueDateSurfaceIT {
             }
         };
 
-        /** One page of the listed scope's items. */
-        abstract JsonPath page(Map<String, Object> filter, int pageSize, String after);
+        /** One page of a scope's items. */
+        abstract JsonPath page(String scope, Map<String, Object> filter, int pageSize,
+                               String after);
 
-        /** The envelope of a refused listing. */
-        abstract JsonPath refused(Map<String, Object> filter);
+        /** A refused listing of a scope's items, after the cursor given. */
+        abstract Refusal refusedPage(String scope, Map<String, Object> filter, String after);
+
+        /** One page of the listed scope's items. */
+        JsonPath page(Map<String, Object> filter, int pageSize, String after) {
+            return page(LISTED, filter, pageSize, after);
+        }
+
+        /** The envelope of a refused first page of the listed scope's items. */
+        JsonPath refused(Map<String, Object> filter) {
+            return refusedPage(LISTED, filter, null).envelope();
+        }
 
         /** The titles of every page, followed by the cursor to the end. */
         List<String> titles(Map<String, Object> filter, int pageSize) {

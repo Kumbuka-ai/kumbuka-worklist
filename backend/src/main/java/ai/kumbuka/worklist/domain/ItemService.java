@@ -263,8 +263,9 @@ public class ItemService {
      * <p>Nor do the due dates: {@code due_from} and {@code due_until} keep the
      * items due on or after, on or before their day, and {@code overdue} the
      * items in a phase other than closed that were due before the service's
-     * day in UTC ({@link DueWindow}). An item without a due date matches none
-     * of the three.
+     * day in UTC ({@link DueWindow}), the day the first page of the listing
+     * read from the clock and its cursor carries to every later page. An item
+     * without a due date matches none of the three.
      *
      * <p>The page continues after the position the cursor carries, by the
      * sort and not by whether the item there still passes the filter, so a
@@ -295,8 +296,8 @@ public class ItemService {
         ControlFieldListing.Admitted admitted = fieldListing.requireListable(scopeId,
             asked.fields().keySet(), asked.sortField());
         List<ItemRepository.FieldMatch> fields = fieldListing.matches(admitted, asked.fields());
-        PageRequest request = fields.isEmpty() ? asked
-            : PageCursor.bound(asked, ControlFieldListing.canonical(fields, asked.fields()));
+        PageRequest request = overdueFixed(fields.isEmpty() ? asked
+            : PageCursor.bound(asked, ControlFieldListing.canonical(fields, asked.fields())));
         String sortField = request.sortField();
         ItemRepository.SortedBy sorted = sortField == null ? null
             : fieldListing.sortedBy(admitted, sortField);
@@ -310,11 +311,10 @@ public class ItemService {
                 clock.instant().minus(((Number) days).longValue(), ChronoUnit.DAYS)));
         request.value(QueryFilter.ITEM_DUE_FROM).ifPresent(day ->
             filter.put(ItemRepository.BY_DUE_FROM, day));
-        boolean overdue = request.value(QueryFilter.ITEM_OVERDUE).isPresent();
         DueWindow.before(request.value(QueryFilter.ITEM_DUE_UNTIL).map(LocalDate.class::cast),
-                overdue, DueWindow.today(clock))
+                Optional.ofNullable(request.overdueOn()))
             .ifPresent(day -> filter.put(ItemRepository.BY_DUE_BEFORE, day));
-        if (overdue) {
+        if (request.value(QueryFilter.ITEM_OVERDUE).isPresent()) {
             filter.put(ItemRepository.BY_PHASE_OTHER_THAN, Phase.CLOSED.token());
         }
         request.value(QueryFilter.ITEM_MILESTONE).ifPresent(number ->
@@ -346,6 +346,21 @@ public class ItemService {
         return request.page(items.page(scopeId, filter, fields, request),
             item -> PageCursor.Position.of(request.sort(), item.number, item.createdAt, 0),
             this::project);
+    }
+
+    /**
+     * The request with the day its {@code overdue} compares against: the day
+     * the cursor carries on every page after the first, so that a walk over
+     * midnight UTC compares all its pages against the day it began on
+     * ({@link PageCursor}); today by the service's clock on the first page,
+     * whose cursor then carries it. The clock is read for it on the first
+     * page alone, and not at all without {@code overdue}.
+     */
+    private PageRequest overdueFixed(PageRequest request) {
+        if (request.value(QueryFilter.ITEM_OVERDUE).isEmpty() || request.overdueOn() != null) {
+            return request;
+        }
+        return request.withOverdueOn(DueWindow.today(clock));
     }
 
     /** An item of a page sorted by a control field, and where it stands in the sort. */
