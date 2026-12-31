@@ -19,6 +19,11 @@ the text of the GitHub release.
 
 ## Unreleased
 
+## 0.26.0
+
+This section names every change since 0.17.0, because 0.18.0 to 0.25.0 were
+released without a section of their own.
+
 ### Deployment
 
 - **A new store line, V1 to V9, in place of V1 to V37.** The migrations of
@@ -106,8 +111,9 @@ the text of the GitHub release.
   `migration/cutover-rules.md` gives every column of the previous line its
   rule and every table and column of the store line its treatment, and two
   catalogue tests hold both against the catalogues; `migration/README.md`
-  describes the copy. A value of `item_reference` that already is an address
-  `worklist://<name>/item/<n>` is carried as it stands; `item/<n>` and `<n>`
+  describes the copy. A value of `item_reference` that already is a full
+  item address (scheme, scope name and `item/<n>`, in the form
+  `migration/README.md` gives) is carried as it stands; `item/<n>` and `<n>`
   become the address in the scope of the item, by the name the file gives
   it; every other one is reported.
 - **Store line V8.** `V8__import_act.sql` widens the checks of the kind and
@@ -118,8 +124,9 @@ the text of the GitHub release.
   enforces neither.
   The service writes the kinds and paths of its acts from enumerations, and
   none of them names `import`; no answer of the service changes.
-- **The runtime role is created by `V1__schema_and_roles.sql`**, with the
-  placeholder password `V2__service_role.sql` set before; rotate it as
+- **The runtime role is created by `V1__schema_and_roles.sql`**, which also
+  sets its placeholder password, the same one the previous line set in its
+  migration `V2__service_role.sql`, absent from this line; rotate it as
   before. The refusal of a migrator carrying `SUPERUSER` or `BYPASSRLS`
   stands in `V1__schema_and_roles.sql` too. The runtime role holds `SELECT`
   and `INSERT` alone on the acts and the values they wrote, `SELECT`,
