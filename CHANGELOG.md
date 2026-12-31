@@ -19,12 +19,6 @@ the text of the GitHub release.
 
 ## Unreleased
 
-### Deployment
-
-- Quarkus is raised from 3.33.4 to the patch release 3.33.5.1, which brings
-  brotli4j 1.24.0 and parsson 1.1.9 and so removes a critical vulnerability in
-  brotli4j (GHSA-x524-jrqf-vwq6) and a high one in parsson (CVE-2026-9563).
-
 ## 0.26.0
 
 This section names every change since 0.17.0, because 0.18.0 to 0.25.0 were
@@ -190,6 +184,9 @@ released without a section of their own.
   held at `INFO` whatever level the root logger is raised to, because at
   `DEBUG` they would write the values of control fields and the texts of an
   item.
+- Quarkus is raised from 3.33.4 to the patch release 3.33.5.1, which brings
+  brotli4j 1.24.0 and parsson 1.1.9 and so removes a critical vulnerability in
+  brotli4j (GHSA-x524-jrqf-vwq6) and a high one in parsson (CVE-2026-9563).
 
 ### Changes on the wire
 
