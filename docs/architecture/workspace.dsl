@@ -6,8 +6,9 @@
 #
 # The model of kumbuka-worklist and its views: the single source of every
 # diagram under diagrams/. Neighbours are external elements with the name they
-# use for themselves. Every element and relation is explained, with its source
-# in this repository, in README.md beside this file.
+# use for themselves. The elements are explained, with their sources in this
+# repository, in README.md beside this file; the relations between the
+# components are the imports between the packages.
 workspace "kumbuka-worklist" "Architecture of kumbuka-worklist" {
 
     !identifiers hierarchical
@@ -21,7 +22,7 @@ workspace "kumbuka-worklist" "Architecture of kumbuka-worklist" {
         issuer = softwareSystem "OIDC issuer" "The tenant realm that issues the bearer tokens the service accepts." {
             tags "External"
         }
-        server = softwareSystem "kumbuka-server" "The platform's management service: scopes, members and the tag vocabulary." {
+        server = softwareSystem "kumbuka-server" "The core management service: scopes, members, settings and the tenancy directory." {
             tags "External"
             views = container "platform views" "platform.scope_access and platform.tag_access, published in the database the service shares." "PostgreSQL views" {
                 tags "Database" "External"

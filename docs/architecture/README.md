@@ -80,11 +80,13 @@ platform's, read through two views (`platform/ScopeDirectory.java`,
 | Assistant or agent | reads, files and works items as the tools `worklist_<verb>` | MCP (JSON-RPC 2.0), or REST with the header `Kumbuka-Surface: assistant` | `adapter/mcp/McpAdapter.java`, `adapter/rest/SurfaceHeaderFilter.java` |
 | Operator | configures and starts the image, opens a scope before anyone can call it, moves a stock of the previous migration line | environment variables; `psql` | `backend/src/main/resources/application.properties`, `backend/src/main/resources/db/bootstrap/bootstrap-scope.sql`, [migration/README.md](../../migration/README.md) |
 | OIDC issuer | issues the bearer tokens of the tenant realm; the service checks issuer and audience and takes the subject as principal | OIDC | `application.properties` (`quarkus.oidc.*`) |
-| kumbuka-server | publishes the views `platform.scope_access` and `platform.tag_access` in the database the service shares; the service holds `SELECT` on them and nothing else of the platform | SQL over JDBC | `repository/ScopeAccessRepository.java`, `repository/TagRepository.java`, `backend/src/test/resources/kumbuka-guards-probe.yaml` (`database.grants`) |
+| kumbuka-server | publishes the views `platform.scope_access` and `platform.tag_access` in the database the service shares; the service holds `SELECT` on them and nothing else of the platform | SQL over JDBC | `repository/ScopeAccessRepository.java`, `repository/TagRepository.java`, `backend/src/test/resources/kumbuka-guards-probe.yaml` (`database.grants` and the comment above it: the probe database applies the platform's migration chain of kumbuka-server, which `backend/pom.xml` unpacks in the execution `unpack-platform-chain`) |
 
-The service calls no other service over HTTP and emits or consumes no
-events: `backend/pom.xml` carries no messaging extension, and no main source
-or the POM names an HTTP client, a queue or a broker (`backend/src/main` and
+Beyond the token check, in which the OIDC extension of Quarkus fetches the
+issuer's metadata and keys, the service calls no other service over HTTP and
+emits or consumes no events: `backend/pom.xml` carries no messaging
+extension, and no main source or the POM names an HTTP client, a queue or a
+broker (`backend/src/main` and
 `backend/pom.xml`, searched for `RestClient`, `java.net.http`, `HttpClient`,
 `kafka`, `amqp`, `rabbit`, `jms`, `reactive-messaging`, `@Incoming`,
 `@Outgoing` and `pg_notify`).
@@ -145,15 +147,6 @@ package of the service, and a dependency of `surface` on an adapter (the kit's
 [CATALOGUE.md](https://github.com/Kumbuka-ai/kumbuka-guards/blob/v0.1.7/CATALOGUE.md),
 row `layers.PackageDirectionProbe`). It does not check that the other arrows of
 the diagram exist.
-
-Three tests of this repository read the main sources for the paths between
-the packages: `architecture/ScopeDirectoryReachTest.java` rejects a class of
-the main tree other than the doors of `surface/ScopeEntrance.java` and the
-facts of a call that names the scope directory;
-`architecture/SelectorTableAccessTest.java` rejects any naming of the table
-`selector` beyond one `INSERT INTO` in one class and any entity mapping it;
-`architecture/ImportActLiteralTest.java` rejects an enumeration constant or a
-string literal `import` for the kind or path of an act.
 
 ## Interfaces
 
@@ -243,9 +236,10 @@ contract of each part, as it stands today, is written out in the
 
 ## Data model
 
-The store is the schema `worklist`, written by the migration line `V1` to
-`V9` in `backend/src/main/resources/db/migration/` and by nothing else:
-Hibernate only validates the mapping (`application.properties`,
+The store is the schema `worklist`. Its tables, columns, keys, policies and
+grants are written by the migration line `V1` to `V9` in
+`backend/src/main/resources/db/migration/`; Hibernate only validates the
+mapping (`application.properties`,
 `quarkus.hibernate-orm.database.generation=validate`). After `V9` it holds 32
 tables in groups:
 
@@ -424,6 +418,15 @@ What is proven against a real database, by the tests named:
   (`store/DataModelDocumentIT.java`), and the tables of control fields match
   the dispatch line within the admitted differences
   (`store/StoreLineParityIT.java`).
+
+Three tests of this repository read the main sources for the paths between
+the packages: `architecture/ScopeDirectoryReachTest.java` rejects a class of
+the main tree other than the doors of `surface/ScopeEntrance.java` and the
+facts of a call that names the scope directory;
+`architecture/SelectorTableAccessTest.java` rejects any naming of the table
+`selector` beyond one `INSERT INTO` in one class and any entity mapping it;
+`architecture/ImportActLiteralTest.java` rejects an enumeration constant or a
+string literal `import` for the kind or path of an act.
 
 CI runs `mvn verify`, the image build from the tested build, the image scan
 and the code-quality analysis on every pull request against `main` and on
