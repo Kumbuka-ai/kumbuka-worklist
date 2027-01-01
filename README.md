@@ -1,5 +1,5 @@
 <!--
-Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+Copyright (c) 2026-2027 JBAConsult - Architekturberatung Johannes Bayer-Albert
 SPDX-License-Identifier: AGPL-3.0-only
 This file is part of Kumbuka and is licensed under the GNU Affero
 General Public License v3.0 only. See the LICENSE file in the
@@ -38,6 +38,7 @@ repository root for the full licence text.
   <a href="#how-isolation-is-built">Isolation</a> ·
   <a href="#configuration">Configuration</a> ·
   <a href="#development">Development</a> ·
+  <a href="#architecture">Architecture</a> ·
   <a href="#license">License</a>
 </p>
 
@@ -99,6 +100,8 @@ Both adapters are thin expositions of one verb surface: an omission there is
 an omission for both, and neither can add an act the other lacks. Every call
 is authenticated against the tenant realm's issuer and bound to the
 deployment's tenant before it touches the database.
+The packages, their dependencies, the store and the extension points are
+described in [docs/architecture](docs/architecture/README.md).
 
 ### The item lifecycle
 
@@ -122,40 +125,7 @@ argument and submits in a second call. `discard` deletes a draft, `start` and
 it for good. `update` moves an item's status within its phase only; a closed
 item takes no write but a booking.
 
-## Quick start
-
-The release workflow publishes a public image for `linux/amd64` to GHCR,
-tagged `vX.Y.Z`, `X.Y.Z` and `latest`. The service needs a PostgreSQL
-database, a migrating role that is not a superuser, and an OIDC issuer for
-the tenant realm:
-
-```bash
-docker run --rm -p 8080:8080 \
-  -e WORKLIST_DB_JDBC_URL=jdbc:postgresql://db.example:5432/kumbuka \
-  -e WORKLIST_DB_PASSWORD=... \
-  -e WORKLIST_MIGRATOR_USERNAME=worklist_migrator \
-  -e WORKLIST_MIGRATOR_PASSWORD=... \
-  -e WORKLIST_OIDC_ISSUER=https://id.example/realms/kumbuka \
-  -e WORKLIST_TENANT_ID=00000000-0000-0000-0000-000000000000 \
-  ghcr.io/kumbuka-ai/kumbuka-worklist:latest
-```
-
-Flyway migrates the `worklist` schema at start-up and creates the runtime
-role. Then:
-
-- `GET /q/health` -- health
-- `GET /api/declaration` -- the service's declaration of its verbs, arguments and refusals
-- `GET /api/whoami` -- who the token says you are
-- `POST /mcp` -- the MCP endpoint (JSON-RPC 2.0, protocol `2025-06-18`)
-
-> [!IMPORTANT]
-> `WORKLIST_TENANT_ID` has no default, and the service refuses to start
-> without it. The role password set by `V1__schema_and_roles.sql` is a
-> placeholder: rotate it (`ALTER ROLE kumbuka_worklist PASSWORD ...`) on any
-> deployment reachable from outside a development machine. See
-> [Configuration](#configuration).
-
-## The work surface
+### The work surface
 
 The verbs of the worklist scheme, on four views: `item`, `iteration`,
 `milestone` and `workstream`.
@@ -227,7 +197,7 @@ nowhere: `validate` walks the active edges only.
 
 </details>
 
-### Item types and control fields
+#### Item types and control fields
 
 A scope declares the kinds of item it keeps as **item types**. Each item type
 carries the schema of its **control fields** in numbered versions: typed
@@ -429,7 +399,7 @@ than 1,000 entries in `fields.schema` is `INVALID_VALUE` naming
 
 </details>
 
-### What the community edition does not carry
+#### What the community edition does not carry
 
 The community edition carries the control field types above and nothing
 beyond them. It has:
@@ -516,7 +486,7 @@ and a permission that is blank, names a permission of the core's catalogue
 (`WorklistPermission.CATALOGUE`) or is declared twice refuse the start of the
 service.
 
-## The administration surface
+### The administration surface
 
 Where a scope is modelled: its statuses with their phase and predicates, the
 optional predicates and properties it uses, its item types with every version
@@ -560,7 +530,7 @@ work surface. See [docs/roles-and-permissions.md](docs/roles-and-permissions.md)
 
 </details>
 
-## How isolation is built
+### How isolation is built
 
 Five mechanisms, each of which can be removed independently and each of which
 has a probe that watches it fail.
@@ -645,6 +615,39 @@ views, which also covers any other service sharing the database.
 have, and that the retired lease table stays gone.
 
 </details>
+
+## Quick start
+
+The release workflow publishes a public image for `linux/amd64` to GHCR,
+tagged `vX.Y.Z`, `X.Y.Z` and `latest`. The service needs a PostgreSQL
+database, a migrating role that is not a superuser, and an OIDC issuer for
+the tenant realm:
+
+```bash
+docker run --rm -p 8080:8080 \
+  -e WORKLIST_DB_JDBC_URL=jdbc:postgresql://db.example:5432/kumbuka \
+  -e WORKLIST_DB_PASSWORD=... \
+  -e WORKLIST_MIGRATOR_USERNAME=worklist_migrator \
+  -e WORKLIST_MIGRATOR_PASSWORD=... \
+  -e WORKLIST_OIDC_ISSUER=https://id.example/realms/kumbuka \
+  -e WORKLIST_TENANT_ID=00000000-0000-0000-0000-000000000000 \
+  ghcr.io/kumbuka-ai/kumbuka-worklist:latest
+```
+
+Flyway migrates the `worklist` schema at start-up and creates the runtime
+role. Then:
+
+- `GET /q/health` -- health
+- `GET /api/declaration` -- the service's declaration of its verbs, arguments and refusals
+- `GET /api/whoami` -- who the token says you are
+- `POST /mcp` -- the MCP endpoint (JSON-RPC 2.0, protocol `2025-06-18`)
+
+> [!IMPORTANT]
+> `WORKLIST_TENANT_ID` has no default, and the service refuses to start
+> without it. The role password set by `V1__schema_and_roles.sql` is a
+> placeholder: rotate it (`ALTER ROLE kumbuka_worklist PASSWORD ...`) on any
+> deployment reachable from outside a development machine. See
+> [Configuration](#configuration).
 
 ## Configuration
 
@@ -759,21 +762,24 @@ Such a copy is never changed by hand.
 | [`security.yml`](.github/workflows/security.yml) | The shared security gates of [workflows](https://github.com/Kumbuka-ai/workflows) |
 | [`release.yml`](.github/workflows/release.yml) | On a `vX.Y.Z` tag: the suite at the tag, then the image to `ghcr.io/kumbuka-ai/kumbuka-worklist` and the library jar `ai.kumbuka:kumbuka-worklist` with its `declaration.json` to GitHub Packages, then the GitHub release with the tag's section of [`CHANGELOG.md`](CHANGELOG.md); a tag without that section is refused before anything is built, and a published version is never published again |
 | [`docs-fragment-check.yml`](.github/workflows/docs-fragment-check.yml) | Checks the release's documentation fragment when the release workflow changes |
+| [`pr-trailers.yml`](.github/workflows/pr-trailers.yml) | Checks the trailers at the end of a pull request description |
 
 ## Project layout
 
 ```text
 backend/
   src/main/java/ai/kumbuka/worklist/
-    adapter/      REST and MCP expositions, wire payloads
-    surface/      the verb surface, declaration, refusal catalogue
-    domain/       items, planning, vocabulary, number space
+    adapter/      REST (rest) and MCP (mcp) expositions, wire payloads (payload)
+    surface/      the verb and administration surfaces, declaration, refusal catalogue
+    domain/       items, planning, vocabulary, item types, control fields, number space
     repository/   database access
     tenancy/      tenant binding, RLS session setting, start-up guards
-    platform/     system roles, scope directory
+    platform/     system roles, scope directory, facts of a call
   src/main/resources/db/migration/   Flyway migrations of the worklist schema
+  src/main/resources/db/bootstrap/   psql script that opens a scope
   Dockerfile
-docs/             roles and permissions, the data model of the store line
+docs/             architecture, roles and permissions, the data model of the store line
+migration/        psql scripts of the cut-over from the previous migration line
 scripts/          SQL helpers (a read-only reporting view)
 ```
 
@@ -781,6 +787,13 @@ Every table and column of the schema, with its type, its keys and the
 privileges of the runtime role, is described in
 [docs/data-model/store-line.md](docs/data-model/store-line.md); a test applies
 the migrations and holds the document to what the database then shows.
+
+## Architecture
+
+One Quarkus service with two thin adapters, REST and MCP, over one verb
+surface, domain services and a repository layer, on its own PostgreSQL schema
+isolated per tenant by row-level security. The architecture documentation is
+in [docs/architecture](docs/architecture/README.md).
 
 ## Part of Kumbuka
 
