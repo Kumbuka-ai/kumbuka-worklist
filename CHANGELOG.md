@@ -1,5 +1,5 @@
 <!--
-Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+Copyright (c) 2026-2027 JBAConsult - Architekturberatung Johannes Bayer-Albert
 SPDX-License-Identifier: AGPL-3.0-only
 This file is part of Kumbuka and is licensed under the GNU Affero
 General Public License v3.0 only. See the LICENSE file in the
@@ -18,6 +18,21 @@ The release workflow refuses a tag without its section, and the section becomes
 the text of the GitHub release.
 
 ## Unreleased
+
+## 0.26.1
+
+### Documentation
+
+- **The documentation is reorganised.** The README now follows the sections
+  of the documentation standard: what it is, highlights, how it works, quick
+  start, configuration, development, project layout, architecture, part of
+  Kumbuka and licence.
+- **A new architecture documentation** under `docs/architecture/`: a
+  description of the service, a Structurizr model (`workspace.dsl`) and three
+  diagrams rendered from it, of the context, the containers and the
+  components.
+
+Code, behaviour, migrations, configuration and API are unchanged from 0.26.0.
 
 ## 0.26.0
 
